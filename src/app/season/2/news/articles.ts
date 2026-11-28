@@ -1,12 +1,13 @@
 import { SEASONS } from "@/lib/cfg/seasons";
 import { PREVIEW_POSTS } from "../preview-gallery";
+import { END_OF_LINE_ALBUM_IMAGES } from "./end-of-line-albums";
 
 export type NewsMedia = {
-	kind: "image" | "video";
-	src: string;
 	thumbnail: string;
 	label: string;
-};
+} & ({ kind: "image"; src: string } | { kind: "video"; href: string });
+
+export type NewsMediaGroup = { label: string; media: NewsMedia[] };
 
 export type SeasonNewsArticle = {
 	id: string;
@@ -16,6 +17,7 @@ export type SeasonNewsArticle = {
 	summary?: string;
 	quote?: string;
 	media?: NewsMedia[];
+	albums?: NewsMediaGroup[];
 };
 
 const nikita = (id: string, label = "Nikita on X") => ({ label, href: `https://x.com/nikgeneburn/status/${id}` });
@@ -38,7 +40,14 @@ const headerPreviews = (source: string) =>
 	PREVIEW_POSTS.find((post) => post.source === source)?.images.map(({ url, title }, index) =>
 		image(url, title ?? `Preview ${index + 1}`),
 	) ?? [];
-const clip = (label: string, src: string, thumbnail: string): NewsMedia => ({ kind: "video", src, thumbnail, label });
+const clip = (label: string, href: string, thumbnail: string): NewsMedia => ({ kind: "video", href, thumbnail, label });
+const endOfLineAlbums = END_OF_LINE_ALBUM_IMAGES.map(({ post, urls }, index) => {
+	const album = index + 1;
+	return {
+		...telegram(post, `Album ${album}`),
+		media: urls.map((url, photo) => image(url, `End of the Line album ${album}, screenshot ${photo + 1}`)),
+	};
+});
 const announcementSource = tarkov("2125922582121619704");
 
 const announcement = `Less than two weeks remain until the end of the Kord Breach season, and season two - #UNTARControl - kicks off in late December. Heres how it will happen.
@@ -119,12 +128,12 @@ export const SEASON_TWO_NEWS: SeasonNewsArticle[] = [
 		media: [
 			clip(
 				"Developer short 1",
-				"https://video.twimg.com/amplify_video/2123687847601283072/vid/avc1/480x852/-RDsLjceuINdaGkQ.mp4",
+				nikita("2123688248513900725").href,
 				"https://pbs.twimg.com/amplify_video_thumb/2123687847601283072/img/xK4bpAqR3GIzlJDG.jpg",
 			),
 			clip(
 				"Developer short 2",
-				"https://video.twimg.com/amplify_video/2123860686983815168/vid/avc1/480x852/Zigfuo3WJeDxVltX.mp4",
+				nikita("2123861004492931454").href,
 				"https://pbs.twimg.com/amplify_video_thumb/2123860686983815168/img/56mvVFHqfSd-nR8x.jpg",
 			),
 		],
@@ -226,13 +235,13 @@ export const SEASON_TWO_NEWS: SeasonNewsArticle[] = [
 		title: "End of the Line: Work-in-progress teaser and screenshot albums",
 		sources: [
 			{ ...tarkov("2052797826996859035"), label: "Teaser" },
-			telegram("6440", "Album 1"),
-			telegram("6450", "Album 2"),
+			...endOfLineAlbums.map(({ href, label }) => ({ href, label: `${label} on Telegram` })),
 		],
+		albums: endOfLineAlbums,
 		media: [
 			clip(
 				"End of the Line work-in-progress teaser",
-				"https://video.twimg.com/amplify_video/2052797594615607300/vid/avc1/640x360/mQexDKvlVpOHUDGz.mp4",
+				tarkov("2052797826996859035").href,
 				"https://pbs.twimg.com/amplify_video_thumb/2052797594615607300/img/DHUERSppsSbM4ZbU.jpg",
 			),
 		],
