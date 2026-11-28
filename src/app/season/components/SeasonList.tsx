@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { LocalDateTime } from "@/components/ui/LocalDateTime";
 import { useCurrentSeason } from "@/features/seasons/useCurrentSeason";
 import { SEASONS, seasonPath } from "@/lib/cfg/seasons";
 import { cn } from "@/lib/utils";
@@ -9,7 +10,6 @@ import { RemoteImage } from "./RemoteImage";
 import { SeasonBannerTitle, SeasonBannerTransition } from "./SeasonBanner";
 
 const calendarDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
-const pacificDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "America/Los_Angeles" });
 
 export function SeasonList() {
 	const currentSeason = useCurrentSeason();
@@ -17,9 +17,8 @@ export function SeasonList() {
 	return (
 		<ul className="space-y-4">
 			{[...SEASONS].reverse().map((season) => {
-				const active = season.id === currentSeason.id;
 				const isKord = season.id === "season-1";
-				const startDate = isKord ? new Date(season.startsOn) : new Date(season.estimatedStartsAt);
+				const active = isKord && currentSeason.id === season.id;
 
 				return (
 					<li key={season.id}>
@@ -44,14 +43,16 @@ export function SeasonList() {
 									<SeasonBannerTitle seasonId={season.id} as="h2" id={`${season.id}-card-title`} />
 									<p className="text-sm">{season.description}</p>
 									<p className="whitespace-nowrap text-sm text-untar-ink/70">
-										<time dateTime={isKord ? season.startsOn : startDate.toISOString()}>
-											{(isKord ? calendarDate : pacificDate).format(startDate)}
-										</time>
+										{isKord ? (
+											<time dateTime={season.startsOn}>{calendarDate.format(new Date(season.startsOn))}</time>
+										) : (
+											<>~<LocalDateTime timestamp={season.estimatedStartsAt} dateOnly /></>
+										)}
 										{" – "}
 										{season.endsAt === null ? (
 											"TBD"
 										) : (
-											<time dateTime={new Date(season.endsAt).toISOString()}>{pacificDate.format(season.endsAt)}</time>
+											<LocalDateTime timestamp={season.endsAt} dateOnly />
 										)}
 									</p>
 									<span

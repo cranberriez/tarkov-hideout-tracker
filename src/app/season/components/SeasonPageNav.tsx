@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getLastSitePath, isSeasonPage } from "@/components/core/HideOnSeasonPages";
 import { SEASONS, SEASONS_PATH, seasonPath, type SeasonId } from "@/lib/cfg/seasons";
@@ -25,6 +26,7 @@ function cameFromSite() {
 }
 
 export function SeasonPageNav({ current }: { current: SeasonId }) {
+	const pathname = usePathname();
 	const canGoBack = useSyncExternalStore(noSubscription, cameFromSite, () => false);
 	return (
 		<header className="flex flex-wrap items-center justify-between gap-3">
@@ -57,7 +59,7 @@ export function SeasonPageNav({ current }: { current: SeasonId }) {
 					<Link
 						key={season.id}
 					href={seasonPath(season.id)}
-						aria-current={season.id === current ? "page" : undefined}
+						aria-current={season.id === current ? (pathname === seasonPath(season.id) ? "page" : "location") : undefined}
 						className={cn(
 							"rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
 							season.id === current

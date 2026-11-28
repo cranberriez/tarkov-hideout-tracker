@@ -2,19 +2,9 @@
 
 import { SEASONS } from "@/lib/cfg/seasons";
 import { useCurrentSeason } from "@/features/seasons/useCurrentSeason";
+import { LocalDateTime } from "@/components/ui/LocalDateTime";
 import { RemoteImage } from "../../components/RemoteImage";
 import { SeasonBannerTitle, SeasonBannerTransition } from "../../components/SeasonBanner";
-
-const date = (value: number) =>
-	new Date(value).toLocaleString("en-US", {
-		timeZone: "America/Los_Angeles",
-		month: "short",
-		day: "numeric",
-		year: "numeric",
-		hour: "numeric",
-		minute: "2-digit",
-		timeZoneName: "short",
-	});
 
 /** Season 1 page hero: live until KORD's configured end, then ended. */
 export function SeasonOneHero() {
@@ -32,7 +22,7 @@ export function SeasonOneHero() {
 							Season 1
 						</span>
 						<span className="text-xs text-untar-ink/70">
-							Started {new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(startsOn))} · {live ? "Ends" : "Ended"} {date(endsAt)}
+							Started {new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(startsOn))} · {live ? "Ends" : "Ended"} <LocalDateTime timestamp={endsAt} />
 						</span>
 					</div>
 					<SeasonBannerTitle seasonId="season-1" as="h1" id="kord-breach-heading" />

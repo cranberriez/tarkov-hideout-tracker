@@ -30,8 +30,7 @@ export const SEASONS = [
 		description: "Investigate Tarkov’s UN mission.",
 		color: SEASON_2_COLOR,
 		bannerUrl: "https://pbs.twimg.com/media/HW6v7zGacAAosFO?format=jpg&name=large",
-		// The usual six-hour maintenance window can run longer.
-		estimatedStartsAt: KORD_ENDS_AT + 6 * 3_600_000,
+		estimatedStartsAt: KORD_ENDS_AT + 6 * 60 * 60 * 1000,
 		endsAt: null,
 		forceEliteCrafting: false,
 	},

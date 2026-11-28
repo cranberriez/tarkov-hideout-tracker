@@ -267,15 +267,19 @@ export function SeasonModifiers({ seasonId }: { seasonId: SeasonId }) {
 				</SeasonView>
 			</ModifierBuilderProvider>
 			<p className="rounded-lg bg-card px-4 py-3 text-sm text-muted-foreground">
-				{set.note} You start with 0 points: negatives grant points that positives spend. Source:{" "}
-				{set.source.url ? (
-					<a href={set.source.url} target="_blank" rel="noreferrer" className="underline hover:text-foreground">
-						{set.source.label}
-					</a>
-				) : (
-					set.source.label
+				{set.note} You start with 0 points: negatives grant points that positives spend.
+				{set.source && (
+					<>
+						{" "}Source: {set.source.url ? (
+							<a href={set.source.url} target="_blank" rel="noreferrer" className="underline hover:text-foreground">
+								{set.source.label}
+							</a>
+						) : (
+							set.source.label
+						)}
+						.
+					</>
 				)}
-				.
 			</p>
 		</div>
 	);

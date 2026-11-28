@@ -351,7 +351,10 @@ const INCOMPATIBLE: IncompatibilityRule[] = [
 
 export const SEASON_2_MODIFIERS: SeasonModifierSet = {
 	seasonId: "season-2",
-	source: { label: "Battlestate Games Season 2 modifier poster" },
+	source: {
+		label: "Battlestate Games Season 2 modifier poster",
+		url: "https://x.com/tarkov/status/2123390196154859630",
+	},
 	note: "Modifier values may be adjusted before the start of the season for balancing purposes.",
 	// APPEND-ONLY bit order for `?b=` share links: add new IDs at the end, never reorder or remove.
 	shareOrder: [
