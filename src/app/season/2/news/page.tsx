@@ -3,8 +3,8 @@ import { ArrowUpRight } from "lucide-react";
 import { seasonPath } from "@/lib/cfg/seasons";
 import { cn } from "@/lib/utils";
 import { SeasonPageNav } from "../../components/SeasonPageNav";
+import { SeasonMediaGallery, SeasonMediaGroups } from "../../components/SeasonMediaGallery";
 import { SEASON_TWO_NEWS, type SeasonNewsArticle } from "./articles";
-import { NewsMediaGallery, NewsMediaGroups } from "./NewsMediaGallery";
 
 const publishedDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 const SHORT_SUMMARY_LENGTH = 180;
@@ -34,9 +34,9 @@ function NewsArticle({ article }: { article: SeasonNewsArticle }) {
 	const sideBySide = Boolean(media?.length && (quote || (summary?.length ?? 0) > SHORT_SUMMARY_LENGTH));
 	const gallery = media?.length ? (
 		albums ? (
-			<NewsMediaGroups groups={[{ label: "Teaser", media }, ...albums]} wide={!sideBySide} />
+			<SeasonMediaGroups groups={[{ label: "Teaser", media }, ...albums]} wide={!sideBySide} />
 		) : (
-			<NewsMediaGallery media={media} wide={!sideBySide} />
+			<SeasonMediaGallery media={media} wide={!sideBySide} />
 		)
 	) : null;
 

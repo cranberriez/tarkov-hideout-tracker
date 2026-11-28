@@ -19,7 +19,7 @@ const seasonTwoLinks = [
 	},
 	{
 		label: "End of the Line",
-		href: "/preview/end-of-the-line",
+		href: "/season/preview/end-of-the-line",
 		icon: Map,
 		className: "bg-linear-to-r from-[#352c1e] to-[#241f18] text-[#e3d1aa] hover:from-[#493a26]",
 	},

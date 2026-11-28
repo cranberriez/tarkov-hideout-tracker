@@ -1,13 +1,7 @@
 import { SEASONS } from "@/lib/cfg/seasons";
+import type { SeasonMedia, SeasonMediaGroup } from "../../components/SeasonMediaGallery";
 import { PREVIEW_POSTS } from "../preview-gallery";
 import { END_OF_LINE_ALBUM_IMAGES } from "./end-of-line-albums";
-
-export type NewsMedia = {
-	thumbnail: string;
-	label: string;
-} & ({ kind: "image"; src: string } | { kind: "video"; href: string });
-
-export type NewsMediaGroup = { label: string; media: NewsMedia[] };
 
 export type SeasonNewsArticle = {
 	id: string;
@@ -16,14 +10,14 @@ export type SeasonNewsArticle = {
 	sources: { label: string; href: string }[];
 	summary?: string;
 	quote?: string;
-	media?: NewsMedia[];
-	albums?: NewsMediaGroup[];
+	media?: SeasonMedia[];
+	albums?: SeasonMediaGroup[];
 };
 
 const nikita = (id: string, label = "Nikita on X") => ({ label, href: `https://x.com/nikgeneburn/status/${id}` });
 const tarkov = (id: string) => ({ label: "Tarkov on X", href: `https://x.com/tarkov/status/${id}` });
 const telegram = (id: string, label: string) => ({ label, href: `https://t.me/escapefromtarkovEN/${id}` });
-const image = (src: string, label: string): NewsMedia => ({
+const image = (src: string, label: string): SeasonMedia => ({
 	kind: "image",
 	src,
 	thumbnail: src.replace(/name=(large|orig)$/, "name=small"),
@@ -40,7 +34,7 @@ const headerPreviews = (source: string) =>
 	PREVIEW_POSTS.find((post) => post.source === source)?.images.map(({ url, title }, index) =>
 		image(url, title ?? `Preview ${index + 1}`),
 	) ?? [];
-const clip = (label: string, href: string, thumbnail: string): NewsMedia => ({ kind: "video", href, thumbnail, label });
+const clip = (label: string, href: string, thumbnail: string): SeasonMedia => ({ kind: "video", href, thumbnail, label });
 const endOfLineAlbums = END_OF_LINE_ALBUM_IMAGES.map(({ post, urls }, index) => {
 	const album = index + 1;
 	return {

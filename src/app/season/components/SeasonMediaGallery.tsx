@@ -3,13 +3,19 @@
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { RemoteImage } from "../../components/RemoteImage";
-import type { NewsMedia, NewsMediaGroup } from "./articles";
+import { RemoteImage } from "./RemoteImage";
+
+export type SeasonMedia = {
+	thumbnail: string;
+	label: string;
+} & ({ kind: "image"; src: string; credit?: { href: string; description?: string } } | { kind: "video"; href: string });
+
+export type SeasonMediaGroup = { label: string; media: SeasonMedia[] };
 
 const ROTATION_MS = 5_000;
 const SELECTION_PAUSE_MS = 30_000;
 
-export function NewsMediaGroups({ groups, wide }: { groups: NewsMediaGroup[]; wide: boolean }) {
+export function SeasonMediaGroups({ groups, wide }: { groups: SeasonMediaGroup[]; wide: boolean }) {
 	const [selected, setSelected] = useState(0);
 	const group = groups[selected];
 	return (
@@ -32,12 +38,12 @@ export function NewsMediaGroups({ groups, wide }: { groups: NewsMediaGroup[]; wi
 					</button>
 				))}
 			</div>
-			<NewsMediaGallery key={group.label} media={group.media} wide={wide} />
+			<SeasonMediaGallery key={group.label} media={group.media} wide={wide} />
 		</div>
 	);
 }
 
-export function NewsMediaGallery({ media, wide }: { media: NewsMedia[]; wide: boolean }) {
+export function SeasonMediaGallery({ media, wide }: { media: SeasonMedia[]; wide: boolean }) {
 	const gallery = useRef<HTMLDivElement>(null);
 	const [selected, setSelected] = useState(0);
 	const [visible, setVisible] = useState(false);
@@ -96,6 +102,16 @@ export function NewsMediaGallery({ media, wide }: { media: NewsMedia[]; wide: bo
 					</span>
 				)}
 			</a>
+			{!isVideo && active.credit && (
+				<div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+					<p>
+						<span className="font-medium text-foreground">{active.label}</span> {active.credit.description}
+					</p>
+					<a href={active.credit.href} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+						Image source
+					</a>
+				</div>
+			)}
 			{media.length > 1 && (
 				<div className="flex flex-wrap items-center gap-2">
 					{media.map((item, index) => (
