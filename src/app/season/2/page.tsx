@@ -5,7 +5,6 @@ import { seasonPagePreviewMetadata } from "@/features/seasons/share-preview";
 import { seasonPath } from "@/lib/cfg/seasons";
 import { SeasonChangesProvider } from "../components/SeasonChanges";
 import { MostPicked, SeasonModifiers } from "../components/SeasonModifiers";
-import { SeasonPageNav } from "../components/SeasonPageNav";
 import { SeasonTwoTeaser } from "./components/SeasonTwoTeaser";
 
 const title = "Season 2 UNTAR Control Modifiers";
@@ -22,7 +21,6 @@ export const metadata: Metadata = {
 export default function Page() {
 	return (
 		<main className="season-page container mx-auto space-y-8 px-4 py-6 sm:px-6">
-			<SeasonPageNav current="season-2" />
 			<div>
 				<SeasonTwoTeaser />
 				<Link

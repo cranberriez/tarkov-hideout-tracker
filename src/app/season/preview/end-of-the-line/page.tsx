@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Play } from "lucide-react";
-import { SEASONS_PATH } from "@/lib/cfg/seasons";
+import { ArrowUpRight, Play } from "lucide-react";
 import { SeasonMediaGallery } from "../../components/SeasonMediaGallery";
 import { EndOfLineGallery, type PreviewPhoto } from "./EndOfLineGallery";
 import preview from "./end-of-the-line-page.json";
@@ -32,12 +30,6 @@ export const metadata: Metadata = {
 export default function Page() {
 	return (
 		<main className="container mx-auto space-y-6 px-4 py-6 sm:px-6">
-			<Link
-				href={SEASONS_PATH}
-				className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
-			>
-				<ArrowLeft aria-hidden className="size-4" /> Seasons
-			</Link>
 			<header className="space-y-3 bg-linear-to-r from-[#352c1e] to-[#241f18] p-5 text-[#e3d1aa] sm:p-8">
 				<p className="text-xs font-medium">
 					Updated <PreviewDate date={preview.asOf} />

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { ArrowUpRight } from "lucide-react";
 import { seasonPath } from "@/lib/cfg/seasons";
 import { cn } from "@/lib/utils";
-import { SeasonPageNav } from "../../components/SeasonPageNav";
 import { SeasonMediaGallery, SeasonMediaGroups } from "../../components/SeasonMediaGallery";
 import { SEASON_TWO_NEWS, type SeasonNewsArticle } from "./articles";
 
@@ -18,7 +17,6 @@ export const metadata: Metadata = {
 export default function Page() {
 	return (
 		<main className="season-page container mx-auto space-y-8 px-4 py-6 sm:px-6">
-			<SeasonPageNav current="season-2" />
 			<div className="space-y-4">
 				<h1 className="text-2xl font-semibold">Season 2 news</h1>
 				{SEASON_TWO_NEWS.map((article) => (

@@ -1,29 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Map, Newspaper } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { LocalDateTime } from "@/components/ui/LocalDateTime";
 import { useCurrentSeason } from "@/features/seasons/useCurrentSeason";
 import { SEASONS, seasonPath } from "@/lib/cfg/seasons";
 import { cn } from "@/lib/utils";
+import { SEASON_TWO_LINKS } from "../season-links";
 import { RemoteImage } from "./RemoteImage";
 import { SeasonBannerTitle, SeasonBannerTransition } from "./SeasonBanner";
 
 const calendarDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
-const seasonTwoLinks = [
-	{
-		label: "Season 2 news",
-		href: `${seasonPath("season-2")}/news`,
-		icon: Newspaper,
-		className: "bg-card hover:bg-surface-raised",
-	},
-	{
-		label: "End of the Line",
-		href: "/season/preview/end-of-the-line",
-		icon: Map,
-		className: "bg-linear-to-r from-[#352c1e] to-[#241f18] text-[#e3d1aa] hover:from-[#493a26]",
-	},
-];
 
 export function SeasonList() {
 	const currentSeason = useCurrentSeason();
@@ -33,7 +20,7 @@ export function SeasonList() {
 			{[...SEASONS].reverse().map((season) => {
 				const isKord = season.id === "season-1";
 				const active = isKord && currentSeason.id === season.id;
-				const quickLinks = season.id === "season-2" ? seasonTwoLinks : null;
+				const quickLinks = season.id === "season-2" ? SEASON_TWO_LINKS : null;
 				const href = seasonPath(season.id);
 
 				return (

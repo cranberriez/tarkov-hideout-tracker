@@ -68,11 +68,14 @@ Sync, News, Seasons, Battle Pass and Dev stay unprefixed. Route paths below omit
 | `/season/2/news`                                   | [Season 2 news](../src/app/season/2/news/page.tsx) lists official announcements and developer previews with original source links. Short posts place their media below the title at full width. Image galleries rotate in view and pause for 30 seconds after a thumbnail selection. Video thumbnails open the original posts. The End of the Line albums use individual Telegram-hosted image URLs in the same gallery. |
 | `/season/preview/end-of-the-line`                  | [End of the Line preview](../src/app/season/preview/end-of-the-line/page.tsx) renders dated updates, original sources, and a fullscreen-capable screenshot gallery from the [preview data](../src/app/season/preview/end-of-the-line/end-of-the-line-page.json). Narrow layouts support swiping and a thumbnail grid. The former `/preview/end-of-the-line` URL redirects here. |
 
-The overview uses the tracker shell. [HideOnSeasonPages](../src/components/core/HideOnSeasonPages.tsx)
-skips the navbar, seasonal banner, game-mode sync, setup and global modals on numbered detail routes.
-Each season has its own page and hero, and [shared components](../src/app/season/components) live beside
-the overview. The detail [top row](../src/app/season/components/SeasonPageNav.tsx) links to the tracker
-and shows an All link to the overview for visitors arriving from another tracker page.
+The [season layout](../src/app/season/layout.tsx) provides one lightweight navbar for the overview,
+season details, news, and previews. [HideOnSeasonPages](../src/components/core/HideOnSeasonPages.tsx)
+skips tracker navigation, the seasonal banner, game-mode sync, setup, and global modals throughout
+`/season`. The navbar logo links to the overview, which has a Back to tracker link to `/hideout`.
+The desktop Season 2 chevron opens News and End of the Line by hover, tap, or keyboard. Below 768px,
+the [shared tracker menu](../src/components/core/MobileNavMenu.tsx) lists Back to tracker, then seasons
+newest first with the Season 2 links indented underneath. Each season
+has its own page and hero, and [shared components](../src/app/season/components) live beside the overview.
 `/seasons`, `/season-1` and `/season-2` redirect to the new routes and retain
 query parameters. The [modifier builder](../src/app/season/components/ModifierBuilder.tsx) keeps its
 selection only in the URL as a compact `?b=` code: a base64url bitmask over the season's

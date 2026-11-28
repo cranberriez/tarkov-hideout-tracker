@@ -23,6 +23,7 @@ import { useUserStore } from "@/lib/stores/useUserStore";
 import { useUIStore } from "@/lib/stores/useUIStore";
 import { cn } from "@/lib/utils";
 import { HideoutStationsNav } from "./HideoutStationsNav";
+import { MobileNavMenu, NavItemBadge, NavItemIcon, isNavItemActive } from "./MobileNavMenu";
 import { ModeLink } from "./ModeLink";
 import { battlePassNavItem, devNavItem, gamesNavItem, navMenus, type NavItem, type NavMenu } from "./nav-config";
 import { PlayerProfileMenu } from "./PlayerProfileMenu";
@@ -167,28 +168,10 @@ function NavbarContent({ syncEnabled }: { syncEnabled: boolean }) {
 									</div>
 								)}
 
-								<DropdownMenu>
-									<DropdownMenuTrigger
-										className={cn(
-											"flex items-center gap-2 rounded p-2 text-muted-foreground transition-colors hover:text-foreground",
-											isSecondaryRoute && "bg-brand text-inverse",
-										)}
-										aria-label="Menu"
-									>
-										<Menu size={18} />
-									</DropdownMenuTrigger>
-									<DropdownMenuContent align="end" sideOffset={8}>
-										{navMenus.map((menu, index) => (
-											<MobileNavSection key={menu.name} menu={menu} currentPage={currentPage} separated={index > 0} />
-										))}
-										<DropdownMenuSeparator />
-										<SecondaryMenuItems
-											currentPage={currentPage}
-											onSetup={() => setSetupOpen(true)}
-											syncEnabled={syncEnabled}
-										/>
-									</DropdownMenuContent>
-								</DropdownMenu>
+								<MobileNavMenu sections={navMenus} currentPage={currentPage} LinkComponent={NavLink} highlighted={isSecondaryRoute}>
+									<DropdownMenuSeparator />
+									<SecondaryMenuItems currentPage={currentPage} onSetup={() => setSetupOpen(true)} syncEnabled={syncEnabled} />
+								</MobileNavMenu>
 								{searchButton}
 							</div>
 						</div>
@@ -283,26 +266,8 @@ function IntentNavLink({ onMouseEnter, onFocus, ...props }: ComponentProps<typeo
 	);
 }
 
-function isNavItemActive(currentPage: string, item: NavItem) {
-	return currentPage === item.href.split("?")[0] || currentPage.startsWith(`${item.href.split("?")[0]}/`);
-}
-
 function isNavMenuActive(currentPage: string, menu: NavMenu) {
 	return isNavItemActive(currentPage, menu);
-}
-
-function NavItemIcon({ item, size = 16 }: { item: NavItem; size?: number }) {
-	const Icon = item.icon;
-	return Icon ? <Icon size={size} /> : null;
-}
-
-function NavItemBadge({ item }: { item: NavItem }) {
-	if (!item.badge) return null;
-	return (
-		<span className="ml-auto rounded-sm border border-brand/40 bg-brand/10 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-brand">
-			{item.badge}
-		</span>
-	);
 }
 
 function DesktopNavMenu({ menu, currentPage }: { menu: NavMenu; currentPage: string }) {
@@ -360,46 +325,6 @@ function DesktopNavMenu({ menu, currentPage }: { menu: NavMenu; currentPage: str
 				</div>
 			)}
 		</div>
-	);
-}
-
-function MobileNavSection({
-	menu,
-	currentPage,
-	separated,
-}: {
-	menu: NavMenu;
-	currentPage: string;
-	separated: boolean;
-}) {
-	const visibleChildren = menu.children?.filter((item) => !item.disabled) ?? [];
-
-	return (
-		<>
-			{separated && <DropdownMenuSeparator />}
-			<DropdownMenuItem
-				asChild
-				className={cn("font-semibold", isNavMenuActive(currentPage, menu) && "bg-accent text-accent-foreground")}
-			>
-				<NavLink href={menu.href} className="flex w-full items-center gap-2">
-					<NavItemIcon item={menu} />
-					{menu.name}
-				</NavLink>
-			</DropdownMenuItem>
-			{visibleChildren.map((item) => (
-				<DropdownMenuItem
-					key={item.href}
-					asChild
-					className={cn("pl-6", currentPage === item.href && "bg-accent text-accent-foreground")}
-				>
-					<NavLink href={item.href} className="flex w-full items-center gap-2">
-						<NavItemIcon item={item} />
-						{item.name}
-						<NavItemBadge item={item} />
-					</NavLink>
-				</DropdownMenuItem>
-			))}
-		</>
 	);
 }
 
