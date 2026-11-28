@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Top row for the data-less season pages (they skip the app navbar): a link to the full tracker,
- * a Back button when the visitor came from elsewhere on the site, and the season switcher.
+ * an overview link when the visitor came from elsewhere on the site, and the season switcher.
  */
 const noSubscription = () => () => {};
 /** True when the visitor arrived from a non-season page on this site (client navigation or full load). */
@@ -27,19 +27,19 @@ function cameFromSite() {
 
 export function SeasonPageNav({ current }: { current: SeasonId }) {
 	const pathname = usePathname();
-	const canGoBack = useSyncExternalStore(noSubscription, cameFromSite, () => false);
+	const showOverviewLink = useSyncExternalStore(noSubscription, cameFromSite, () => false);
 	return (
 		<header className="flex flex-wrap items-center justify-between gap-3">
 			<div className="flex items-center gap-2">
-				{canGoBack && (
-					<button
-						type="button"
-						onClick={() => history.back()}
+				{showOverviewLink && (
+					<Link
+						href={SEASONS_PATH}
+						aria-label="All seasons"
 						className="inline-flex items-center gap-1.5 rounded-md bg-card px-2.5 py-1.5 text-xs font-semibold text-foreground/85 transition-colors hover:text-foreground"
 					>
 						<ArrowLeft aria-hidden className="size-3.5" />
-						Back
-					</button>
+						All
+					</Link>
 				)}
 				<Link href="/" className="group flex items-center gap-2 rounded-md px-1.5 py-1">
 					<span className="relative size-6 shrink-0 group-hover:animate-spin">
@@ -49,12 +49,6 @@ export function SeasonPageNav({ current }: { current: SeasonId }) {
 				</Link>
 			</div>
 			<nav aria-label="Seasons" className="flex flex-wrap gap-2">
-				<Link
-					href={SEASONS_PATH}
-					className="rounded-full bg-card px-3 py-1.5 text-xs font-semibold text-foreground/85 transition-colors hover:text-foreground"
-				>
-					All seasons
-				</Link>
 				{SEASONS.map((season, index) => (
 					<Link
 						key={season.id}

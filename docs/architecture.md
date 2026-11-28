@@ -62,16 +62,18 @@ Sync, News, Seasons, Battle Pass and Dev stay unprefixed. Route paths below omit
 | `/settings`                                        | [Player progression backups, import review, legacy tools and reset controls](<../src/app/(data)/settings/page.tsx>); see [user state](user-state.md)                                                                                                  |
 | `/sync`                                            | [Desktop companion sync](<../src/app/(data)/sync/page.tsx>): pair with the Mappinator app, view the quest/raid activity feed, raw protocol log and review log-recovered events; see [user state](user-state.md#companion-sync) |
 | `/news`                                            | [News page](../src/app/news/page.tsx)                                                                                                                                                                                                                 |
-| `/season`                                          | [Seasons](../src/app/season/page.tsx) shows season banners, dates, active status, and links to each season's details. Uses the existing season schedule and hotlinked artwork without server reads. |
+| `/season`                                          | [Seasons](../src/app/season/page.tsx) shows season banners, dates, active status, and detail links. Season 2 has quick links to its news and the End of the Line preview. |
 | `/season/1`                                        | [Season 1](../src/app/season/1/page.tsx) has the KORD Breach hero, Battlestate's most-picked modifiers, and the static [modifier list](../src/features/seasons/modifiers/season-1.ts). Modifier data rules live in [types.ts](../src/features/seasons/modifiers/types.ts). |
 | `/season/2`                                        | [Season 2](../src/app/season/2/page.tsx) has the UNTAR Control hero with [previews grouped by source](../src/app/season/2/preview-gallery.ts), an estimated start based on the KORD cutoff, and Battle Pass details. The [modifier list](../src/features/seasons/modifiers/season-2.ts) includes Season 1 comparisons and links to the official poster in its footer. The KORD Battle Pass links to the page. |
 | `/season/2/news`                                   | [Season 2 news](../src/app/season/2/news/page.tsx) lists official announcements and developer previews with original source links. Short posts place their media below the title at full width. Image galleries rotate in view and pause for 30 seconds after a thumbnail selection. Video thumbnails open the original posts. The End of the Line albums use individual Telegram-hosted image URLs in the same gallery. |
+| `/preview/end-of-the-line`                         | [End of the Line preview](../src/app/preview/end-of-the-line/page.tsx) reserves a page for map screenshots and details. |
 
 The overview uses the tracker shell. [HideOnSeasonPages](../src/components/core/HideOnSeasonPages.tsx)
 skips the navbar, seasonal banner, game-mode sync, setup and global modals on numbered detail routes.
 Each season has its own page and hero, and [shared components](../src/app/season/components) live beside
-the overview. The detail [top row](../src/app/season/components/SeasonPageNav.tsx) links back to the
-overview and tracker. `/seasons`, `/season-1` and `/season-2` redirect to the new routes and retain
+the overview. The detail [top row](../src/app/season/components/SeasonPageNav.tsx) links to the tracker
+and shows an All link to the overview for visitors arriving from another tracker page.
+`/seasons`, `/season-1` and `/season-2` redirect to the new routes and retain
 query parameters. The [modifier builder](../src/app/season/components/ModifierBuilder.tsx) keeps its
 selection only in the URL as a compact `?b=` code: a base64url bitmask over the season's
 append-only `shareOrder` ([builder.ts](../src/features/seasons/modifiers/builder.ts); never reorder or
