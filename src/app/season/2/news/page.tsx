@@ -1,28 +1,16 @@
 import type { Metadata } from "next";
 import { ArrowUpRight } from "lucide-react";
 import { seasonPath } from "@/lib/cfg/seasons";
+import { cn } from "@/lib/utils";
 import { SeasonPageNav } from "../../components/SeasonPageNav";
+import { SEASON_TWO_NEWS, type SeasonNewsArticle } from "./articles";
+import { NewsMediaGallery } from "./NewsMediaGallery";
 
-const announcementUrl = "https://x.com/tarkov/status/2125922582121619704";
-const announcement = `Less than two weeks remain until the end of the Kord Breach season, and season two - #UNTARControl - kicks off in late December. Heres how it will happen.
-
-On December 7, once the first season ends, PvP Season game mode will become unavailable. All seasonal character progress will be reset, and everyone will start fresh at the launch of season two - following the classic pattern familiar to veterans of the game.
-
-All seasonal rewards, as well as rewards earned for reaching League ranks or progressing through the Battle Pass, will remain available across both PvP and PvE modes, as well as in future seasons.
-
-All achievements earned on your seasonal character will carry over to PvP and PvE modes, including both unique Kord Breach achievements and regular ones - such as those earned for events or endings.
-
-When the season ends, the Kord Breach Battle Pass will be archived, and its progression will stop. In the future, access to it will be available for purchase in the Expansion Hub.
-
-The UNTAR Control Battle Pass will be free throughout the entire second season.
-
-For players who have multiple Battle Passes available at the same time, a switching mechanic will be added. The type of documentation spawning in raid will depend on which Battle Pass is currently active.
-
-In the coming days, we will start sharing details on the new features and content coming in UNTAR Control!`;
+const publishedDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 
 export const metadata: Metadata = {
 	title: "Season 2 News",
-	description: "Official Escape from Tarkov announcements for Season 2 UNTAR Control.",
+	description: "UNTAR Control news, developer previews, and official Escape from Tarkov announcements.",
 	alternates: { canonical: `${seasonPath("season-2")}/news` },
 };
 
@@ -30,22 +18,62 @@ export default function Page() {
 	return (
 		<main className="season-page container mx-auto space-y-8 px-4 py-6 sm:px-6">
 			<SeasonPageNav current="season-2" />
-			<article className="mx-auto max-w-3xl space-y-4 rounded-lg bg-card p-4 sm:p-6">
+			<div className="mx-auto max-w-3xl space-y-4">
 				<h1 className="text-2xl font-semibold">Season 2 news</h1>
-				<blockquote cite={announcementUrl} className="space-y-4 text-sm leading-relaxed text-muted-foreground">
-					{announcement.split("\n\n").map((paragraph) => (
-						<p key={paragraph}>{paragraph}</p>
-					))}
-				</blockquote>
-				<a
-					href={announcementUrl}
-					target="_blank"
-					rel="noreferrer"
-					className="inline-flex items-center gap-1 text-sm font-medium underline underline-offset-4"
-				>
-					Original Escape from Tarkov post on X <ArrowUpRight aria-hidden className="size-3.5" />
-				</a>
-			</article>
+				{SEASON_TWO_NEWS.map((article) => (
+					<NewsArticle key={article.id} article={article} />
+				))}
+			</div>
 		</main>
+	);
+}
+
+function NewsArticle({ article }: { article: SeasonNewsArticle }) {
+	const { date, id, media, quote, sources, summary, title } = article;
+	const hasMedia = Boolean(media?.length);
+
+	return (
+		<article
+			id={id}
+			aria-labelledby={`${id}-title`}
+			className={cn(
+				"grid gap-3 rounded-lg bg-card p-4 text-sm sm:p-6",
+				hasMedia && "sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:grid-rows-[auto_1fr] sm:gap-x-5",
+			)}
+		>
+			{media && media.length > 0 && <NewsMediaGallery media={media} />}
+			<div className={cn("min-w-0 space-y-3", hasMedia && "sm:col-start-2 sm:row-span-2 sm:row-start-1")}>
+				<header className="space-y-1">
+					<time dateTime={date} className="text-xs text-muted-foreground">
+						{publishedDate.format(new Date(date))}
+					</time>
+					<h2 id={`${id}-title`} className="text-lg font-semibold leading-snug">
+						{title}
+					</h2>
+				</header>
+				{summary && <p className="leading-relaxed text-muted-foreground">{summary}</p>}
+				{quote && (
+					<blockquote cite={sources[0].href} className="space-y-4 leading-relaxed text-muted-foreground">
+						{quote.split("\n\n").map((paragraph) => (
+							<p key={paragraph}>{paragraph}</p>
+						))}
+					</blockquote>
+				)}
+			</div>
+			<ul aria-label="Sources" className="flex flex-wrap items-start gap-x-3 gap-y-2 self-start text-xs">
+				{sources.map(({ label, href }) => (
+					<li key={href}>
+						<a
+							href={href}
+							target="_blank"
+							rel="noreferrer"
+							className="inline-flex items-center gap-1 underline underline-offset-4"
+						>
+							{label} <ArrowUpRight aria-hidden className="size-3" />
+						</a>
+					</li>
+				))}
+			</ul>
+		</article>
 	);
 }
