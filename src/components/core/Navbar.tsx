@@ -1,13 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { ChevronDown, Menu, MessageSquare, Newspaper, Plus, RefreshCw, Search, Settings2 } from "lucide-react";
+import { Calendar, ChevronDown, Menu, MessageSquare, Newspaper, Plus, RefreshCw, Search, Settings2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { SearchPalette } from "@/features/search/SearchPalette";
 import { questHref, stationHref } from "@/lib/entity-routes";
 import { useModeRoute } from "@/lib/useModeRoute";
 import { isDev } from "@/lib/is-dev";
+import { SEASONS_PATH } from "@/lib/cfg/seasons";
 import { FEEDBACK_FORM_URL } from "@/lib/cfg/support-links";
 import { toTarkovJsonGameMode } from "@/lib/game-mode";
 import {
@@ -22,6 +23,7 @@ import { useUserStore } from "@/lib/stores/useUserStore";
 import { useUIStore } from "@/lib/stores/useUIStore";
 import { cn } from "@/lib/utils";
 import { HideoutStationsNav } from "./HideoutStationsNav";
+import { MobileNavMenu, NavItemBadge, NavItemIcon, isNavItemActive } from "./MobileNavMenu";
 import { ModeLink } from "./ModeLink";
 import { battlePassNavItem, devNavItem, gamesNavItem, navMenus, type NavItem, type NavMenu } from "./nav-config";
 import { PlayerProfileMenu } from "./PlayerProfileMenu";
@@ -106,6 +108,7 @@ function NavbarContent({ syncEnabled }: { syncEnabled: boolean }) {
 	const setQuickAddOpen = useUIStore((state) => state.setQuickAddOpen);
 	const isMainNavHidden = useUIStore((state) => state.isMainNavHidden);
 	const isSecondaryRoute =
+		currentPage === SEASONS_PATH ||
 		currentPage === "/battle-pass" ||
 		currentPage === "/sync" ||
 		currentPage === "/settings" ||
@@ -165,28 +168,10 @@ function NavbarContent({ syncEnabled }: { syncEnabled: boolean }) {
 									</div>
 								)}
 
-								<DropdownMenu>
-									<DropdownMenuTrigger
-										className={cn(
-											"flex items-center gap-2 rounded p-2 text-muted-foreground transition-colors hover:text-foreground",
-											isSecondaryRoute && "bg-brand text-inverse",
-										)}
-										aria-label="Menu"
-									>
-										<Menu size={18} />
-									</DropdownMenuTrigger>
-									<DropdownMenuContent align="end" sideOffset={8}>
-										{navMenus.map((menu, index) => (
-											<MobileNavSection key={menu.name} menu={menu} currentPage={currentPage} separated={index > 0} />
-										))}
-										<DropdownMenuSeparator />
-										<SecondaryMenuItems
-											currentPage={currentPage}
-											onSetup={() => setSetupOpen(true)}
-											syncEnabled={syncEnabled}
-										/>
-									</DropdownMenuContent>
-								</DropdownMenu>
+								<MobileNavMenu sections={navMenus} currentPage={currentPage} LinkComponent={NavLink} highlighted={isSecondaryRoute}>
+									<DropdownMenuSeparator />
+									<SecondaryMenuItems currentPage={currentPage} onSetup={() => setSetupOpen(true)} syncEnabled={syncEnabled} />
+								</MobileNavMenu>
 								{searchButton}
 							</div>
 						</div>
@@ -281,26 +266,8 @@ function IntentNavLink({ onMouseEnter, onFocus, ...props }: ComponentProps<typeo
 	);
 }
 
-function isNavItemActive(currentPage: string, item: NavItem) {
-	return currentPage === item.href.split("?")[0] || currentPage.startsWith(`${item.href.split("?")[0]}/`);
-}
-
 function isNavMenuActive(currentPage: string, menu: NavMenu) {
 	return isNavItemActive(currentPage, menu);
-}
-
-function NavItemIcon({ item, size = 16 }: { item: NavItem; size?: number }) {
-	const Icon = item.icon;
-	return Icon ? <Icon size={size} /> : null;
-}
-
-function NavItemBadge({ item }: { item: NavItem }) {
-	if (!item.badge) return null;
-	return (
-		<span className="ml-auto rounded-sm border border-brand/40 bg-brand/10 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-brand">
-			{item.badge}
-		</span>
-	);
 }
 
 function DesktopNavMenu({ menu, currentPage }: { menu: NavMenu; currentPage: string }) {
@@ -361,46 +328,6 @@ function DesktopNavMenu({ menu, currentPage }: { menu: NavMenu; currentPage: str
 	);
 }
 
-function MobileNavSection({
-	menu,
-	currentPage,
-	separated,
-}: {
-	menu: NavMenu;
-	currentPage: string;
-	separated: boolean;
-}) {
-	const visibleChildren = menu.children?.filter((item) => !item.disabled) ?? [];
-
-	return (
-		<>
-			{separated && <DropdownMenuSeparator />}
-			<DropdownMenuItem
-				asChild
-				className={cn("font-semibold", isNavMenuActive(currentPage, menu) && "bg-accent text-accent-foreground")}
-			>
-				<NavLink href={menu.href} className="flex w-full items-center gap-2">
-					<NavItemIcon item={menu} />
-					{menu.name}
-				</NavLink>
-			</DropdownMenuItem>
-			{visibleChildren.map((item) => (
-				<DropdownMenuItem
-					key={item.href}
-					asChild
-					className={cn("pl-6", currentPage === item.href && "bg-accent text-accent-foreground")}
-				>
-					<NavLink href={item.href} className="flex w-full items-center gap-2">
-						<NavItemIcon item={item} />
-						{item.name}
-						<NavItemBadge item={item} />
-					</NavLink>
-				</DropdownMenuItem>
-			))}
-		</>
-	);
-}
-
 function SecondaryMenuItems({
 	currentPage,
 	onSetup,
@@ -425,6 +352,7 @@ function SecondaryMenuItems({
 
 	return (
 		<>
+			{renderLink({ name: "Seasons", href: SEASONS_PATH, icon: Calendar })}
 			{renderLink(battlePassNavItem)}
 			{renderLink(gamesNavItem)}
 			<DropdownMenuSeparator />

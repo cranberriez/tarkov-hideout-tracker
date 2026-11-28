@@ -14,7 +14,7 @@ Data pages live under a game-mode URL segment, `/<mode>/...` with slugs `pvp`,
 mode is prefixed, PVP included. The scoped roots are Hideout, Items (including
 Inventory, Kappa, Market and profits), Quests, Maps, Games and the Loot Scanner,
 under [`(data)/[mode]`](<../src/app/(data)/[mode]/layout.tsx>). Settings, Story,
-Sync, News, Battle Pass and Dev stay unprefixed. Route paths below omit the prefix.
+Sync, News, Seasons, Battle Pass and Dev stay unprefixed. Route paths below omit the prefix.
 
 - **Server:** pages read the mode from `params` through
   [readRouteGameMode](../src/server/route-game-mode.ts) (unknown slugs 404) and
@@ -62,13 +62,22 @@ Sync, News, Battle Pass and Dev stay unprefixed. Route paths below omit the pref
 | `/settings`                                        | [Player progression backups, import review, legacy tools and reset controls](<../src/app/(data)/settings/page.tsx>); see [user state](user-state.md)                                                                                                  |
 | `/sync`                                            | [Desktop companion sync](<../src/app/(data)/sync/page.tsx>): pair with the Mappinator app, view the quest/raid activity feed, raw protocol log and review log-recovered events; see [user state](user-state.md#companion-sync) |
 | `/news`                                            | [News page](../src/app/news/page.tsx)                                                                                                                                                                                                                 |
-| `/season-1`                                        | [Season 1](../src/app/season-1/page.tsx): KORD Breach hero (hotlinked key art), Battlestate's most-picked tiles and the static [modifier list](../src/features/seasons/modifiers/season-1.ts); no server reads. Modifier data rules (per-season files, stable IDs shared across seasons for comparisons, point signs) live in [types.ts](../src/features/seasons/modifiers/types.ts) |
-| `/season-2`                                        | [Season 2](../src/app/season-2/page.tsx): UNTAR Control hero (statement, KORD end date until Season 2 is current, key art hotlinked from `pbs.twimg.com` with plain `<img>`; failed images hide) and the static [modifier list](../src/features/seasons/modifiers/season-2.ts) with Season 1 changes and pick rates; linked from the KORD Battle Pass "Season ends" row; no server reads |
+| `/season`                                          | [Seasons](../src/app/season/page.tsx) shows season banners, dates, active status, and detail links. Season 2 has quick links to its news and the End of the Line preview. |
+| `/season/1`                                        | [Season 1](../src/app/season/1/page.tsx) has the KORD Breach hero, Battlestate's most-picked modifiers, and the static [modifier list](../src/features/seasons/modifiers/season-1.ts). Modifier data rules live in [types.ts](../src/features/seasons/modifiers/types.ts). |
+| `/season/2`                                        | [Season 2](../src/app/season/2/page.tsx) has the UNTAR Control hero with [previews grouped by source](../src/app/season/2/preview-gallery.ts), an estimated start based on the KORD cutoff, and Battle Pass details. The [modifier list](../src/features/seasons/modifiers/season-2.ts) includes Season 1 comparisons and links to the official poster in its footer. The KORD Battle Pass links to the page. |
+| `/season/2/news`                                   | [Season 2 news](../src/app/season/2/news/page.tsx) lists official announcements and developer previews with original source links. Short posts place their media below the title at full width. Image galleries rotate in view and pause for 30 seconds after a thumbnail selection. Video thumbnails open the original posts. The End of the Line albums use individual Telegram-hosted image URLs in the same gallery. |
+| `/season/preview/end-of-the-line`                  | [End of the Line preview](../src/app/season/preview/end-of-the-line/page.tsx) renders dated updates, original sources, and a fullscreen-capable screenshot gallery from the [preview data](../src/app/season/preview/end-of-the-line/end-of-the-line-page.json). Narrow layouts support swiping and a thumbnail grid. The former `/preview/end-of-the-line` URL redirects here. |
 
-Season pages are standalone and data-less: [HideOnSeasonPages](../src/components/core/HideOnSeasonPages.tsx)
-skips the navbar, seasonal banner, game-mode sync, setup and global modals on `/season-*`, so no player
-stores or data connections mount there; a slim [top row](../src/features/seasons/SeasonPageNav.tsx) links
-back to the tracker. The [modifier builder](../src/features/seasons/ModifierBuilder.tsx) keeps its
+The [season layout](../src/app/season/layout.tsx) provides one lightweight navbar for the overview,
+season details, news, and previews. [HideOnSeasonPages](../src/components/core/HideOnSeasonPages.tsx)
+skips tracker navigation, the seasonal banner, game-mode sync, setup, and global modals throughout
+`/season`. The navbar logo links to the overview, which has a Back to tracker link to `/hideout`.
+The desktop Season 2 chevron opens News and End of the Line by hover, tap, or keyboard. Below 768px,
+the [shared tracker menu](../src/components/core/MobileNavMenu.tsx) lists Back to tracker, then seasons
+newest first with the Season 2 links indented underneath. Each season
+has its own page and hero, and [shared components](../src/app/season/components) live beside the overview.
+`/seasons`, `/season-1` and `/season-2` redirect to the new routes and retain
+query parameters. The [modifier builder](../src/app/season/components/ModifierBuilder.tsx) keeps its
 selection only in the URL as a compact `?b=` code: a base64url bitmask over the season's
 append-only `shareOrder` ([builder.ts](../src/features/seasons/modifiers/builder.ts); never reorder or
 remove entries, or old links change meaning), so the address bar is the share link. Legacy readable
@@ -82,7 +91,7 @@ Build links show the build in link previews, while the pages stay prerendered an
 `searchParams` ([share-preview.ts](../src/features/seasons/share-preview.ts)). Static page metadata
 points at the generic per-season card. A `beforeFiles` rewrite in [next.config](../next.config.ts)
 sends only known link-preview crawlers (Discord, Reddit, X, Slack and others; search engines are
-excluded) that request `/season-N?b=` to a tiny [preview HTML route](../src/app/og-share/[season]/route.ts).
+excluded) that request `/season/N?b=` to a tiny [preview HTML route](../src/app/og-share/[season]/route.ts).
 That route's tags carry the build title, totals and picks, plus the canonical image URL. People never
 hit a function. That HTML is `private` because it sits behind a User-Agent rewrite of a public URL.
 The [image route](../src/app/og/[season]/[code]/route.tsx) `/og/<season>/<code>?v=<PREVIEW_VERSION>`
@@ -102,16 +111,18 @@ turns all of this off: the bot rewrite is skipped, page metadata has no image, a
 | `/dev`                                             | [Development-only current dataset status](../src/app/dev/page.tsx): read-only mode tabs, counts, and timestamps; see [operations](operations.md)                                                                                                      |
 
 Maps follows Quests in the main navigation as a direct link without map submenus.
-The secondary menu groups Battle Pass and Games, then News, then Settings,
+The secondary menu groups Seasons, Battle Pass, and Games, then News, then Settings,
 Setup, Sync, and Feedback. Sync (including its status indicator and background
 controller) is available only in development or when `syncEnabled=true`; otherwise
 `/sync` and `/api/group/auth` return 404. Every entry has an icon. Development builds add Dev
 in a final separate section. Mobile also lists the main navigation pages in this menu.
-Seasonal overview routes have been removed; Battle Pass remains available in every mode.
+Seasons opens the newest-first overview. Each card links to its season details,
+and the matching banners animate between both routes when view transitions are supported.
+Seasons and Battle Pass are available in every mode.
 Without an explicit `?season=season-1` or `?season=season-2`, Battle Pass uses the
 selected KORD character's season or the available season for permanent profiles.
 Season 2 (UNTAR Control) pass content is clearly labeled as placeholder data. The KORD pass's
-"Season ends" row links to the `/season-2` page. Profile activation/history is
+"Season ends" row links to the `/season/2` page. Profile activation/history is
 described in [user state](user-state.md#seasonal-activation-and-history).
 
 Battle Pass supports `/battle-pass?page=N#pass-page-N`: it validates the one-based

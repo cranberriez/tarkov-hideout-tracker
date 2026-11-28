@@ -8,11 +8,11 @@ import {
 	previewImagePath,
 	type PreviewFormat,
 } from "@/features/seasons/share-preview";
-import { getSeason } from "@/lib/cfg/seasons";
+import { getSeason, seasonPath } from "@/lib/cfg/seasons";
 
 /**
  * Link-preview HTML for season build links, served only to unfurl bots: next.config rewrites
- * `/season-N?b=<code>` here when the User-Agent is a known link-preview crawler, so people and
+ * `/season/N?b=<code>` here when the User-Agent is a known link-preview crawler, so people and
  * search engines keep getting the static page. Reads no data; every value comes from the code.
  *
  * Not shared-cached on purpose: the response sits behind a User-Agent rewrite of a public page
@@ -29,7 +29,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ seas
 	const url = new URL(request.url);
 	const code = canonicalBuild(url.searchParams.get(BUILD_PARAM), set.shareOrder);
 	const seasonTitle = getSeason(season).title;
-	const pageUrl = `${url.origin}/${season}${code ? `?${BUILD_PARAM}=${code}` : ""}`;
+	const canonicalUrl = `${url.origin}${seasonPath(season)}`;
+	const pageUrl = `${canonicalUrl}${code ? `?${BUILD_PARAM}=${code}` : ""}`;
 
 	let title: string = seasonTitle;
 	let description = `Every ${seasonTitle} modifier, plus a point-budget build planner.`;
@@ -71,7 +72,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ seas
 	const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <title>${escapeHtml(title)}</title>
-<link rel="canonical" href="${escapeHtml(`${url.origin}/${season}`)}">
+<link rel="canonical" href="${escapeHtml(canonicalUrl)}">
 ${tags}
 </head><body><a href="${escapeHtml(pageUrl)}">${escapeHtml(title)}</a></body></html>`;
 	return new Response(html, {

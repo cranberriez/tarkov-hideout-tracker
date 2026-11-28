@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import type { SeasonId } from "@/lib/cfg/seasons";
+import { PROFILE_BASE_COLORS } from "@/lib/cfg/profile-colors";
+import { seasonPath, type SeasonId } from "@/lib/cfg/seasons";
 
 /**
  * Link previews (Open Graph / Twitter cards) for season pages and their `?b=` build links.
@@ -11,7 +12,7 @@ import type { SeasonId } from "@/lib/cfg/seasons";
  *   link are rewritten (next.config `beforeFiles`) to `/og-share/<season>`, a tiny HTML page whose
  *   tags point at the build's canonical image URL.
  */
-export const PREVIEW_VERSION = "4";
+export const PREVIEW_VERSION = "5";
 /**
  * Kill switch: `SEASON_PREVIEWS_DISABLED=true` drops the preview image from season page metadata and
  * makes both preview routes 404 (next.config also skips the bot rewrite). Needs a redeploy, which
@@ -36,7 +37,7 @@ export const PREVIEW_THEMES: Record<
 	SeasonId,
 	{ chipLabel: string; first: string; second: string; accent: string; surface: string }
 > = {
-	"season-1": { chipLabel: "Season 1", first: "KORD", second: "BREACH", accent: "#fbbf24", surface: "#17140c" },
+	"season-1": { chipLabel: "Season 1", first: "KORD", second: "BREACH", accent: PROFILE_BASE_COLORS.KORD, surface: "#0b1715" },
 	"season-2": { chipLabel: "Season 2", first: "UNTAR", second: "CONTROL", accent: "#3d8fe0", surface: "#141c24" },
 };
 
@@ -56,7 +57,7 @@ export function seasonPagePreviewMetadata(seasonId: SeasonId, title: string, des
 			siteName: "Tarkov Hideout",
 			title,
 			description,
-			url: `/${seasonId}`,
+			url: seasonPath(seasonId),
 			...(SEASON_PREVIEWS_ENABLED && {
 				images: [{ url: previewImagePath(seasonId, ""), ...PREVIEW_IMAGE_SIZE, alt: title }],
 			}),

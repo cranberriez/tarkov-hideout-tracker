@@ -31,7 +31,7 @@ export type SeasonModifier = {
 
 export type SeasonModifierSet = {
 	seasonId: SeasonId;
-	source: { label: string; url?: string };
+	source?: { label: string; url?: string };
 	note?: string;
 	/** Where the published pick rates come from. */
 	pickRateSource?: string;

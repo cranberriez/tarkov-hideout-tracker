@@ -10,7 +10,7 @@ import {
 	type BuilderModifier,
 } from "./ModifierBuilder";
 import { ChangeChip, ChangeRow, SeasonView } from "./SeasonChanges";
-import { MODIFIER_CARD_TINT } from "./modifier-tones";
+import { MODIFIER_CARD_TINT } from "@/features/seasons/modifier-tones";
 import {
 	SEASON_MODIFIERS,
 	formatPoints,
@@ -19,7 +19,7 @@ import {
 	previousVersion,
 	type ModifierKind,
 	type SeasonModifier,
-} from "./modifiers";
+} from "@/features/seasons/modifiers";
 
 /** Chip tint 18% is tuned so foreground text stays at WCAG AAA in every theme (card tints: see MODIFIER_CARD_TINT). */
 const TONES: Record<ModifierKind, { band: string; card: string; accent: string }> = {
@@ -267,15 +267,19 @@ export function SeasonModifiers({ seasonId }: { seasonId: SeasonId }) {
 				</SeasonView>
 			</ModifierBuilderProvider>
 			<p className="rounded-lg bg-card px-4 py-3 text-sm text-muted-foreground">
-				{set.note} You start with 0 points: negatives grant points that positives spend. Source:{" "}
-				{set.source.url ? (
-					<a href={set.source.url} target="_blank" rel="noreferrer" className="underline hover:text-foreground">
-						{set.source.label}
-					</a>
-				) : (
-					set.source.label
+				{set.note} You start with 0 points: negatives grant points that positives spend.
+				{set.source && (
+					<>
+						{" "}Source: {set.source.url ? (
+							<a href={set.source.url} target="_blank" rel="noreferrer" className="underline hover:text-foreground">
+								{set.source.label}
+							</a>
+						) : (
+							set.source.label
+						)}
+						.
+					</>
 				)}
-				.
 			</p>
 		</div>
 	);

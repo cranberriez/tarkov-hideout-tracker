@@ -37,6 +37,13 @@ const nextConfig: NextConfig = {
 	outputFileTracingIncludes: {
 		"/og/**": ["./public/images/season-*/modifiers/*.webp"],
 	},
+	async redirects() {
+		return [
+			{ source: "/seasons", destination: "/season", permanent: true },
+			{ source: "/preview/end-of-the-line", destination: "/season/preview/end-of-the-line", permanent: true },
+			{ source: "/season-:number(1|2)", destination: "/season/:number", permanent: true },
+		];
+	},
 	async rewrites() {
 		return {
 			// Before static pages, or the prerendered season page would always win.
@@ -45,8 +52,8 @@ const nextConfig: NextConfig = {
 				{
 					// Link-preview crawlers opening a season build link get tiny per-build preview HTML
 					// (src/app/og-share); people and search engines never match and get the static page.
-					source: "/:season(season-1|season-2)",
-					destination: "/og-share/:season",
+					source: "/season/:number(\\d+)",
+					destination: "/og-share/season-:number",
 					has: [
 						{ type: "query", key: "b" },
 						{ type: "header", key: "user-agent", value: SEASON_PREVIEW_BOTS },

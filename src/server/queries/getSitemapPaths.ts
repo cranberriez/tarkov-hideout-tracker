@@ -4,7 +4,7 @@ import { prepareQuestDataForMode } from "../../lib/quests/quest-preparation";
 import { prepareQuestsForDisplay } from "../../lib/quests/removed-quests";
 import { SHOW_REMOVED_QUESTS } from "../../features/quests/quest-feature-flags";
 import { STORY_CHAPTERS } from "../../lib/data/story";
-import { SEASONS } from "../../lib/cfg/seasons";
+import { SEASONS, SEASONS_PATH, seasonPath } from "../../lib/cfg/seasons";
 import type { TarkovDataRepository } from "@/server/repositories/tarkov-data/types";
 
 /** The indexed default mode (PVP) only; other modes are `noindex`. Never advertise IDs the route would 404. */
@@ -19,7 +19,8 @@ export async function getSitemapPaths(repository: TarkovDataRepository): Promise
 				modeHref(DEFAULT_GAME_MODE, path),
 			),
 			"/story",
-			...SEASONS.map((season) => `/${season.id}`),
+			SEASONS_PATH,
+			...SEASONS.map((season) => seasonPath(season.id)),
 			...STORY_CHAPTERS.map((chapter) => `/story/${chapter.id}`),
 			...visibleQuests.map((quest) => questHref(DEFAULT_GAME_MODE, quest.id)),
 			...stations.data.map((station) => stationHref(DEFAULT_GAME_MODE, station.id)),
