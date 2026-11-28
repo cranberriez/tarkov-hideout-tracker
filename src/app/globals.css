@@ -62,8 +62,8 @@
 	--untar-ink: #e9e7e1;
 	--untar-surface: #141c24;
 	/* Season 1 (KORD Breach): the KORD profile yellow (profile-colors.ts) and a dark warm backdrop in every theme. */
-	--kord: #fbbf24;
-	--kord-surface: #17140c;
+	--kord: #55e9a7;
+	--kord-surface: #0b1715;
 	/* "New" badge on seasonal modifiers: fixed black chip with white text in every theme. */
 	--new-badge: #000000;
 	--new-badge-foreground: #ffffff;
@@ -358,6 +358,39 @@ input::-webkit-inner-spin-button {
 input[type="number"] {
 	appearance: textfield;
 	-moz-appearance: textfield;
+}
+
+.season-banner-art {
+	mask-image: linear-gradient(to right, transparent, black 12%);
+}
+
+/* Keep the incoming banner anchored to its destination and show a single snapshot. */
+::view-transition-group(.season-banner) {
+	animation: none;
+}
+
+::view-transition-old(.season-banner) {
+	display: none;
+}
+
+::view-transition-new(.season-banner) {
+	animation: season-banner-fade-in 500ms ease-out both;
+	mix-blend-mode: normal;
+}
+
+@keyframes season-banner-fade-in {
+	from {
+		opacity: 0.35;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	::view-transition-new(.season-banner) {
+		animation: none;
+	}
 }
 
 /* Navbar search refused while a game is in progress. */

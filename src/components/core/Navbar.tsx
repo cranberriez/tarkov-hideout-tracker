@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { ChevronDown, Menu, MessageSquare, Newspaper, Plus, RefreshCw, Search, Settings2 } from "lucide-react";
+import { Calendar, ChevronDown, Menu, MessageSquare, Newspaper, Plus, RefreshCw, Search, Settings2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { SearchPalette } from "@/features/search/SearchPalette";
@@ -106,6 +106,7 @@ function NavbarContent({ syncEnabled }: { syncEnabled: boolean }) {
 	const setQuickAddOpen = useUIStore((state) => state.setQuickAddOpen);
 	const isMainNavHidden = useUIStore((state) => state.isMainNavHidden);
 	const isSecondaryRoute =
+		currentPage === "/seasons" ||
 		currentPage === "/battle-pass" ||
 		currentPage === "/sync" ||
 		currentPage === "/settings" ||
@@ -425,6 +426,7 @@ function SecondaryMenuItems({
 
 	return (
 		<>
+			{renderLink({ name: "Seasons", href: "/seasons", icon: Calendar })}
 			{renderLink(battlePassNavItem)}
 			{renderLink(gamesNavItem)}
 			<DropdownMenuSeparator />

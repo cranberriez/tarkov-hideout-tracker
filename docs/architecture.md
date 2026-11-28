@@ -14,7 +14,7 @@ Data pages live under a game-mode URL segment, `/<mode>/...` with slugs `pvp`,
 mode is prefixed, PVP included. The scoped roots are Hideout, Items (including
 Inventory, Kappa, Market and profits), Quests, Maps, Games and the Loot Scanner,
 under [`(data)/[mode]`](<../src/app/(data)/[mode]/layout.tsx>). Settings, Story,
-Sync, News, Battle Pass and Dev stay unprefixed. Route paths below omit the prefix.
+Sync, News, Seasons, Battle Pass and Dev stay unprefixed. Route paths below omit the prefix.
 
 - **Server:** pages read the mode from `params` through
   [readRouteGameMode](../src/server/route-game-mode.ts) (unknown slugs 404) and
@@ -63,6 +63,7 @@ Sync, News, Battle Pass and Dev stay unprefixed. Route paths below omit the pref
 | `/sync`                                            | [Desktop companion sync](<../src/app/(data)/sync/page.tsx>): pair with the Mappinator app, view the quest/raid activity feed, raw protocol log and review log-recovered events; see [user state](user-state.md#companion-sync) |
 | `/news`                                            | [News page](../src/app/news/page.tsx)                                                                                                                                                                                                                 |
 | `/season-1`                                        | [Season 1](../src/app/season-1/page.tsx): KORD Breach hero (hotlinked key art), Battlestate's most-picked tiles and the static [modifier list](../src/features/seasons/modifiers/season-1.ts); no server reads. Modifier data rules (per-season files, stable IDs shared across seasons for comparisons, point signs) live in [types.ts](../src/features/seasons/modifiers/types.ts) |
+| `/seasons`                                         | [Seasons](../src/app/seasons/page.tsx): season banners, dates, active status, and links to each season's details. Uses the existing season schedule and hotlinked artwork; no server reads |
 | `/season-2`                                        | [Season 2](../src/app/season-2/page.tsx): UNTAR Control hero (statement, KORD end date until Season 2 is current, key art hotlinked from `pbs.twimg.com` with plain `<img>`; failed images hide) and the static [modifier list](../src/features/seasons/modifiers/season-2.ts) with Season 1 changes and pick rates; linked from the KORD Battle Pass "Season ends" row; no server reads |
 
 Season pages are standalone and data-less: [HideOnSeasonPages](../src/components/core/HideOnSeasonPages.tsx)
@@ -102,12 +103,14 @@ turns all of this off: the bot rewrite is skipped, page metadata has no image, a
 | `/dev`                                             | [Development-only current dataset status](../src/app/dev/page.tsx): read-only mode tabs, counts, and timestamps; see [operations](operations.md)                                                                                                      |
 
 Maps follows Quests in the main navigation as a direct link without map submenus.
-The secondary menu groups Battle Pass and Games, then News, then Settings,
+The secondary menu groups Seasons, Battle Pass, and Games, then News, then Settings,
 Setup, Sync, and Feedback. Sync (including its status indicator and background
 controller) is available only in development or when `syncEnabled=true`; otherwise
 `/sync` and `/api/group/auth` return 404. Every entry has an icon. Development builds add Dev
 in a final separate section. Mobile also lists the main navigation pages in this menu.
-Seasonal overview routes have been removed; Battle Pass remains available in every mode.
+Seasons opens the newest-first overview. Each card links to its season details,
+and the matching banners animate between both routes when view transitions are supported.
+Seasons and Battle Pass are available in every mode.
 Without an explicit `?season=season-1` or `?season=season-2`, Battle Pass uses the
 selected KORD character's season or the available season for permanent profiles.
 Season 2 (UNTAR Control) pass content is clearly labeled as placeholder data. The KORD pass's

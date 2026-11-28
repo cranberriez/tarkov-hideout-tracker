@@ -47,6 +47,12 @@ export function SeasonPageNav({ current }: { current: SeasonId }) {
 				</Link>
 			</div>
 			<nav aria-label="Seasons" className="flex flex-wrap gap-2">
+				<Link
+					href="/seasons"
+					className="rounded-full bg-card px-3 py-1.5 text-xs font-semibold text-foreground/85 transition-colors hover:text-foreground"
+				>
+					All seasons
+				</Link>
 				{SEASONS.map((season, index) => (
 					<Link
 						key={season.id}

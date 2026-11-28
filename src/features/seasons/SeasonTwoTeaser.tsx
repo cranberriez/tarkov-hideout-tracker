@@ -4,10 +4,9 @@ import { useState } from "react";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Images } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { SEASONS } from "@/lib/cfg/seasons";
+import { SeasonBannerTitle, SeasonBannerTransition } from "./SeasonBanner";
 import { useCurrentSeason } from "./useCurrentSeason";
 
-/** Hotlinked from Battlestate's X posts; nothing is self-hosted. A broken link hides its image. */
-const BANNER = "https://pbs.twimg.com/media/HW6v7zGacAAosFO?format=jpg&name=large";
 /**
  * Nikita's #untarcontrol posts, newest first. `media` holds pbs.twimg.com/media/<id> IDs in post order;
  * thumbnails use X's small size and the viewer opens the large one.
@@ -24,7 +23,17 @@ const postUrl = (status: string) => `https://x.com/nikgeneburn/status/${status}`
 const STATEMENT =
 	"Uncover the truth behind the UN mission in Tarkov - where diplomatic mandates conceal private agendas, alliances are built on silence, and every intervention comes at a price. Trace the decisions that led to the crisis, and discover who stands to gain from its aftermath. Everything is connected. The official record tells one story. What it leaves out tells another.";
 
-export function RemoteImage({ src, alt, className }: { src: string; alt: string; className: string }) {
+export function RemoteImage({
+	src,
+	alt,
+	className,
+	loading = "lazy",
+}: {
+	src: string;
+	alt: string;
+	className: string;
+	loading?: "eager" | "lazy";
+}) {
 	const [failed, setFailed] = useState(false);
 	if (failed) return null;
 	return (
@@ -33,7 +42,7 @@ export function RemoteImage({ src, alt, className }: { src: string; alt: string;
 			src={src}
 			alt={alt}
 			className={className}
-			loading="lazy"
+			loading={loading}
 			decoding="async"
 			referrerPolicy="no-referrer"
 			onError={() => setFailed(true)}
@@ -43,15 +52,13 @@ export function RemoteImage({ src, alt, className }: { src: string; alt: string;
 
 /** Bump by hand whenever the Season 2 page content (modifiers, gallery, rules) changes. */
 const LAST_UPDATED = "2026-11-20";
-/** BSG usually announces about 6 hours of maintenance between seasons; it may run longer. */
-const MAINTENANCE_HOURS = 6;
 
 const ordinal = (day: number) =>
 	`${day}${day % 10 === 1 && day !== 11 ? "st" : day % 10 === 2 && day !== 12 ? "nd" : day % 10 === 3 && day !== 13 ? "rd" : "th"}`;
 
 /** Estimated start, e.g. "Starts Dec 7th 7am PST": KORD's end plus the usual maintenance window. */
 function estimatedStart() {
-	const start = new Date(SEASONS[0].endsAt + MAINTENANCE_HOURS * 3_600_000);
+	const start = new Date(SEASONS[1].estimatedStartsAt);
 	const parts = Object.fromEntries(
 		new Intl.DateTimeFormat("en-US", {
 			timeZone: "America/Los_Angeles",
@@ -81,55 +88,56 @@ export function SeasonTwoTeaser() {
 	const [open, setOpen] = useState<{ post: number; image: number } | null>(null);
 	return (
 		<>
-			<section
-				aria-labelledby="untar-control-heading"
-				className="grid overflow-hidden rounded-xl bg-untar-surface text-untar-ink lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
-			>
-				<div className="flex flex-col gap-3 p-5">
-					<div className="flex flex-wrap items-center gap-2">
-						<span className="rounded-sm bg-untar px-2 py-0.5 text-xs font-bold uppercase tracking-widest text-untar-surface">
-							Season 2
-						</span>
-						<span className="text-xs text-untar-ink/70">{status}</span>
-						<span className="ml-auto text-xs text-untar-ink/60">Last updated {updated}</span>
+			<SeasonBannerTransition seasonId="season-2">
+				<section
+					aria-labelledby="untar-control-heading"
+					className="grid overflow-hidden bg-untar-surface text-untar-ink lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
+				>
+					<div className="flex flex-col gap-3 p-5">
+						<div className="flex flex-wrap items-center gap-2">
+							<span className="rounded-sm bg-untar px-2 py-0.5 text-xs font-bold uppercase tracking-widest text-untar-surface">
+								Season 2
+							</span>
+							<span className="text-xs text-untar-ink/70">{status}</span>
+							<span className="ml-auto text-xs text-untar-ink/60">Last updated {updated}</span>
+						</div>
+						<SeasonBannerTitle seasonId="season-2" as="h1" id="untar-control-heading" />
+						<blockquote className="space-y-1 text-sm leading-6 text-untar-ink/85">
+							<p>{STATEMENT}</p>
+							<footer className="text-xs text-untar-ink/60">— Nikita Buyanov</footer>
+						</blockquote>
+						<div className="mt-auto grid grid-cols-4 gap-2 pt-1">
+							{GALLERY.map((post, index) => (
+								<button
+									key={post.status}
+									type="button"
+									onClick={() => setOpen({ post: index, image: 0 })}
+									aria-label={`Open UNTAR Control preview ${index + 1}`}
+									className="group relative block aspect-[8/5] overflow-hidden rounded-md bg-untar-surface"
+								>
+									<RemoteImage
+										src={twimg(post.media[0], "small")}
+										alt={`UNTAR Control preview ${index + 1}`}
+										className="size-full object-cover transition-transform group-hover:scale-105"
+									/>
+									{post.media.length > 1 && (
+										<span className="absolute right-1 top-1 flex items-center gap-0.5 rounded-sm bg-untar-surface/80 px-1 text-[10px] font-semibold">
+											<Images aria-hidden className="size-3" />
+											{post.media.length}
+										</span>
+									)}
+								</button>
+							))}
+						</div>
 					</div>
-					<h1 id="untar-control-heading" className="text-3xl font-black uppercase leading-none tracking-wide">
-						Untar <span className="text-untar">Control</span>
-					</h1>
-					<blockquote className="space-y-1 text-sm leading-6 text-untar-ink/85">
-						<p>{STATEMENT}</p>
-						<footer className="text-xs text-untar-ink/60">— Nikita Buyanov</footer>
-					</blockquote>
-					<div className="mt-auto grid grid-cols-4 gap-2 pt-1">
-						{GALLERY.map((post, index) => (
-							<button
-								key={post.status}
-								type="button"
-								onClick={() => setOpen({ post: index, image: 0 })}
-								aria-label={`Open UNTAR Control preview ${index + 1}`}
-								className="group relative block aspect-[8/5] overflow-hidden rounded-md bg-untar-surface"
-							>
-								<RemoteImage
-									src={twimg(post.media[0], "small")}
-									alt={`UNTAR Control preview ${index + 1}`}
-									className="size-full object-cover transition-transform group-hover:scale-105"
-								/>
-								{post.media.length > 1 && (
-									<span className="absolute right-1 top-1 flex items-center gap-0.5 rounded-sm bg-untar-surface/80 px-1 text-[10px] font-semibold">
-										<Images aria-hidden className="size-3" />
-										{post.media.length}
-									</span>
-								)}
-							</button>
-						))}
-					</div>
-				</div>
-				<RemoteImage
-					src={BANNER}
-					alt="UNTAR Control key art"
-					className="size-full max-h-80 object-cover lg:max-h-none"
-				/>
-			</section>
+					<RemoteImage
+						src={SEASONS[1].bannerUrl}
+						alt="UNTAR Control key art"
+						loading="eager"
+						className="season-banner-art size-full max-h-80 object-cover lg:max-h-none"
+					/>
+				</section>
+			</SeasonBannerTransition>
 			<GalleryViewer open={open} onChange={setOpen} />
 		</>
 	);
