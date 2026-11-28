@@ -30,8 +30,8 @@ export function SeasonList() {
 								href={href}
 								aria-labelledby={`${season.id}-card-title`}
 								className={cn(
-									"group relative grid overflow-hidden text-untar-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]",
-									isKord ? "bg-kord-surface" : "bg-untar-surface",
+									"group relative grid overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]",
+									isKord ? "bg-kord-surface text-kord-ink" : "bg-untar-surface text-untar-ink",
 								)}
 							>
 								<div
@@ -50,7 +50,7 @@ export function SeasonList() {
 									</span>
 									<SeasonBannerTitle seasonId={season.id} as="h2" id={`${season.id}-card-title`} />
 									<p className="text-sm">{season.description}</p>
-									<p className="whitespace-nowrap text-sm text-untar-ink/70">
+									<p className={cn("whitespace-nowrap text-sm", isKord ? "text-kord-ink/70" : "text-untar-ink/70")}>
 										{isKord ? (
 											<time dateTime={season.startsOn}>{calendarDate.format(new Date(season.startsOn))}</time>
 										) : (

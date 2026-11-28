@@ -61,8 +61,9 @@
 	--untar-strong: #2b78d9;
 	--untar-ink: #e9e7e1;
 	--untar-surface: #141c24;
-	/* Season 1 (KORD Breach): the KORD profile yellow (profile-colors.ts) and a dark warm backdrop in every theme. */
+	/* Season 1 (KORD Breach): fixed profile green, tinted ink and a dark backdrop in every theme. */
 	--kord: #55e9a7;
+	--kord-ink: color-mix(in oklab, var(--kord) 12%, white);
 	--kord-surface: #0b1715;
 	/* "New" badge on seasonal modifiers: fixed black chip with white text in every theme. */
 	--new-badge: #000000;
@@ -215,6 +216,7 @@
 	--color-untar-ink: var(--untar-ink);
 	--color-untar-surface: var(--untar-surface);
 	--color-kord: var(--kord);
+	--color-kord-ink: var(--kord-ink);
 	--color-kord-surface: var(--kord-surface);
 	--color-new-badge: var(--new-badge);
 	--color-new-badge-foreground: var(--new-badge-foreground);
