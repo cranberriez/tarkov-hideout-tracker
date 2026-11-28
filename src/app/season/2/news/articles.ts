@@ -1,5 +1,6 @@
 import { SEASONS } from "@/lib/cfg/seasons";
 import type { SeasonMedia, SeasonMediaGroup } from "../../components/SeasonMediaGallery";
+import { seasonTwoAnnouncement } from "../announcement";
 import { PREVIEW_POSTS } from "../preview-gallery";
 import { END_OF_LINE_ALBUM_IMAGES } from "./end-of-line-albums";
 
@@ -42,23 +43,7 @@ const endOfLineAlbums = END_OF_LINE_ALBUM_IMAGES.map(({ post, urls }, index) => 
 		media: urls.map((url, photo) => image(url, `End of the Line album ${album}, screenshot ${photo + 1}`)),
 	};
 });
-const announcementSource = tarkov("2125922582121619704");
-
-const announcement = `Less than two weeks remain until the end of the Kord Breach season, and season two - #UNTARControl - kicks off in late December. Heres how it will happen.
-
-On December 7, once the first season ends, PvP Season game mode will become unavailable. All seasonal character progress will be reset, and everyone will start fresh at the launch of season two - following the classic pattern familiar to veterans of the game.
-
-All seasonal rewards, as well as rewards earned for reaching League ranks or progressing through the Battle Pass, will remain available across both PvP and PvE modes, as well as in future seasons.
-
-All achievements earned on your seasonal character will carry over to PvP and PvE modes, including both unique Kord Breach achievements and regular ones - such as those earned for events or endings.
-
-When the season ends, the Kord Breach Battle Pass will be archived, and its progression will stop. In the future, access to it will be available for purchase in the Expansion Hub.
-
-The UNTAR Control Battle Pass will be free throughout the entire second season.
-
-For players who have multiple Battle Passes available at the same time, a switching mechanic will be added. The type of documentation spawning in raid will depend on which Battle Pass is currently active.
-
-In the coming days, we will start sharing details on the new features and content coming in UNTAR Control!`;
+const announcementSource = { label: "Tarkov on X", href: seasonTwoAnnouncement.url };
 
 export const SEASON_TWO_NEWS: SeasonNewsArticle[] = [
 	{
@@ -86,7 +71,7 @@ export const SEASON_TWO_NEWS: SeasonNewsArticle[] = [
 		date: "2026-11-26",
 		title: "UNTAR Control launch window: Late December",
 		sources: [announcementSource],
-		quote: announcement,
+		quote: seasonTwoAnnouncement.quote,
 		media: photos("UNTAR Control announcement artwork", "HYDIWW8WIAA96Qk"),
 	},
 	{

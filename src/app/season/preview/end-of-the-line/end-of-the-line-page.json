@@ -376,17 +376,12 @@
       "title": "Season 2 timing and Battle Pass details"
     }
   ],
-  "overview": {
-    "summary": "End of the Line is an upcoming Escape from Tarkov location. Nikita Buyanov described it as a full raid map with a solo introduction similar to Icebreaker. Battlestate’s preliminary roadmap put the location and new boss Povodyr under patch 1.4.0.0 alongside Season 2. The screenshots reveal the setting, not how the raids will work.",
-    "unknown": "No exact map date, day-one mode availability, solo-to-raid unlock requirements, extracts, loot tables or boss behavior were announced in the sources below. Late December is the season’s announced window, not a separately confirmed map date.",
-    "galleryNote": "33 distinct stills from Battlestate Games and Nikita Buyanov. Reposts and two repeated May images are counted once; video frames and unverified third-party images aren’t included."
-  },
   "timeline": [
     {
       "date": "2026-11-28",
       "status": "Developer preview",
       "title": "Four new screenshots link End of the Line to UNTAR Control",
-      "text": "Nikita Buyanov named the location and tagged the preview UNTAR Control. The four images show a candlelit chamber, an industrial tunnel, a TerraGroup lobby and a rock-walled corridor. The tag ties the reveal to Season 2 promotion, but does not establish an exclusive mode or a day-one raid release.",
+      "quote": "#Tarkov #untarcontrol End of the Line location",
       "sources": [
         {
           "label": "Nikita on X",
@@ -398,7 +393,6 @@
       "date": "2026-11-26",
       "status": "Season context",
       "title": "UNTAR Control has a late-December launch window",
-      "text": "Battlestate gave Season 2 a late-December window without naming a day. The announcement is about the season; it does not set a separate release date for End of the Line or confirm when the full raid opens.",
       "sources": [
         {
           "label": "Escape from Tarkov on X",
@@ -410,7 +404,7 @@
       "date": "2026-11-01",
       "status": "Developer preview",
       "title": "Nikita shares another four screenshots",
-      "text": "The new stills offer another look at the underground setting, including passageways and a room with monitors. The post is an image reveal, not a gameplay or release announcement.",
+      "quote": "End of Line new screenshots",
       "sources": [
         {
           "label": "Nikita on X",
@@ -422,7 +416,7 @@
       "date": "2026-08-27",
       "status": "Preliminary roadmap",
       "title": "End of the Line and Povodyr appear on the patch 1.4.0.0 roadmap",
-      "text": "Battlestate’s preliminary plan lists End of the Line as a new location and Povodyr as a new boss in the December patch 1.4.0.0 group, alongside Season 2. The roadmap does not establish Povodyr’s gameplay details or the release order across modes.",
+      "quote": "Preliminary plan for #EscapefromTarkov updates through the end of 2026.",
       "sources": [
         {
           "label": "Official roadmap on X",
@@ -432,9 +426,11 @@
     },
     {
       "date": "2026-08-21",
-      "status": "Developer Q&A",
-      "title": "A full raid location, introduced through a solo experience",
-      "text": "Buyanov described a large, full raid location with a new boss. He said players would first encounter it in a single-player experience similar to Icebreaker. The comparison describes the introduction, not an announcement that the whole map will be solo-only.",
+      "title": "TarkovTV Q&A",
+      "qa": {
+        "question": "Is there anything about the ‘End of the Line’ location that you can tell us or show us right now?",
+        "answer": "We’ll definitely be showing something as development progresses. It’ll be a large, fully-fledged raid location. That said, players will be first introduced to it in a similar way to ‘Icebreaker’: through a single-player experience. The location will feature a new boss and plenty more interesting content."
+      },
       "sources": [
         {
           "label": "Battlestate’s TarkovTV Q&A",
@@ -450,7 +446,7 @@
       "date": "2026-05-08",
       "status": "Official preview",
       "title": "TarkovTV shows a work-in-progress teaser and two screenshot albums",
-      "text": "Battlestate released a roughly 69-second video and two albums with 18 stills between them. Two stills had already appeared in December, so this adds 16 unique images. The X screenshots and Steam recap overlap the albums.",
+      "quote": "End of Line\n#EscapefromTarkov",
       "sources": [
         {
           "label": "Teaser on X",
@@ -478,7 +474,7 @@
       "date": "2025-12-27",
       "status": "Official reveal",
       "title": "Battlestate publishes the first verified image set",
-      "text": "The first set in the archive contains nine screenshots. Battlestate posted four on X and the complete set on its official Telegram channel.",
+      "quote": "End Of Line\n#EscapefromTarkov",
       "sources": [
         {
           "label": "Escape from Tarkov on X",

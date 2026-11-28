@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { ArrowUpRight, Play } from "lucide-react";
+import { seasonTwoAnnouncement } from "../../2/announcement";
 import { SeasonMediaGallery } from "../../components/SeasonMediaGallery";
 import { EndOfLineGallery, type PreviewPhoto } from "./EndOfLineGallery";
 import preview from "./end-of-the-line-page.json";
+import { PreviewQuestionAndAnswer } from "./PreviewQuestionAndAnswer";
 
 const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 const dates = [...new Set([...preview.timeline, ...preview.groups, ...preview.videos].map(({ date }) => date))].sort(
@@ -35,8 +37,6 @@ export default function Page() {
 					Updated <PreviewDate date={preview.asOf} />
 				</p>
 				<h1 className="text-3xl font-bold sm:text-4xl">{preview.title}</h1>
-				<p className="text-sm leading-relaxed sm:text-base">{preview.overview.summary}</p>
-				<p className="text-sm leading-relaxed text-[#d3bb95]">{preview.overview.unknown}</p>
 			</header>
 			<EndOfLineGallery photos={allPhotos} />
 			<section aria-label="Dated updates" className="space-y-5">
@@ -75,13 +75,25 @@ function DatedPreview({ date }: { date: string }) {
 			<p className="text-xs font-semibold text-muted-foreground">
 				<PreviewDate date={date} />
 			</p>
-			{updates.map((entry) => (
-				<div key={entry.title} className="max-w-3xl space-y-2">
-					<p className="text-xs font-medium text-muted-foreground">{entry.status}</p>
-					<h2 className="text-lg font-semibold">{entry.title}</h2>
-					<p className="text-sm leading-relaxed text-muted-foreground">{entry.text}</p>
-				</div>
-			))}
+			{updates.map((entry) => {
+				const sourceUrl = entry.sources[0].url;
+				const quote = sourceUrl === seasonTwoAnnouncement.url ? seasonTwoAnnouncement.quote : entry.quote;
+				return (
+					<div key={entry.title} className="max-w-3xl space-y-2">
+						{entry.status && <p className="text-xs font-medium text-muted-foreground">{entry.status}</p>}
+						<h2 className="text-lg font-semibold">{entry.title}</h2>
+						{entry.qa && <PreviewQuestionAndAnswer {...entry.qa} sourceUrl={sourceUrl} />}
+						{quote && (
+							<blockquote
+								cite={sourceUrl}
+								className="border-s-2 border-brand/40 ps-3 text-sm leading-relaxed whitespace-pre-line text-muted-foreground"
+							>
+								{quote}
+							</blockquote>
+						)}
+					</div>
+				);
+			})}
 			{groups.length > 0 && (
 				<div className={groups.length > 1 ? "grid gap-5 lg:grid-cols-2" : undefined}>
 					{groups.map((group) => (
