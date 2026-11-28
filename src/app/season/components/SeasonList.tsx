@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { SEASONS } from "@/lib/cfg/seasons";
+import { useCurrentSeason } from "@/features/seasons/useCurrentSeason";
+import { SEASONS, seasonPath } from "@/lib/cfg/seasons";
 import { cn } from "@/lib/utils";
+import { RemoteImage } from "./RemoteImage";
 import { SeasonBannerTitle, SeasonBannerTransition } from "./SeasonBanner";
-import { RemoteImage } from "./SeasonTwoTeaser";
-import { useCurrentSeason } from "./useCurrentSeason";
 
 const calendarDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 const pacificDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "America/Los_Angeles" });
@@ -25,7 +25,7 @@ export function SeasonList() {
 					<li key={season.id}>
 						<SeasonBannerTransition seasonId={season.id}>
 							<Link
-								href={`/${season.id}`}
+								href={seasonPath(season.id)}
 								aria-labelledby={`${season.id}-card-title`}
 								className={cn(
 									"group relative grid overflow-hidden text-untar-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]",

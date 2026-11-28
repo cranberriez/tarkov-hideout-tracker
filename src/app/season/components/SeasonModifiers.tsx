@@ -10,7 +10,7 @@ import {
 	type BuilderModifier,
 } from "./ModifierBuilder";
 import { ChangeChip, ChangeRow, SeasonView } from "./SeasonChanges";
-import { MODIFIER_CARD_TINT } from "./modifier-tones";
+import { MODIFIER_CARD_TINT } from "@/features/seasons/modifier-tones";
 import {
 	SEASON_MODIFIERS,
 	formatPoints,
@@ -19,7 +19,7 @@ import {
 	previousVersion,
 	type ModifierKind,
 	type SeasonModifier,
-} from "./modifiers";
+} from "@/features/seasons/modifiers";
 
 /** Chip tint 18% is tuned so foreground text stays at WCAG AAA in every theme (card tints: see MODIFIER_CARD_TINT). */
 const TONES: Record<ModifierKind, { band: string; card: string; accent: string }> = {

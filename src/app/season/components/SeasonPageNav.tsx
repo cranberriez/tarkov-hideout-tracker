@@ -4,8 +4,8 @@ import { useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { getLastSitePath } from "@/components/core/HideOnSeasonPages";
-import { SEASONS, type SeasonId } from "@/lib/cfg/seasons";
+import { getLastSitePath, isSeasonPage } from "@/components/core/HideOnSeasonPages";
+import { SEASONS, SEASONS_PATH, seasonPath, type SeasonId } from "@/lib/cfg/seasons";
 import { cn } from "@/lib/utils";
 
 /**
@@ -18,7 +18,7 @@ function cameFromSite() {
 	if (getLastSitePath()) return true;
 	try {
 		const from = document.referrer ? new URL(document.referrer) : null;
-		return !!from && from.origin === location.origin && !/^\/season-\d+/.test(from.pathname);
+		return !!from && from.origin === location.origin && !isSeasonPage(from.pathname);
 	} catch {
 		return false;
 	}
@@ -48,7 +48,7 @@ export function SeasonPageNav({ current }: { current: SeasonId }) {
 			</div>
 			<nav aria-label="Seasons" className="flex flex-wrap gap-2">
 				<Link
-					href="/seasons"
+					href={SEASONS_PATH}
 					className="rounded-full bg-card px-3 py-1.5 text-xs font-semibold text-foreground/85 transition-colors hover:text-foreground"
 				>
 					All seasons
@@ -56,7 +56,7 @@ export function SeasonPageNav({ current }: { current: SeasonId }) {
 				{SEASONS.map((season, index) => (
 					<Link
 						key={season.id}
-						href={`/${season.id}`}
+					href={seasonPath(season.id)}
 						aria-current={season.id === current ? "page" : undefined}
 						className={cn(
 							"rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",

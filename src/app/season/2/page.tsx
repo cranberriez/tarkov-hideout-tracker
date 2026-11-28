@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { MostPicked, SeasonModifiers } from "@/features/seasons/SeasonModifiers";
-import { SeasonChangesProvider } from "@/features/seasons/SeasonChanges";
-import { SeasonPageNav } from "@/features/seasons/SeasonPageNav";
-import { SeasonTwoTeaser } from "@/features/seasons/SeasonTwoTeaser";
 import { seasonPagePreviewMetadata } from "@/features/seasons/share-preview";
+import { seasonPath } from "@/lib/cfg/seasons";
+import { SeasonChangesProvider } from "../components/SeasonChanges";
+import { MostPicked, SeasonModifiers } from "../components/SeasonModifiers";
+import { SeasonPageNav } from "../components/SeasonPageNav";
+import { SeasonTwoTeaser } from "./components/SeasonTwoTeaser";
 
 const title = "Season 2 UNTAR Control Modifiers";
 const description =
@@ -12,7 +13,7 @@ const description =
 export const metadata: Metadata = {
 	title,
 	description,
-	alternates: { canonical: "/season-2" },
+	alternates: { canonical: seasonPath("season-2") },
 	...seasonPagePreviewMetadata("season-2", title, description),
 };
 

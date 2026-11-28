@@ -4,7 +4,7 @@ import { useEffect, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
 /** Season pages are standalone and data-less: they render their own top row, not the app shell. */
-export const isSeasonPage = (pathname: string | null) => !!pathname && /^\/season-\d+(?:\/|$)/.test(pathname);
+export const isSeasonPage = (pathname: string | null) => !!pathname && /^\/season\/\d+(?:\/|$)/.test(pathname);
 
 /** Last non-season path seen in this tab's client session; client navigations don't update document.referrer. */
 let lastSitePath: string | null = null;

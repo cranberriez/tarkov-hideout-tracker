@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { SeasonList } from "@/features/seasons/SeasonList";
+import { SEASONS_PATH } from "@/lib/cfg/seasons";
+import { SeasonList } from "./components/SeasonList";
 
 export const metadata: Metadata = {
 	title: "Seasons",
 	description: "Browse Escape from Tarkov seasons and their dates.",
-	alternates: { canonical: "/seasons" },
+	alternates: { canonical: SEASONS_PATH },
 };
 
 export default function Page() {

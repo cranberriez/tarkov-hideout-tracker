@@ -4,8 +4,9 @@ import { useState } from "react";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Images } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { SEASONS } from "@/lib/cfg/seasons";
-import { SeasonBannerTitle, SeasonBannerTransition } from "./SeasonBanner";
-import { useCurrentSeason } from "./useCurrentSeason";
+import { useCurrentSeason } from "@/features/seasons/useCurrentSeason";
+import { RemoteImage } from "../../components/RemoteImage";
+import { SeasonBannerTitle, SeasonBannerTransition } from "../../components/SeasonBanner";
 
 /**
  * Nikita's #untarcontrol posts, newest first. `media` holds pbs.twimg.com/media/<id> IDs in post order;
@@ -22,33 +23,6 @@ const postUrl = (status: string) => `https://x.com/nikgeneburn/status/${status}`
 
 const STATEMENT =
 	"Uncover the truth behind the UN mission in Tarkov - where diplomatic mandates conceal private agendas, alliances are built on silence, and every intervention comes at a price. Trace the decisions that led to the crisis, and discover who stands to gain from its aftermath. Everything is connected. The official record tells one story. What it leaves out tells another.";
-
-export function RemoteImage({
-	src,
-	alt,
-	className,
-	loading = "lazy",
-}: {
-	src: string;
-	alt: string;
-	className: string;
-	loading?: "eager" | "lazy";
-}) {
-	const [failed, setFailed] = useState(false);
-	if (failed) return null;
-	return (
-		// eslint-disable-next-line @next/next/no-img-element -- hotlinked on purpose; no optimizer copies
-		<img
-			src={src}
-			alt={alt}
-			className={className}
-			loading={loading}
-			decoding="async"
-			referrerPolicy="no-referrer"
-			onError={() => setFailed(true)}
-		/>
-	);
-}
 
 /** Bump by hand whenever the Season 2 page content (modifiers, gallery, rules) changes. */
 const LAST_UPDATED = "2026-11-20";

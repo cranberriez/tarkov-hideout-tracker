@@ -8,6 +8,7 @@ import { SearchPalette } from "@/features/search/SearchPalette";
 import { questHref, stationHref } from "@/lib/entity-routes";
 import { useModeRoute } from "@/lib/useModeRoute";
 import { isDev } from "@/lib/is-dev";
+import { SEASONS_PATH } from "@/lib/cfg/seasons";
 import { FEEDBACK_FORM_URL } from "@/lib/cfg/support-links";
 import { toTarkovJsonGameMode } from "@/lib/game-mode";
 import {
@@ -106,7 +107,7 @@ function NavbarContent({ syncEnabled }: { syncEnabled: boolean }) {
 	const setQuickAddOpen = useUIStore((state) => state.setQuickAddOpen);
 	const isMainNavHidden = useUIStore((state) => state.isMainNavHidden);
 	const isSecondaryRoute =
-		currentPage === "/seasons" ||
+		currentPage === SEASONS_PATH ||
 		currentPage === "/battle-pass" ||
 		currentPage === "/sync" ||
 		currentPage === "/settings" ||
@@ -426,7 +427,7 @@ function SecondaryMenuItems({
 
 	return (
 		<>
-			{renderLink({ name: "Seasons", href: "/seasons", icon: Calendar })}
+			{renderLink({ name: "Seasons", href: SEASONS_PATH, icon: Calendar })}
 			{renderLink(battlePassNavItem)}
 			{renderLink(gamesNavItem)}
 			<DropdownMenuSeparator />

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Bookmark, Plus, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { matchingSlot, parsePresets, PRESET_NAME_MAX, serializePresets, type PresetSlots } from "./modifiers/presets";
+import { matchingSlot, parsePresets, PRESET_NAME_MAX, serializePresets, type PresetSlots } from "@/features/seasons/modifiers/presets";
 import { useModifierBuilder } from "./ModifierBuilder";
 
 /** Global, profile-independent named builds per season; not in backups or resets (like saved picks). */

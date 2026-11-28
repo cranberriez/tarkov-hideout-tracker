@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PROFILE_BASE_COLORS } from "@/lib/cfg/profile-colors";
-import type { SeasonId } from "@/lib/cfg/seasons";
+import { seasonPath, type SeasonId } from "@/lib/cfg/seasons";
 
 /**
  * Link previews (Open Graph / Twitter cards) for season pages and their `?b=` build links.
@@ -57,7 +57,7 @@ export function seasonPagePreviewMetadata(seasonId: SeasonId, title: string, des
 			siteName: "Tarkov Hideout",
 			title,
 			description,
-			url: `/${seasonId}`,
+			url: seasonPath(seasonId),
 			...(SEASON_PREVIEWS_ENABLED && {
 				images: [{ url: previewImagePath(seasonId, ""), ...PREVIEW_IMAGE_SIZE, alt: title }],
 			}),

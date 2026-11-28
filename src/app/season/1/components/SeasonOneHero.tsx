@@ -1,9 +1,9 @@
 "use client";
 
 import { SEASONS } from "@/lib/cfg/seasons";
-import { SeasonBannerTitle, SeasonBannerTransition } from "./SeasonBanner";
-import { RemoteImage } from "./SeasonTwoTeaser";
-import { useCurrentSeason } from "./useCurrentSeason";
+import { useCurrentSeason } from "@/features/seasons/useCurrentSeason";
+import { RemoteImage } from "../../components/RemoteImage";
+import { SeasonBannerTitle, SeasonBannerTransition } from "../../components/SeasonBanner";
 
 const date = (value: number) =>
 	new Date(value).toLocaleString("en-US", {

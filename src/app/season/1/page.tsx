@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { MostPicked, SeasonModifiers } from "@/features/seasons/SeasonModifiers";
-import { SeasonOneHero } from "@/features/seasons/SeasonOneHero";
-import { SeasonPageNav } from "@/features/seasons/SeasonPageNav";
 import { seasonPagePreviewMetadata } from "@/features/seasons/share-preview";
+import { seasonPath } from "@/lib/cfg/seasons";
+import { MostPicked, SeasonModifiers } from "../components/SeasonModifiers";
+import { SeasonPageNav } from "../components/SeasonPageNav";
+import { SeasonOneHero } from "./components/SeasonOneHero";
 
 const title = "Season 1 KORD Breach";
 const description =
@@ -11,7 +12,7 @@ const description =
 export const metadata: Metadata = {
 	title,
 	description,
-	alternates: { canonical: "/season-1" },
+	alternates: { canonical: seasonPath("season-1") },
 	...seasonPagePreviewMetadata("season-1", title, description),
 };
 
