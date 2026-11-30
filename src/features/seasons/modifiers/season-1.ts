@@ -195,7 +195,6 @@ const INCOMPATIBLE: IncompatibilityRule[] = [
 
 export const SEASON_1_MODIFIERS: SeasonModifierSet = {
 	seasonId: "season-1",
-	source: { label: "Tarkov Market (season preview transcription)", url: "https://tarkov-market.com/season-1/perks" },
 	note: "Values come from the season preview and may differ from the live game.",
 	pickRateSource: "https://x.com/tarkov/status/2110007664503558212",
 	// APPEND-ONLY bit order for `?b=` share links: add new IDs at the end, never reorder or remove.

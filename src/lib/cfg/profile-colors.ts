@@ -4,7 +4,7 @@ import type { GameMode } from "@/lib/stores/useUserStore";
 export const PROFILE_BASE_COLORS: Record<GameMode, string> = {
 	PVE: "#60a5fa",
 	PVP: "#ef4444",
-	KORD: "#fbbf24",
+	KORD: "#55e9a7",
 };
 
 /** Season 2 (UNTAR): deeper than the logo blue so it stays distinct from the PVE sky blue. */

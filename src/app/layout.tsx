@@ -44,7 +44,7 @@ export default function RootLayout({
 				<QueryProvider>
 					<HoverPreviewProvider>
 						<AppThemeSync />
-						{/* Season pages (/season-*) are data-less: no app shell, stores or global modals. */}
+						{/* The /season section supplies its own lightweight navbar. */}
 						<HideOnSeasonPages>
 							<ActiveGameModeSync />
 							<Navbar syncEnabled={isSyncEnabled()} />

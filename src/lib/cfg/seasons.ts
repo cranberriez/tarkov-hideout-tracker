@@ -2,21 +2,35 @@ import { PROFILE_BASE_COLORS, SEASON_2_COLOR } from "./profile-colors";
 
 export type SeasonId = "season-1" | "season-2";
 export const FIRST_SEASON_ID: SeasonId = "season-1";
+export const SEASONS_PATH = "/season";
+
+export function seasonPath(id: SeasonId) {
+	return `${SEASONS_PATH}/${id.slice("season-".length)}`;
+}
+
+// December 7, 2026 at 01:00 America/Los_Angeles (PST, UTC−8).
+const KORD_ENDS_AT = Date.UTC(2026, 11, 7, 9);
+
 export const SEASONS = [
 	{
 		id: "season-1",
 		name: "KORD",
 		title: "Season 1 KORD Breach",
+		description: "Take on the Black Division.",
 		color: PROFILE_BASE_COLORS.KORD,
-		// December 7, 2026 at 01:00 America/Los_Angeles (PST, UTC−8).
-		endsAt: Date.UTC(2026, 11, 7, 9),
+		bannerUrl: "https://pbs.twimg.com/media/HK187nMaEAAnX_0?format=jpg&name=medium",
+		startsOn: "2026-08-03",
+		endsAt: KORD_ENDS_AT,
 		forceEliteCrafting: true,
 	},
 	{
 		id: "season-2",
 		name: "UNTAR",
 		title: "Season 2 UNTAR Control",
+		description: "Investigate Tarkov’s UN mission.",
 		color: SEASON_2_COLOR,
+		bannerUrl: "https://pbs.twimg.com/media/HW6v7zGacAAosFO?format=jpg&name=large",
+		estimatedStartsAt: KORD_ENDS_AT + 6 * 60 * 60 * 1000,
 		endsAt: null,
 		forceEliteCrafting: false,
 	},

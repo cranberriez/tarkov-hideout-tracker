@@ -13,9 +13,9 @@ import {
 } from "@/components/ui/dialog";
 import { SITE_URL } from "@/lib/seo";
 import { cn } from "@/lib/utils";
-import { MODIFIER_CARD_TINT } from "./modifier-tones";
-import { builderTotals } from "./modifiers/builder";
-import { formatPoints } from "./modifiers/types";
+import { MODIFIER_CARD_TINT } from "@/features/seasons/modifier-tones";
+import { builderTotals } from "@/features/seasons/modifiers/builder";
+import { formatPoints } from "@/features/seasons/modifiers/types";
 import { useModifierBuilder, type BuilderModifier } from "./ModifierBuilder";
 
 const CHIP = {

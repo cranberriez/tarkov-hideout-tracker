@@ -26,8 +26,8 @@ import {
 	serializePicks,
 	type Conflict,
 	type ConflictIndex,
-} from "./modifiers/builder";
-import { formatPoints, type IncompatibilityMode, type ModifierIncompatibilities } from "./modifiers/types";
+} from "@/features/seasons/modifiers/builder";
+import { formatPoints, type IncompatibilityMode, type ModifierIncompatibilities } from "@/features/seasons/modifiers/types";
 import { BuildScreenshotButton } from "./BuildScreenshot";
 import { BuildPresetsButton } from "./BuildPresets";
 import { SeasonViewOptions } from "./SeasonChanges";

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Clock3 } from "lucide-react";
+import { seasonPath } from "@/lib/cfg/seasons";
 import { cn } from "@/lib/utils";
 import { DocumentIcon } from "./ui/DocumentIcon";
 
@@ -44,7 +45,7 @@ export function BattlePassSummary({
 				</div>
 				{showSeasonTwoLink && (
 					<Link
-						href="/season-2"
+						href={seasonPath("season-2")}
 						className="flex shrink-0 items-center gap-1.5 rounded-lg bg-untar-strong px-3 text-xs font-semibold transition-colors hover:bg-untar"
 					>
 						<span className="text-untar-surface">S2</span>
