@@ -47,6 +47,21 @@ const announcementSource = { label: "Tarkov on X", href: seasonTwoAnnouncement.u
 
 export const SEASON_TWO_NEWS: SeasonNewsArticle[] = [
 	{
+		id: "nikita-preview-roundup-nov-30",
+		date: "2026-11-30",
+		title: "Nikita’s Nov. 28–30 previews",
+		sources: [
+			nikita("2126936704837689628", "Nov. 28 screenshot on X"),
+			nikita("2127026519734202649", "Nov. 29 screenshots on X"),
+			nikita("2127330802069561639", "Nov. 30 UNTAR screenshots on X"),
+		],
+		media: [
+			...photos("Nov. 28 gameplay screenshot", "HYRlqOwW0AA56TL"),
+			...photos("Nov. 29 weather screenshot", "HYS3ESZWYAAvevf", "HYS3F_5WoAIvtut"),
+			...photos("Nov. 30 UNTAR screenshot", "HYXL_u7WAAAOzth", "HYXMByTX0AApkWF"),
+		],
+	},
+	{
 		id: "end-of-the-line-nov-28",
 		date: "2026-11-28",
 		title: "End of the Line: Four new screenshots",
