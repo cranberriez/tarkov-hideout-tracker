@@ -40,6 +40,15 @@ export function isCacheDomain(value: unknown): value is CacheDomain {
 	return CACHE_DOMAINS.includes(value as CacheDomain);
 }
 
+/** Per-instance memo key for a mode's parsed read-model entry (see mode-read-cache.ts). */
+export function readModelMemoKey(name: string, mode: TarkovDataMode): string {
+	return `${readModelMemoPrefix(mode)}${name}`;
+}
+
+export function readModelMemoPrefix(mode: TarkovDataMode): string {
+	return `read-model:${mode}:`;
+}
+
 /** Per-instance memo key for a mode's parsed whole-mode price rows (evicted by the revalidate route). */
 export function priceRowsMemoKey(mode: TarkovDataMode): string {
 	return `price-rows:${mode}`;

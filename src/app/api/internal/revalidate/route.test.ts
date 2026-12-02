@@ -28,7 +28,7 @@ const { POST } = await jiti.import<typeof import("./route")>("./route.ts");
 const { memoizedRead } = await jiti.import<typeof import("../../../../server/db/read-cache")>(
 	"../../../../server/db/read-cache.ts",
 );
-const { priceRowsMemoKey } = await jiti.import<typeof import("../../../../server/db/cache-tags")>(
+const { priceRowsMemoKey, readModelMemoKey } = await jiti.import<typeof import("../../../../server/db/cache-tags")>(
 	"../../../../server/db/cache-tags.ts",
 );
 
@@ -122,4 +122,25 @@ test("prices and analytics pushes evict only the named mode's price-row memo", a
 	await post({ mode: "pve", domains: ["analytics"] }, "s3cret");
 	await read("pve");
 	assert.deepEqual(fills, ["pve", "regular", "pve", "pve"], "market references ride on the analytics tag");
+});
+
+test("any push evicts only the named mode's read-model memos", async (t) => {
+	const previous = process.env.REVALIDATE_SECRET;
+	process.env.REVALIDATE_SECRET = "s3cret";
+	g.__revalidateCalls = [];
+	t.after(() => {
+		if (previous === undefined) delete process.env.REVALIDATE_SECRET;
+		else process.env.REVALIDATE_SECRET = previous;
+		delete g.__revalidateCalls;
+	});
+	const fills: string[] = [];
+	const read = (mode: "pve" | "regular", name = "market") =>
+		memoizedRead(readModelMemoKey(name, mode), 60_000, async () => {
+			fills.push(`${name}:${mode}`);
+			return mode;
+		});
+	await Promise.all([read("pve"), read("pve", "status-prices"), read("regular")]);
+	await post({ mode: "pve", domains: ["prices"] }, "s3cret");
+	await Promise.all([read("pve"), read("pve", "status-prices"), read("regular")]);
+	assert.deepEqual(fills, ["market:pve", "status-prices:pve", "market:regular", "market:pve", "status-prices:pve"]);
 });

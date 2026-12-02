@@ -357,6 +357,20 @@ stale. The worker side ([revalidate](../market-analyzer/src/revalidate.ts)) retr
 and never fails or blocks a push; it is a no-op with one log line unless `SITE_REVALIDATE_URL`
 and `REVALIDATE_SECRET` are both set.
 
+The market, Higher or Lower, Trader Alibi and data-status reads each cache their existing SQL result
+as one entry per mode through [cachedModeRead](../src/server/db/mode-read-cache.ts) (gzip, with a
+60-second per-instance memo that the revalidate route evicts for the pushed mode). Tags follow what the
+read touches: market `catalog`, `analytics`, `prices`; Higher or Lower `catalog`, `analytics`, `offers`;
+Trader Alibi `catalog`, `offers`; status `catalog` and `prices` as two entries. Entries hold only
+mode-wide data; anything derived from the clock (the market sparkline's 36-hour age cutoff) is
+computed per request from the cached points. A read that throws is never stored, so degraded results
+(missing analytics schema, failed price status) are produced outside the cache and retried on each
+request. Their keys carry no catalog version, so after a manual `db:update` without the worker's
+revalidate call they stay until their TTL (300 s without `REVALIDATE_SECRET`, 24 h with it). The
+revalidate route does not warm entries: `revalidateTag(tag, "max")` leaves the stale entry to be
+served while the next read refills it in the background, so a read inside `after()` would return stale
+and not wait for the refill.
+
 ### Item image links
 
 Item `iconLink`, `gridImageLink`, `image512pxLink`, `baseImageLink` and `link`
