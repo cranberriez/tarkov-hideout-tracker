@@ -18,7 +18,7 @@ PostgreSQL.
 | APINATOR_KEY, APINATOR_SECRET, APINATOR_CLUSTER | Apinator app that signs Mappinator group channels (`/api/group/auth`); unset returns 503 |
 | APINATOR_GROUP_ACCESS_KEY      | Optional shared key the desktop app sends (`X-Group-Key`); empty leaves group auth open |
 | REVALIDATE_SECRET              | Shared secret for `/api/internal/revalidate` and `/api/internal/warm` (site and worker); unset: the route returns 503, the worker skips the call, and the site keeps the old short cache lifetimes (300 s prices and offers, 2 h catalog version) instead of 24 h |
-| SITE_REVALIDATE_URL            | Worker only: full URL of the site's revalidate route; the warm route is derived from it (`.../revalidate` becomes `.../warm`) |
+| SITE_REVALIDATE_URL            | Full URL of the site's revalidate route (`https://<site>/api/internal/revalidate`); the warm route is derived from it (`.../revalidate` becomes `.../warm`). Read by the worker and by `db:update`, `db:prices:refresh` and `db:discovery:import` when set in their environment. Not set on the site |
 | TARKOV_JSON_REQUEST_TIMEOUT_MS | Existing provider per-attempt timeout override          |
 | SEASON_PREVIEWS_DISABLED       | Only `true` turns off season link-preview images and build embeds; needs a redeploy |
 
@@ -272,6 +272,24 @@ freshness and `pnpm run db:update` for an immediate manual recovery.
 After each successful push, catalog pass and analysis pass the worker posts to the
 website's revalidate route (see [server read caching](data-layer.md#server-read-caching));
 without that call the site's 24-hour cache TTL is the only freshness bound.
+
+### Cache invalidation outside the worker
+
+The site keeps catalog, price and offer reads for up to 24 hours and learns about writes only through the
+revalidate call, so a write that skips it is invisible for up to a day. `db:update`,
+`db:prices:refresh` and `db:discovery:import` therefore post to the revalidate route and then the warm
+route (through the worker's [client](../market-analyzer/src/revalidate.ts), via
+[notify-site](../db-scripts/lib/notify-site.mjs)) for the modes and domains they wrote, **only when
+`SITE_REVALIDATE_URL` and `REVALIDATE_SECRET` are both in the script's environment** (`.env.local` counts, so
+a local `.env` that points at production notifies production). Without them the script logs
+`revalidate-disabled` and the change shows when the cached entries expire. A failed call is logged, never
+fails the script, and never rolls back the write. Dry runs notify nothing. Writes made any other way
+(SQL by hand, another tool) are not announced.
+
+Rollout order when enabling revalidation: first set `REVALIDATE_SECRET` and `SITE_REVALIDATE_URL` in the
+worker's environment and redeploy it, then set `REVALIDATE_SECRET` on the site. The site's secret is what
+switches its cache lifetimes from 300 s to 24 h; a site secret without a notifying worker freezes prices
+for up to 24 hours. To roll back, remove the site's secret first.
 
 ### Flea stability evidence and validation
 
