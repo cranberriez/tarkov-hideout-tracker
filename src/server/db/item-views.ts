@@ -9,6 +9,7 @@ import { itemDetails, catalogStatus } from "@/server/postgres/schema";
 import { getCurrentPriceData } from "./price-data";
 import { getCatalogVersion, withStableCatalogRead } from "./postgres-read";
 import { DatabaseDataIntegrityError, DatabaseRecordNotFoundError } from "./errors";
+import { cacheTag } from "./cache-tags";
 import { boundedReadCache } from "./read-cache";
 import {
 	getCachedCatalogItems,
@@ -97,7 +98,7 @@ export async function getItemView<ViewType extends ItemViewType>(
 				)
 			).data,
 		7 * 24 * 60 * 60,
-		{ compress: true },
+		{ compress: true, tags: [cacheTag("catalog", mode)] },
 	);
 
 	const allItems: ItemSummary[] =

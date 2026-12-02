@@ -8,6 +8,7 @@ import { buildSearchManifest } from "@/lib/search/build-manifest";
 import { QUEST_PREPARATION_REVISION } from "@/lib/quests/quest-preparation";
 import { SEARCH_MANIFEST_FORMAT, validateSearchManifest } from "@/lib/search/manifest";
 import { DatabaseTransientReadError } from "./errors";
+import { cacheTag } from "./cache-tags";
 import { boundedReadCache } from "./read-cache";
 import { getCatalogVersion, withStableCatalogRead } from "./postgres-read";
 import { getPostgresDb, type PostgresDatabase } from "@/server/postgres/connection";
@@ -117,6 +118,8 @@ export async function readSearchManifest(mode: TarkovDataMode, contentVersion: s
 		const compressed = await boundedReadCache(
 			["compact-search", SEARCH_MANIFEST_FORMAT, QUEST_PREPARATION_REVISION, mode, contentVersion],
 			() => build(mode, contentVersion, getPostgresDb()),
+			false,
+			{ tags: [cacheTag("catalog", mode)] },
 		);
 		return JSON.parse(gunzipSync(Buffer.from(compressed, "base64")).toString("utf8"));
 	}

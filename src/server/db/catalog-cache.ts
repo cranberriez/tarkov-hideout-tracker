@@ -15,6 +15,7 @@ import {
 	getTraders,
 } from "./domain-data";
 import { getAllTraderOffers, getTraderOffersByIds } from "./price-data";
+import { cacheTag, TAG_DRIVEN_REVALIDATE_SECONDS } from "./cache-tags";
 import { boundedReadCache, canonicalIds, evictMemoizedReads, mapBatches, memoizedRead } from "./read-cache";
 
 /*
@@ -24,8 +25,9 @@ import { boundedReadCache, canonicalIds, evictMemoizedReads, mapBatches, memoize
  */
 const VERSIONED_REVALIDATE_SECONDS = 7 * 24 * 60 * 60;
 const VERSIONED_MEMO_MS = 24 * 60 * 60_000;
-// Trader offers refresh independently of the catalog; at most ~6 minutes stale across both layers.
-const OFFERS_REVALIDATE_SECONDS = 300;
+// Trader offers refresh independently of the catalog: the worker's revalidate call drops `offers:${mode}`
+// after each push; the TTL only bounds a lost call.
+const OFFERS_REVALIDATE_SECONDS = TAG_DRIVEN_REVALIDATE_SECONDS;
 const OFFERS_MEMO_MS = 60_000;
 const QUEST_MISS_BATCH_SIZE = 50;
 
@@ -94,6 +96,7 @@ function versioned<T>(mode: TarkovDataMode, version: string, domain: string, loa
 	return memoizedRead(`${prefix}${version}:${domain}`, VERSIONED_MEMO_MS, async () => {
 		const value = await boundedReadCache(["catalog", domain, mode, version], load, VERSIONED_REVALIDATE_SECONDS, {
 			compress: true,
+			tags: [cacheTag("catalog", mode)],
 		});
 		// Surface accidental mutation of shared values during development and tests.
 		return process.env.NODE_ENV === "production" ? value : deepFreeze(value);
@@ -151,6 +154,7 @@ export function getCachedTraderOffers(mode: TarkovDataMode): Promise<Record<stri
 	return memoizedRead(`offers:${mode}`, OFFERS_MEMO_MS, () =>
 		boundedReadCache(["trader-offers", mode], () => getAllTraderOffers(mode), OFFERS_REVALIDATE_SECONDS, {
 			compress: true,
+			tags: [cacheTag("offers", mode)],
 		}),
 	);
 }
@@ -177,6 +181,7 @@ export async function getCachedItemsByIds(
 					["trader-offers", mode, version, key],
 					() => getTraderOffersByIds(mode, batch),
 					OFFERS_REVALIDATE_SECONDS,
+					{ tags: [cacheTag("offers", mode)] },
 				),
 			),
 		]) as Promise<readonly [DataResult<Record<string, ItemSummary>>, Record<string, TraderPurchaseOffer[]>]>;

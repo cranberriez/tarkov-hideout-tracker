@@ -17,6 +17,8 @@ PostgreSQL.
 | syncEnabled                    | Companion sync tooling outside development: only `true` enables it; unset defaults to false |
 | APINATOR_KEY, APINATOR_SECRET, APINATOR_CLUSTER | Apinator app that signs Mappinator group channels (`/api/group/auth`); unset returns 503 |
 | APINATOR_GROUP_ACCESS_KEY      | Optional shared key the desktop app sends (`X-Group-Key`); empty leaves group auth open |
+| REVALIDATE_SECRET              | Shared secret for `/api/internal/revalidate` (site and worker); unset: the route returns 503, the worker skips the call |
+| SITE_REVALIDATE_URL            | Worker only: full URL of the site's revalidate route    |
 | TARKOV_JSON_REQUEST_TIMEOUT_MS | Existing provider per-attempt timeout override          |
 | SEASON_PREVIEWS_DISABLED       | Only `true` turns off season link-preview images and build embeds; needs a redeploy |
 
@@ -267,8 +269,9 @@ catalog timestamps alongside mode state. Use `pnpm run db:status` for database
 freshness and `pnpm run db:update` for an immediate manual recovery.
 
 [vercel.json](../vercel.json) has no cron schedules; the worker owns scheduling.
-The website's catalog-version cache revalidates every two hours (plus its
-60-second process memo) to discover external commits without a callback.
+After each successful push, catalog pass and analysis pass the worker posts to the
+website's revalidate route (see [server read caching](data-layer.md#server-read-caching));
+without that call the site's 24-hour cache TTL is the only freshness bound.
 
 ### Flea stability evidence and validation
 

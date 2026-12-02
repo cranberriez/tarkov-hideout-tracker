@@ -5,13 +5,14 @@ import type { TarkovDataMode } from "@/types/common";
 import { catalogStatus } from "@/server/postgres/schema";
 import { getPostgresDb, type PostgresDatabase } from "@/server/postgres/connection";
 import { DatabaseConfigurationError, DatabaseTransientReadError } from "./errors";
+import { TARKOV_JSON_GAME_MODES } from "@/lib/game-mode";
+import { catalogVersionTag, TAG_DRIVEN_REVALIDATE_SECONDS } from "./cache-tags";
 import { boundedReadCache, evictMemoizedReads, memoizedRead } from "./read-cache";
 
-/** Invalidated when a read observes a newer version. */
-export const CATALOG_VERSION_TAG = "postgres-catalog-version";
-// External worker/CLI writes cannot invalidate Next's cache; discover them through a two-hour TTL.
+// Version identities are invalidated per mode (`catalog-version:${mode}`) by the worker-called revalidate
+// route and by any read that observes a newer version; the TTL only bounds a lost call.
 const VERSION_MEMO_MS = 60_000;
-const VERSION_REVALIDATE_SECONDS = 2 * 60 * 60;
+const VERSION_REVALIDATE_SECONDS = TAG_DRIVEN_REVALIDATE_SECONDS;
 
 export function getDatabase(db?: PostgresDatabase): PostgresDatabase {
 	return db ?? getPostgresDb();
@@ -31,18 +32,18 @@ async function readCatalogVersion(mode: TarkovDataMode, db: PostgresDatabase): P
 }
 
 /**
- * Modes ("*" for all) whose tagged version entry is known to be stale but could not be invalidated
+ * Modes whose tagged version entry is known to be stale but could not be invalidated
  * where the mismatch was observed. Version reads for them bypass the data cache until revalidation succeeds.
  */
-function staleCatalogVersions(): Set<TarkovDataMode | "*"> {
-	const g = globalThis as typeof globalThis & { __tarkovStaleCatalogVersions?: Set<TarkovDataMode | "*"> };
+function staleCatalogVersions(): Set<TarkovDataMode> {
+	const g = globalThis as typeof globalThis & { __tarkovStaleCatalogVersions?: Set<TarkovDataMode> };
 	return (g.__tarkovStaleCatalogVersions ??= new Set());
 }
 
-async function revalidateCatalogVersionTag(): Promise<boolean> {
+async function revalidateCatalogVersionTags(modes: readonly TarkovDataMode[]): Promise<boolean> {
 	try {
 		const { revalidateTag } = await import("next/cache");
-		revalidateTag(CATALOG_VERSION_TAG, { expire: 0 });
+		for (const mode of modes) revalidateTag(catalogVersionTag(mode), { expire: 0 });
 		return true;
 	} catch {
 		// Next rejects revalidation during render, inside cached functions (closing checks run inside the
@@ -59,9 +60,8 @@ export async function getCatalogVersion(mode: TarkovDataMode, db?: PostgresDatab
 	if (db) return readCatalogVersion(mode, db);
 	return memoizedRead(`catalog-version:${mode}`, VERSION_MEMO_MS, async () => {
 		const stale = staleCatalogVersions();
-		if (stale.has(mode) || stale.has("*")) {
-			// The tag covers every mode, so one successful revalidation repairs all of them.
-			if (await revalidateCatalogVersionTag()) stale.clear();
+		if (stale.has(mode)) {
+			if (await revalidateCatalogVersionTags([mode])) stale.delete(mode);
 			return readCatalogVersion(mode, getPostgresDb());
 		}
 		return boundedReadCache(
@@ -69,7 +69,7 @@ export async function getCatalogVersion(mode: TarkovDataMode, db?: PostgresDatab
 			() => readCatalogVersion(mode, getPostgresDb()),
 			VERSION_REVALIDATE_SECONDS,
 			{
-				tags: [CATALOG_VERSION_TAG],
+				tags: [catalogVersionTag(mode)],
 			},
 		);
 	});
@@ -78,7 +78,8 @@ export async function getCatalogVersion(mode: TarkovDataMode, db?: PostgresDatab
 /** Drop cached version identities so the next read observes the committed catalog. */
 export async function invalidateCatalogVersion(mode?: TarkovDataMode): Promise<void> {
 	evictMemoizedReads((key) => (mode ? key === `catalog-version:${mode}` : key.startsWith("catalog-version:")));
-	if (!(await revalidateCatalogVersionTag())) staleCatalogVersions().add(mode ?? "*");
+	const modes = mode ? [mode] : TARKOV_JSON_GAME_MODES;
+	if (!(await revalidateCatalogVersionTags(modes))) for (const stale of modes) staleCatalogVersions().add(stale);
 }
 
 /** Assert that a composed read still belongs to the catalog version selected by its caller. */

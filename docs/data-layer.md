@@ -312,10 +312,10 @@ than mixing datasets or reporting a missing entity.
 The catalog content_version changes through the
 [market analyzer](../market-analyzer/README.md) or `db:update`.
 [postgres-read](../src/server/db/postgres-read.ts) serves the current version from
-a 60-second per-instance memo backed by a Next data cache that revalidates every
-two hours under the `postgres-catalog-version` tag. This discovers external
-commits without a web callback; any read that observes a newer version clears the
-tag too. Next rejects
+a 60-second per-instance memo backed by a Next data cache under the per-mode
+`catalog-version:${mode}` tag ([cache-tags](../src/server/db/cache-tags.ts)). The worker's
+revalidate call (below) clears it after a catalog pass, and any read that observes a newer
+version clears it too; the 24-hour TTL only covers a lost call. Next rejects
 tag revalidation during render and inside cached functions (where closing checks usually
 run), so a mismatch seen there marks the mode stale: its version reads bypass the data
 cache and read PostgreSQL until a request scope that allows revalidation clears the tag.
@@ -330,13 +330,25 @@ gzip entries in the data cache plus a per-instance memo; repository ID reads fil
 those in memory. Values are shared between requests and deep-frozen outside
 production; consumers must not mutate them. Repository item lookups issue bounded SQL
 reads for their requested IDs rather than loading the catalog. Trader offers are separate
-ID-batch reads cached for 300 seconds with a 60-second instance memo, and are omitted
+reads cached under `offers:${mode}` with a 60-second instance memo, and are omitted
 when the caller requests metadata only. Metadata-only SQL does not select or join price
 rows. Existing whole-domain readers remain available for consumers that need them.
 Station recipe graphs are compressed and cached by mode, catalog version, station and
 canonical extra input IDs. Stored item views are cached per (view, mode, version, item). Prices
-keep their existing 300-second batch cache. Reads that fail or observe a newer
-version are never stored.
+are cached in ID batches under `prices:${mode}` and `analytics:${mode}`. Reads that fail or
+observe a newer version are never stored.
+
+Every Postgres-backed `unstable_cache` entry carries a per-mode tag
+(`{prices,offers,catalog,analytics}:${mode}`; there is no wildcard tag) and the price and offer
+entries have a 24-hour safety-net TTL, so freshness comes from invalidation, not expiry. The
+worker calls [POST /api/internal/revalidate](../src/app/api/internal/revalidate/route.ts) with
+`{ mode, domains }` after each successful push, catalog pass and analysis pass. The route needs
+the `x-revalidate-secret` header to match `REVALIDATE_SECRET` (compared in constant time; 401
+on a mismatch, 503 when unset), calls `revalidateTag(tag, "max")` and is idempotent. A catalog
+call also expires `catalog-version:${mode}` immediately so a version flip is never served
+stale. The worker side ([revalidate](../market-analyzer/src/revalidate.ts)) retries three times
+and never fails or blocks a push; it is a no-op with one log line unless `SITE_REVALIDATE_URL`
+and `REVALIDATE_SECRET` are both set.
 
 ### Item image links
 

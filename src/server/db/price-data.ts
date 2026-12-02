@@ -7,6 +7,7 @@ import { getPostgresDb } from "../postgres/connection";
 import type { PostgresDatabase } from "../postgres/connection";
 import { itemPrices } from "../postgres/schema";
 import { and, eq, inArray } from "drizzle-orm";
+import { cacheTag, TAG_DRIVEN_REVALIDATE_SECONDS } from "./cache-tags";
 import { boundedReadCache, canonicalIds, mapBatches } from "./read-cache";
 import { readMarketReferences } from "./market-analytics";
 
@@ -98,7 +99,12 @@ export async function getCurrentPriceData(
 				}),
 			);
 		};
-		return database ? read() : boundedReadCache(["postgres-prices", "3", mode, JSON.stringify(batch)], read, 300);
+		return database
+			? read()
+			: boundedReadCache(["postgres-prices", "3", mode, JSON.stringify(batch)], read, TAG_DRIVEN_REVALIDATE_SECONDS, {
+					// Rows also carry market references from the analysis pass.
+					tags: [cacheTag("prices", mode), cacheTag("analytics", mode)],
+				});
 	});
 	const data = Object.assign({}, ...batches) as Record<string, CurrentPrice>;
 	const updatedAt = Object.values(data).reduce((latest, price) => Math.max(latest, price.updatedAt ?? 0), 0);

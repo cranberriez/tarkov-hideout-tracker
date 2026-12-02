@@ -9,10 +9,11 @@ import { fetchNormalizedCatalogPrices } from "../../src/server/prices/refresh-pr
 import { fetchJsonPriceHistory } from "../../src/server/services/priceHistory";
 import { analyzeMode, seedAnalysisState } from "./analysis";
 import { PostgresAnalyticsStore } from "./analytics-store";
-import { loadConfig, parseModes, type WorkerConfig } from "./config";
+import { ALL_MODES, loadConfig, parseModes, type WorkerConfig } from "./config";
 import { flushMode } from "./flush";
 import { log, parseLogFormat, setLogFormat } from "./log";
 import { pollMode } from "./poll";
+import { createSiteNotifier, loadRevalidateConfig, type SiteNotifier } from "./revalidate";
 import {
 	describeRunRequest,
 	mergeRunRequests,
@@ -65,6 +66,13 @@ class MarketWorker {
 	private readonly forced: RunRequest = new Map();
 	private readonly priceStore = new PostgresPriceRefreshStore(getPostgresDb());
 	private readonly analyticsStore = new PostgresAnalyticsStore(getPostgresPool());
+	/** Tells the website which caches just changed; committed data never depends on it. */
+	private readonly site: SiteNotifier = createSiteNotifier(loadRevalidateConfig());
+
+	/** Lets in-flight site notifications finish (including retries) before the process exits. */
+	drainNotifications(): Promise<void> {
+		return this.site.drain();
+	}
 
 	constructor(
 		private readonly config: WorkerConfig,
@@ -220,6 +228,8 @@ class MarketWorker {
 			});
 			if (result) {
 				log("catalog-completed", result);
+				// One write covers every mode, whichever modes this worker runs.
+				for (const mode of ALL_MODES) this.site.notify(mode, ["catalog", "prices", "offers"]);
 				for (const mode of this.config.modes) {
 					const state = this.state(mode);
 					state.eligibleAt = null;
@@ -289,6 +299,11 @@ class MarketWorker {
 						: { mode, status: result.status }),
 					durationMs: Date.now() - startedAt,
 				});
+				if (result.status === "completed") {
+					const catalogUpdated = result.summary.catalogPriceStatus === "updated";
+					if (result.summary.changedCount > 0 || catalogUpdated)
+						this.site.notify(mode, catalogUpdated ? ["prices", "offers"] : ["prices"]);
+				}
 			} catch (error) {
 				log("flush-failed", { mode, error: describeError(error) });
 			}
@@ -325,6 +340,7 @@ class MarketWorker {
 			);
 			const { summary, ...fields } = run;
 			log("analysis", { ...fields, trend: summary.trend, confidence: summary.confidence, failed: summary.failed });
+			this.site.notify(mode, ["analytics"]);
 		}
 	}
 }
@@ -427,6 +443,7 @@ async function main() {
 			await worker.runForever();
 		}
 	} finally {
+		await worker.drainNotifications();
 		worker.releaseStateDirectory();
 		await closePostgresPool();
 	}
