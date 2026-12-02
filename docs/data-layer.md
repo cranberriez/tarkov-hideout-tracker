@@ -341,7 +341,16 @@ market references) under `prices:${mode}` and `analytics:${mode}`, with a 60-sec
 memo of the parsed rows that the revalidate route evicts for either tag. The entry key never depends
 on the requested IDs; each request filters its IDs in memory and derives the effective price and
 flea stability at the current time, so a stalled refresh ages out without any invalidation. Reads that fail or
-observe a newer version are never stored.
+observe a newer version are never stored. The price read uses the strict market-reference read
+([readMarketReferencesStrict](../src/server/db/market-analytics.ts)): only a missing analytics schema
+yields no references; any other error fails the fill, so Next keeps the previous good entry instead of
+caching rows without references for 24 h.
+
+[boundedReadCache](../src/server/db/read-cache.ts) caps entries (512 KB, 1.5 MB for gzip). A fill over
+the cap stores a small marker rather than throwing: a thrown refill would leave the previous entry served
+(frozen prices) for its whole TTL. Readers that see the marker read PostgreSQL directly and log
+`cache-entry-oversized` (key and size); fills above 85% of the cap log `cache-entry-near-limit`. The
+warm response lists both so the worker logs them.
 
 Every unversioned Postgres-backed `unstable_cache` entry carries a per-mode tag
 (`{prices,offers,catalog,analytics,status}:${mode}`; there is no wildcard tag). Entries whose key
@@ -382,9 +391,12 @@ window. [warmModeCaches](../src/server/db/warm-caches.ts) reads that mode's whol
 version, price rows, offers, market, Higher or Lower, Trader Alibi, status) inside the warm request. A
 stale read returns at once and Next registers the refill on the request's work store
 (`pendingRevalidates`, which a route handler hands to `waitUntil`), so the function awaits those
-promises itself (45 s cap) and a 200 means the new entries are stored. A read inside `after()` would
+promises itself (45 s cap) and a 200 means the refills finished. A read inside `after()` would
 not wait for them. The reads memoize the stale value they see first, so the warm drops the mode's
-per-instance memos afterwards. Other instances keep theirs for up to 60 s, as before. The warm is
+per-instance memos (including the catalog version's) both before the reads, because the revalidate call
+may have landed on another instance and left a warm memo here that would turn the warm into a no-op, and
+after the refills. Other instances keep theirs for up to 60 s, as before. The response carries the
+refill count; the worker logs `warm-no-refills` when a warm after a revalidate refilled nothing. The warm is
 best-effort: a failed read refills on its first visitor, as without it. It imports
 `work-async-storage.external` from `next/dist` to reach the pending refills; the bench harness
 (`b5-warm`) fails on a Next upgrade that changes it.

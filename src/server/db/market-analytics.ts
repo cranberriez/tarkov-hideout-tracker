@@ -47,6 +47,24 @@ export async function readMarketReferences(
 	mode: TarkovDataMode,
 	itemIds?: readonly string[],
 ): Promise<Record<string, MarketReference>> {
+	try {
+		return await readMarketReferencesStrict(db, mode, itemIds);
+	} catch (error) {
+		console.warn(`Market references could not be read for ${mode}`, error);
+		return {};
+	}
+}
+
+/**
+ * Same read, but only a missing analytics schema degrades to no references. Any other error is rethrown, for
+ * callers that store the result: a transient failure must not be cached as "no references" (Next keeps the
+ * previous good entry when the refill throws).
+ */
+export async function readMarketReferencesStrict(
+	db: PostgresDatabase,
+	mode: TarkovDataMode,
+	itemIds?: readonly string[],
+): Promise<Record<string, MarketReference>> {
 	if (itemIds && !itemIds.length) return {};
 	try {
 		const itemFilter = itemIds
@@ -73,7 +91,7 @@ export async function readMarketReferences(
 		}
 		return references;
 	} catch (error) {
-		if (!isMissingAnalyticsSchema(error)) console.warn(`Market references could not be read for ${mode}`, error);
+		if (!isMissingAnalyticsSchema(error)) throw error;
 		return {};
 	}
 }

@@ -26,6 +26,20 @@ const REQUEST_TIMEOUT_MS = 10_000;
 /** A warm call waits for the site to refill a mode's entries (its route allows 60 s). */
 const WARM_TIMEOUT_MS = 65_000;
 
+/**
+ * Logs what a warm call did. A warm that follows a revalidate should have refilled something: zero refills
+ * means the revalidate landed on an instance this call did not see (or the stale entries were already
+ * refilled by a visitor), so the next visitor may pay for the refill.
+ */
+function reportWarm(mode: TarkovDataMode, body: unknown): void {
+	if (typeof body !== "object" || body === null) return;
+	const { refills, failed, timedOut, oversized, nearLimit } = body as Record<string, unknown>;
+	log("warm-result", { mode, refills, failed, timedOut });
+	if (refills === 0) log("warm-no-refills", { mode, hint: "No stale entries were refilled after the revalidate call." });
+	if (Array.isArray(oversized) && oversized.length) log("warm-oversized", { mode, entries: oversized });
+	if (Array.isArray(nearLimit) && nearLimit.length) log("warm-near-limit", { mode, entries: nearLimit });
+}
+
 /** `.../api/internal/revalidate` -> `.../api/internal/warm`. */
 export function warmUrlFor(revalidateUrl: string): string {
 	const suffix = /\/revalidate\/?$/;
@@ -92,6 +106,7 @@ export function createSiteNotifier(
 				});
 				if (response.ok) {
 					log(`${name}-ok`, { mode, ...fields, attempts: attempt + 1 });
+					if (name === "warm") reportWarm(mode, await response.json().catch(() => null));
 					return true;
 				}
 				failure = `HTTP ${response.status}`;

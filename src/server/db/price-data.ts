@@ -9,7 +9,7 @@ import { itemPrices } from "../postgres/schema";
 import { and, eq } from "drizzle-orm";
 import { cacheTag, priceRowsMemoKey, tagDrivenRevalidateSeconds } from "./cache-tags";
 import { boundedReadCache, canonicalIds, memoizedRead } from "./read-cache";
-import { readMarketReferences } from "./market-analytics";
+import { readMarketReferencesStrict } from "./market-analytics";
 
 /** Stored recent flea points, or none when any point is malformed or out of order. */
 export function readPoints(value: unknown): PriceHistoryPoint[] {
@@ -93,7 +93,9 @@ async function readPriceRows(db: PostgresDatabase, mode: TarkovDataMode): Promis
 		})
 		.from(itemPrices)
 		.where(eq(itemPrices.mode, mode));
-	const references = await readMarketReferences(db, mode);
+	// Strict: this result is stored for 24 h, so a transient error must fail the fill (keeping the previous
+	// entry) rather than cache rows without references.
+	const references = await readMarketReferencesStrict(db, mode);
 	const result: PriceRows = {};
 	for (const row of rows) {
 		const base: CurrentPrice = {
