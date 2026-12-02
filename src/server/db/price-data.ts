@@ -6,9 +6,9 @@ import { deriveEffectivePrice } from "../../lib/utils/price-history";
 import { getPostgresDb } from "../postgres/connection";
 import type { PostgresDatabase } from "../postgres/connection";
 import { itemPrices } from "../postgres/schema";
-import { and, eq, inArray } from "drizzle-orm";
-import { cacheTag, TAG_DRIVEN_REVALIDATE_SECONDS } from "./cache-tags";
-import { boundedReadCache, canonicalIds, mapBatches } from "./read-cache";
+import { and, eq } from "drizzle-orm";
+import { cacheTag, priceRowsMemoKey, TAG_DRIVEN_REVALIDATE_SECONDS } from "./cache-tags";
+import { boundedReadCache, canonicalIds, memoizedRead } from "./read-cache";
 import { readMarketReferences } from "./market-analytics";
 
 /** Stored recent flea points, or none when any point is malformed or out of order. */
@@ -49,64 +49,126 @@ function asOffers(value: unknown): TraderPurchaseOffer[] {
 	return Array.isArray(value) ? (value as TraderPurchaseOffer[]) : [];
 }
 
+/**
+ * One item's stored price inputs: everything `getCurrentPriceData` needs and nothing else. Derived values
+ * (effective price, stability) are computed per request from `points`, so a cached entry never carries a
+ * time-dependent answer.
+ */
+interface PriceRow {
+	base: CurrentPrice;
+	points: PriceHistoryPoint[];
+	latestPrice: number | null;
+	latestPriceMin: number | null;
+	latestOfferCount: number | null;
+	latestPointAt: number | null;
+}
+type PriceRows = Record<string, PriceRow>;
+
+/**
+ * Per-instance memo of the parsed whole-mode rows. The revalidate route evicts it; the TTL only bounds how
+ * long a warm instance can outlive a lost eviction (for example a request landing on another instance).
+ */
+const PRICE_ROWS_MEMO_MS = 60_000;
+
+/** Every item's price inputs for a mode, with market references attached: one table read, one reference read. */
+async function readPriceRows(db: PostgresDatabase, mode: TarkovDataMode): Promise<PriceRows> {
+	const rows = await db
+		.select({
+			itemId: itemPrices.itemId,
+			avg: itemPrices.avg24hPrice,
+			catalogAvg: itemPrices.catalogAveragePrice,
+			high: itemPrices.high24hPrice,
+			catalogHigh: itemPrices.catalogHighPrice,
+			low: itemPrices.low24hPrice,
+			catalogLow: itemPrices.catalogLowPrice,
+			lastLowPrice: itemPrices.lastLowPrice,
+			changeLast48hPercent: itemPrices.changeLast48hPercent,
+			catalogReferenceUpdatedAt: itemPrices.catalogReferenceUpdatedAt,
+			traderSellOffers: itemPrices.traderSellOffers,
+			recentPoints: itemPrices.recentPoints,
+			latestPrice: itemPrices.latestPrice,
+			latestPriceMin: itemPrices.latestPriceMin,
+			latestOfferCount: itemPrices.latestOfferCount,
+			latestPointAt: itemPrices.latestPointAt,
+		})
+		.from(itemPrices)
+		.where(eq(itemPrices.mode, mode));
+	const references = await readMarketReferences(db, mode);
+	const result: PriceRows = {};
+	for (const row of rows) {
+		const base: CurrentPrice = {
+			avg24hPrice: asFinite(row.catalogAvg ?? row.avg),
+			high24hPrice: asFinite(row.catalogHigh ?? row.high),
+			low24hPrice: asFinite(row.catalogLow ?? row.low),
+			lastLowPrice: asFinite(row.lastLowPrice),
+			lastOfferCount: row.latestOfferCount,
+			changeLast48hPercent: asFinite(row.changeLast48hPercent),
+			updatedAt: row.catalogReferenceUpdatedAt,
+			sellFor: normalizeTraderSellOffers(row.traderSellOffers),
+			fleaStability: "reference",
+		};
+		const reference = references[row.itemId];
+		if (reference) base.marketReference = reference;
+		result[row.itemId] = {
+			base,
+			points: readPoints(row.recentPoints),
+			latestPrice: row.latestPrice,
+			latestPriceMin: row.latestPriceMin,
+			latestOfferCount: row.latestOfferCount,
+			latestPointAt: row.latestPointAt,
+		};
+	}
+	return result;
+}
+
+function currentPriceFrom(row: PriceRow, now: number): CurrentPrice {
+	const current: CurrentPrice = { ...row.base };
+	if (row.points.length > 0) {
+		// Apply the age cutoff on every read: the cached rows are raw inputs, so a stalled refresh
+		// can never leave an old sample labeled stable.
+		const derived = deriveEffectivePrice(row.points, undefined, now);
+		current.price = derived.effectivePrice;
+		current.referencePrice = row.latestPrice;
+		current.fleaStability = derived.stability;
+		current.fleaPriceReasons = derived.reasons;
+		current.fleaSampleCount = derived.sampleCount;
+		current.lastLowPrice = row.latestPriceMin;
+		current.lastOfferCount = row.latestOfferCount;
+		current.updatedAt = row.latestPointAt;
+	}
+	return current;
+}
+
+function cachedPriceRows(mode: TarkovDataMode): Promise<PriceRows> {
+	return memoizedRead(priceRowsMemoKey(mode), PRICE_ROWS_MEMO_MS, () =>
+		boundedReadCache(
+			["price-rows", "1", mode],
+			() => readPriceRows(getPostgresDb(), mode),
+			TAG_DRIVEN_REVALIDATE_SECONDS,
+			{
+				compress: true,
+				// Rows also carry market references from the analysis pass.
+				tags: [cacheTag("prices", mode), cacheTag("analytics", mode)],
+			},
+		),
+	);
+}
+
+/**
+ * Current prices for the requested items, derived per request from one whole-mode cache entry of raw
+ * rows. The cache key never depends on the requested IDs. Items with no stored row are omitted.
+ */
 export async function getCurrentPriceData(
 	mode: TarkovDataMode,
 	itemIds: readonly string[],
 	database?: PostgresDatabase,
 ): Promise<DataResult<Record<string, CurrentPrice>>> {
-	const db = database ?? getPostgresDb();
-	const batches = await mapBatches(canonicalIds(itemIds), async (batch) => {
-		const read = async () => {
-			const rows = await db
-				.select()
-				.from(itemPrices)
-				.where(and(eq(itemPrices.mode, mode), inArray(itemPrices.itemId, batch)));
-			const references = await readMarketReferences(
-				db,
-				mode,
-				rows.map((row) => row.itemId),
-			);
-			return Object.fromEntries(
-				rows.map((row) => {
-					const points = readPoints(row.recentPoints);
-					// Apply the age cutoff at the read boundary too. Otherwise a stalled
-					// refresh leaves an old cached sample labeled stable indefinitely.
-					const derived = deriveEffectivePrice(points, undefined, Date.now());
-					const current: CurrentPrice = {
-						avg24hPrice: asFinite(row.catalogAveragePrice ?? row.avg24hPrice),
-						high24hPrice: asFinite(row.catalogHighPrice ?? row.high24hPrice),
-						low24hPrice: asFinite(row.catalogLowPrice ?? row.low24hPrice),
-						lastLowPrice: asFinite(row.lastLowPrice),
-						lastOfferCount: row.latestOfferCount,
-						changeLast48hPercent: asFinite(row.changeLast48hPercent),
-						updatedAt: row.catalogReferenceUpdatedAt,
-						sellFor: normalizeTraderSellOffers(row.traderSellOffers),
-						fleaStability: "reference",
-					};
-					if (points.length > 0) {
-						current.price = derived.effectivePrice;
-						current.referencePrice = row.latestPrice;
-						current.fleaStability = derived.stability;
-						current.fleaPriceReasons = derived.reasons;
-						current.fleaSampleCount = derived.sampleCount;
-						current.lastLowPrice = row.latestPriceMin;
-						current.lastOfferCount = row.latestOfferCount;
-						current.updatedAt = row.latestPointAt;
-					}
-					const reference = references[row.itemId];
-					if (reference) current.marketReference = reference;
-					return [row.itemId, current];
-				}),
-			);
-		};
-		return database
-			? read()
-			: boundedReadCache(["postgres-prices", "3", mode, JSON.stringify(batch)], read, TAG_DRIVEN_REVALIDATE_SECONDS, {
-					// Rows also carry market references from the analysis pass.
-					tags: [cacheTag("prices", mode), cacheTag("analytics", mode)],
-				});
-	});
-	const data = Object.assign({}, ...batches) as Record<string, CurrentPrice>;
+	const rows = database ? await readPriceRows(database, mode) : await cachedPriceRows(mode);
+	const now = Date.now();
+	const data: Record<string, CurrentPrice> = {};
+	for (const id of canonicalIds(itemIds)) {
+		if (Object.hasOwn(rows, id)) data[id] = currentPriceFrom(rows[id], now);
+	}
 	const updatedAt = Object.values(data).reduce((latest, price) => Math.max(latest, price.updatedAt ?? 0), 0);
 	// Zero is the explicit unknown sentinel here. Do not fabricate a fresh time
 	// when no catalog or flea observation has supplied one.
@@ -136,26 +198,6 @@ export async function getAllTraderOffers(
 		.select({ itemId: itemPrices.itemId, offers: itemPrices.traderPurchaseOffers })
 		.from(itemPrices)
 		.where(eq(itemPrices.mode, mode));
-	return Object.fromEntries(
-		rows.flatMap((row) => {
-			const offers = asOffers(row.offers);
-			return offers.length ? [[row.itemId, offers]] : [];
-		}),
-	);
-}
-
-/** Current trader purchase offers for only the requested items, omitting items without offers. */
-export async function getTraderOffersByIds(
-	mode: TarkovDataMode,
-	itemIds: readonly string[],
-	database: PostgresDatabase = getPostgresDb(),
-): Promise<Record<string, TraderPurchaseOffer[]>> {
-	const ids = canonicalIds(itemIds);
-	if (ids.length === 0) return {};
-	const rows = await database
-		.select({ itemId: itemPrices.itemId, offers: itemPrices.traderPurchaseOffers })
-		.from(itemPrices)
-		.where(and(eq(itemPrices.mode, mode), inArray(itemPrices.itemId, ids)));
 	return Object.fromEntries(
 		rows.flatMap((row) => {
 			const offers = asOffers(row.offers);

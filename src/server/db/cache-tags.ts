@@ -23,3 +23,8 @@ export function catalogVersionTag(mode: TarkovDataMode): string {
 export function isCacheDomain(value: unknown): value is CacheDomain {
 	return CACHE_DOMAINS.includes(value as CacheDomain);
 }
+
+/** Per-instance memo key for a mode's parsed whole-mode price rows (evicted by the revalidate route). */
+export function priceRowsMemoKey(mode: TarkovDataMode): string {
+	return `price-rows:${mode}`;
+}

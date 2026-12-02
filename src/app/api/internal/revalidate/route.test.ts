@@ -25,6 +25,12 @@ const jiti = createJiti(import.meta.url, {
 	},
 });
 const { POST } = await jiti.import<typeof import("./route")>("./route.ts");
+const { memoizedRead } = await jiti.import<typeof import("../../../../server/db/read-cache")>(
+	"../../../../server/db/read-cache.ts",
+);
+const { priceRowsMemoKey } = await jiti.import<typeof import("../../../../server/db/cache-tags")>(
+	"../../../../server/db/cache-tags.ts",
+);
 
 function post(body: unknown, secret?: string) {
 	return POST(
@@ -84,4 +90,36 @@ test("revalidate route authenticates, validates and invalidates only the named m
 		g.__revalidateCalls.every(([tag]) => tag.endsWith(":pve")),
 		"no other mode is touched",
 	);
+});
+
+test("prices and analytics pushes evict only the named mode's price-row memo", async (t) => {
+	const previous = process.env.REVALIDATE_SECRET;
+	process.env.REVALIDATE_SECRET = "s3cret";
+	g.__revalidateCalls = [];
+	t.after(() => {
+		if (previous === undefined) delete process.env.REVALIDATE_SECRET;
+		else process.env.REVALIDATE_SECRET = previous;
+		delete g.__revalidateCalls;
+	});
+	const fills: string[] = [];
+	const read = (mode: "pve" | "regular") =>
+		memoizedRead(priceRowsMemoKey(mode), 60_000, async () => {
+			fills.push(mode);
+			return mode;
+		});
+	await Promise.all([read("pve"), read("regular")]);
+	await Promise.all([read("pve"), read("regular")]);
+	assert.deepEqual(fills, ["pve", "regular"], "the memo serves repeat reads");
+
+	await post({ mode: "pve", domains: ["offers"] }, "s3cret");
+	await read("pve");
+	assert.deepEqual(fills, ["pve", "regular"], "an offers push leaves price rows alone");
+
+	await post({ mode: "pve", domains: ["prices"] }, "s3cret");
+	await Promise.all([read("pve"), read("regular")]);
+	assert.deepEqual(fills, ["pve", "regular", "pve"], "a prices push refills only that mode");
+
+	await post({ mode: "pve", domains: ["analytics"] }, "s3cret");
+	await read("pve");
+	assert.deepEqual(fills, ["pve", "regular", "pve", "pve"], "market references ride on the analytics tag");
 });

@@ -14,7 +14,7 @@ import {
 	getStations,
 	getTraders,
 } from "./domain-data";
-import { getAllTraderOffers, getTraderOffersByIds } from "./price-data";
+import { getAllTraderOffers } from "./price-data";
 import { cacheTag, TAG_DRIVEN_REVALIDATE_SECONDS } from "./cache-tags";
 import { boundedReadCache, canonicalIds, evictMemoizedReads, mapBatches, memoizedRead } from "./read-cache";
 
@@ -168,27 +168,22 @@ export async function getCachedItemsByIds(
 ): Promise<DataResult<Record<string, ItemSummary>>> {
 	const canonical = canonicalIds(ids);
 	if (canonical.length === 0) return { data: {}, updatedAt: 0 };
-	const batches = await mapBatches(canonical, async (batch) => {
-		const key = JSON.stringify(batch);
-		const catalog = versioned(mode, version, `items:${key}`, () =>
-			getCatalogItemsByIds(mode, batch, getPostgresDb(), version),
-		);
-		if (options.includeOffers === false) return [await catalog, {} as Record<string, TraderPurchaseOffer[]>] as const;
-		return Promise.all([
-			catalog,
-			memoizedRead(`offers:${mode}:${version}:${key}`, OFFERS_MEMO_MS, () =>
-				boundedReadCache(
-					["trader-offers", mode, version, key],
-					() => getTraderOffersByIds(mode, batch),
-					OFFERS_REVALIDATE_SECONDS,
-					{ tags: [cacheTag("offers", mode)] },
-				),
+	// Offers come from the whole-mode entry shared with every other offers read, never a per-ID-list key.
+	const offersRead =
+		options.includeOffers === false
+			? Promise.resolve({} as Record<string, TraderPurchaseOffer[]>)
+			: getCachedTraderOffers(mode);
+	const [catalogs, offers] = await Promise.all([
+		mapBatches(canonical, (batch) =>
+			versioned(mode, version, `items:${JSON.stringify(batch)}`, () =>
+				getCatalogItemsByIds(mode, batch, getPostgresDb(), version),
 			),
-		]) as Promise<readonly [DataResult<Record<string, ItemSummary>>, Record<string, TraderPurchaseOffer[]>]>;
-	});
+		),
+		offersRead,
+	]);
 	const data = Object.create(null) as Record<string, ItemSummary>;
 	let updatedAt = 0;
-	for (const [catalog, offers] of batches) {
+	for (const catalog of catalogs) {
 		updatedAt = Math.max(updatedAt, catalog.updatedAt);
 		for (const [id, item] of Object.entries(catalog.data)) {
 			const buyFromTrader = offers[id];

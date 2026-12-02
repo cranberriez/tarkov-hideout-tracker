@@ -329,13 +329,18 @@ deduplicated ID batches, and whole stations, quests, traders and recipes per (mo
 gzip entries in the data cache plus a per-instance memo; repository ID reads filter
 those in memory. Values are shared between requests and deep-frozen outside
 production; consumers must not mutate them. Repository item lookups issue bounded SQL
-reads for their requested IDs rather than loading the catalog. Trader offers are separate
-reads cached under `offers:${mode}` with a 60-second instance memo, and are omitted
+reads for their requested IDs rather than loading the catalog. Trader offers are a separate
+whole-mode read cached under `offers:${mode}` with a 60-second instance memo (item lookups by ID
+filter it in memory instead of keying an entry by their ID list), and are omitted
 when the caller requests metadata only. Metadata-only SQL does not select or join price
 rows. Existing whole-domain readers remain available for consumers that need them.
 Station recipe graphs are compressed and cached by mode, catalog version, station and
 canonical extra input IDs. Stored item views are cached per (view, mode, version, item). Prices
-are cached in ID batches under `prices:${mode}` and `analytics:${mode}`. Reads that fail or
+are one whole-mode gzip entry of raw rows (only the columns the derivation needs, plus the latest
+market references) under `prices:${mode}` and `analytics:${mode}`, with a 60-second per-instance
+memo of the parsed rows that the revalidate route evicts for either tag. The entry key never depends
+on the requested IDs; each request filters its IDs in memory and derives the effective price and
+flea stability at the current time, so a stalled refresh ages out without any invalidation. Reads that fail or
 observe a newer version are never stored.
 
 Every Postgres-backed `unstable_cache` entry carries a per-mode tag

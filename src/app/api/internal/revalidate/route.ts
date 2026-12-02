@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { revalidateTag } from "next/cache";
 import { isTarkovJsonGameMode, type TarkovJsonGameMode } from "@/lib/game-mode";
-import { cacheTag, catalogVersionTag, isCacheDomain, type CacheDomain } from "@/server/db/cache-tags";
+import { cacheTag, catalogVersionTag, isCacheDomain, priceRowsMemoKey, type CacheDomain } from "@/server/db/cache-tags";
 import { evictMemoizedReads } from "@/server/db/read-cache";
 
 /**
@@ -65,6 +65,10 @@ export async function POST(request: Request) {
 	// Per-instance memos sit in front of the shared cache; drop this instance's copy of the offers.
 	if (domains.includes("offers"))
 		evictMemoizedReads((key) => key === `offers:${mode}` || key.startsWith(`offers:${mode}:`));
+
+	// Whole-mode price rows are built from the prices and analytics (market reference) tags.
+	if (domains.includes("prices") || domains.includes("analytics"))
+		evictMemoizedReads((key) => key === priceRowsMemoKey(mode));
 
 	return reply(200, { revalidated: tags });
 }
