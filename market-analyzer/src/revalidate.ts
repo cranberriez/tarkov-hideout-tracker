@@ -1,7 +1,17 @@
 import type { TarkovDataMode } from "../../src/types/common";
 import { log } from "./log";
 
-export type RevalidateDomain = "prices" | "offers" | "catalog" | "analytics";
+export type RevalidateDomain = "prices" | "offers" | "catalog" | "analytics" | "status";
+
+/**
+ * Domains to send for one mode after a catalog pass. `catalog` only when that mode's content actually
+ * changed: it hard-expires the version identity, and every pass touches `checked_at` and source freshness
+ * (shown in status) whether or not content changed. `changedModes` absent means unknown, so assume changed.
+ */
+export function catalogPassDomains(mode: TarkovDataMode, changedModes: readonly string[] | undefined): RevalidateDomain[] {
+	const changed = !changedModes || changedModes.includes(mode);
+	return changed ? ["catalog", "prices", "offers", "status"] : ["prices", "offers", "status"];
+}
 
 export interface RevalidateConfig {
 	url: string;

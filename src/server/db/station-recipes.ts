@@ -7,7 +7,6 @@ import { barters, catalogStatus, crafts } from "@/server/postgres/schema";
 import { getPostgresDb } from "@/server/postgres/connection";
 import { DatabaseDataIntegrityError } from "./errors";
 import { withStableCatalogRead } from "./postgres-read";
-import { cacheTag } from "./cache-tags";
 import { boundedReadCache, canonicalIds, mapBatches } from "./read-cache";
 
 import { craftSelection, barterSelection } from "./recipe-selection";
@@ -149,6 +148,6 @@ export function getStationRecipeGraph(
 			};
 		},
 		STATION_RECIPE_REVALIDATE_SECONDS,
-		{ compress: true, tags: [cacheTag("catalog", mode)] },
+		{ compress: true },
 	);
 }

@@ -14,7 +14,7 @@ import { flushMode } from "./flush";
 import { log, parseLogFormat, setLogFormat } from "./log";
 import { pollMode } from "./poll";
 import { loadRetention, retentionCutoff } from "./retention";
-import { createSiteNotifier, loadRevalidateConfig, type SiteNotifier } from "./revalidate";
+import { catalogPassDomains, createSiteNotifier, loadRevalidateConfig, type SiteNotifier } from "./revalidate";
 import {
 	describeRunRequest,
 	mergeRunRequests,
@@ -232,7 +232,8 @@ class MarketWorker {
 			if (result) {
 				log("catalog-completed", result);
 				// One write covers every mode, whichever modes this worker runs.
-				for (const mode of ALL_MODES) this.site.notify(mode, ["catalog", "prices", "offers"]);
+				const changedModes = (result as { changedModes?: readonly string[] }).changedModes;
+				for (const mode of ALL_MODES) this.site.notify(mode, catalogPassDomains(mode, changedModes));
 				for (const mode of this.config.modes) {
 					const state = this.state(mode);
 					state.eligibleAt = null;

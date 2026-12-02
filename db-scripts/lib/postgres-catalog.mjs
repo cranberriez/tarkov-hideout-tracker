@@ -665,7 +665,13 @@ export async function applyCatalogUpdate(
 				`DELETE FROM ${table} WHERE NOT EXISTS (SELECT 1 FROM ${table === "items" ? "item_modes" : table === "traders" ? "trader_modes" : table === "stations" ? "station_modes" : table === "skills" ? "skill_modes" : "quest_modes"} m WHERE m.${table === "items" ? "item_id" : table === "traders" ? "trader_id" : table === "stations" ? "station_id" : table === "skills" ? "skill_id" : "quest_id"}=${table}.id)`,
 			);
 		await client.query("COMMIT");
-		return { changed, dryRun: false, counts };
+		return {
+			changed,
+			dryRun: false,
+			counts,
+			/** Modes whose content_version was bumped; the others only had checked_at and source freshness touched. */
+			changedModes: MODES.filter((mode) => changedByMode[mode] || sharedChanged),
+		};
 	} catch (error) {
 		await client.query("ROLLBACK").catch(() => {});
 		throw error;

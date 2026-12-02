@@ -93,9 +93,10 @@ function versioned<T>(mode: TarkovDataMode, version: string, domain: string, loa
 	const prefix = `catalog:${mode}:`;
 	evictMemoizedReads((key) => key.startsWith(prefix) && !key.startsWith(`${prefix}${version}:`));
 	return memoizedRead(`${prefix}${version}:${domain}`, VERSIONED_MEMO_MS, async () => {
+		// No tag: the key carries the content version, so a new version is a new key and an unchanged one must
+		// never be marked stale (the worker's catalog pass revalidates every 6 h whether or not content changed).
 		const value = await boundedReadCache(["catalog", domain, mode, version], load, VERSIONED_REVALIDATE_SECONDS, {
 			compress: true,
-			tags: [cacheTag("catalog", mode)],
 		});
 		// Surface accidental mutation of shared values during development and tests.
 		return process.env.NODE_ENV === "production" ? value : deepFreeze(value);

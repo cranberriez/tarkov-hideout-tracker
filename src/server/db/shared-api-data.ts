@@ -123,7 +123,7 @@ export async function getCompletedItemsConversionView(mode: TarkovDataMode): Pro
  * catalog and prices) so a failed price read degrades to an error without being stored.
  */
 export async function getDataStatusView(mode: TarkovDataMode): Promise<DataStatusPayload> {
-	const catalog = await cachedModeRead("status-catalog", mode, ["catalog"], async () => {
+	const catalog = await cachedModeRead("status-catalog", mode, ["catalog", "status"], async () => {
 		const [row] = await getPostgresDb().select().from(catalogStatus).where(eq(catalogStatus.mode, mode)).limit(1);
 		if (!row || row.contentVersion <= 0)
 			throw new DatabaseConfigurationError(`PostgreSQL catalog is not ready for ${mode}. Run db:update.`);

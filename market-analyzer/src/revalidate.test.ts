@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSiteNotifier, loadRevalidateConfig, warmUrlFor } from "./revalidate";
+import { catalogPassDomains, createSiteNotifier, loadRevalidateConfig, warmUrlFor } from "./revalidate";
 
 const config = {
 	url: "https://site.example/api/internal/revalidate",
@@ -113,4 +113,11 @@ test("warming follows a successful revalidate, is serialized, retried like it, a
 	await notifier.drain();
 	assert.equal(seen.filter((entry) => entry === "revalidate:regular").length, 2);
 	assert.ok(seen.filter((entry) => entry === "warm:regular").length <= 2);
+});
+
+test("a catalog pass sends the catalog domain only for modes whose content changed", () => {
+	assert.deepEqual(catalogPassDomains("pve", ["pve"]), ["catalog", "prices", "offers", "status"]);
+	assert.deepEqual(catalogPassDomains("regular", ["pve"]), ["prices", "offers", "status"]);
+	assert.deepEqual(catalogPassDomains("regular", []), ["prices", "offers", "status"]);
+	assert.deepEqual(catalogPassDomains("regular", undefined), ["catalog", "prices", "offers", "status"]);
 });

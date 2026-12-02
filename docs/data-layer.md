@@ -343,13 +343,18 @@ on the requested IDs; each request filters its IDs in memory and derives the eff
 flea stability at the current time, so a stalled refresh ages out without any invalidation. Reads that fail or
 observe a newer version are never stored.
 
-Every Postgres-backed `unstable_cache` entry carries a per-mode tag
-(`{prices,offers,catalog,analytics}:${mode}`; there is no wildcard tag). Price, offer and version
+Every unversioned Postgres-backed `unstable_cache` entry carries a per-mode tag
+(`{prices,offers,catalog,analytics,status}:${mode}`; there is no wildcard tag). Entries whose key
+already holds the content version (catalog domains, item views, station graphs, the search manifest)
+carry no tag: a new version is a new key, and the worker's catalog pass revalidates every cycle, so a tag
+would mark thousands of unwarmed entries stale on passes that changed nothing. Price, offer and version
 entries have a 24-hour safety-net TTL, so freshness comes from invalidation, not expiry, but only
 when `REVALIDATE_SECRET` is set on the site; unset, [tagDrivenRevalidateSeconds](../src/server/db/cache-tags.ts)
 returns the old lifetimes (300 s, and 2 h for the catalog version). The
 worker calls [POST /api/internal/revalidate](../src/app/api/internal/revalidate/route.ts) with
-`{ mode, domains }` after each successful push, catalog pass and analysis pass. The route needs
+`{ mode, domains }` after each successful push, catalog pass and analysis pass. A catalog pass sends `catalog` for a mode only
+when that mode's content_version changed (`changedModes` from `applyCatalogUpdate`) and always sends
+`status`, because every pass touches `checked_at` and source freshness. The route needs
 the `x-revalidate-secret` header to match `REVALIDATE_SECRET` (compared in constant time; 401
 on a mismatch, 503 when unset), calls `revalidateTag(tag, "max")` and is idempotent. A catalog
 call also expires `catalog-version:${mode}` immediately so a version flip is never served

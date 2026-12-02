@@ -5,7 +5,7 @@ import type { TarkovDataMode } from "@/types/common";
  * entries, and there is deliberately no wildcard tag. The worker-called revalidate route is the only
  * invalidator besides the catalog version check.
  */
-export const CACHE_DOMAINS = ["prices", "offers", "catalog", "analytics"] as const;
+export const CACHE_DOMAINS = ["prices", "offers", "catalog", "analytics", "status"] as const;
 export type CacheDomain = (typeof CACHE_DOMAINS)[number];
 
 const TAG_DRIVEN_REVALIDATE_SECONDS = 24 * 60 * 60;
