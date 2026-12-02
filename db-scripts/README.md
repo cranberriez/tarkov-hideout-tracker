@@ -1,8 +1,7 @@
 # Database tooling
 
-Runtime and routine commands use PostgreSQL domain tables. Read
-[operations](../docs/operations.md), the [agreed design](../docs/postgresql-migration.md),
-and the separate [production cutover runbook](../docs/postgresql-cutover.md).
+Runtime and routine commands use PostgreSQL domain tables. See
+[operations](../docs/operations.md) and the [data layer](../docs/data-layer.md).
 
 ## Commands
 

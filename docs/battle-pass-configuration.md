@@ -6,6 +6,23 @@ the copied data. In Season 1 (KORD), players can rely on a reward's total cost; 
 number of distinct document types can be adjusted to match their game. Its document types and quantities come from
 the player's game.
 
+## Battle Pass page
+
+[`/battle-pass`](../src/app/battle-pass/page.tsx) is unprefixed, available in every mode, and has
+no database reads or `(data)` layout dependency; it reads `?page`/`?season` from `searchParams`,
+so it renders per request. Without an explicit `?season=season-1|season-2`
+it uses the selected KORD character's season, or the available season for permanent profiles.
+Season 2 pass content is placeholder data and must stay labelled as such.
+`?page=N#pass-page-N` selects the spread containing that one-based page and scrolls to it; it is
+transient and never changes preferences, completion, inventory or goals.
+
+The [Battle Pass feature](../src/features/battle-pass/BattlePassPage.tsx) composes panels from
+`components/`, presentation pieces from `components/ui/`, and pure planning logic and display
+data from `lib/`. Reward and document artwork is bundled in `public/images/battle-pass`. The
+Docs breakdown's route, funding and gathering plan come from one client-side owner; see the
+[planning pipeline](battle-pass-optimizer.md#planning-pipeline). Progress storage is in
+[user state](user-state.md#battle-pass-progress).
+
 ## Current read-only overview
 
 The document locations panel above the rewards shows each map's document types,

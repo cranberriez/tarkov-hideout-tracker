@@ -123,7 +123,7 @@ Workspace status and item-demand derivations build trader-tier completion counts
 once per quest set/profile snapshot and reuse them for gates and active prerequisites.
 These counts are transient and never shared across profiles or modes.
 Standard items link
-open the [item-detail dialog](architecture.md#shared-ui-vocabulary-and-entity-links); quest-only pickups are
+open the [item-detail dialog](items.md#item-details); quest-only pickups are
 informational. Persistent filter additions must follow [user-state](user-state.md).
 
 ## Log import

@@ -4,9 +4,7 @@
 
 The runtime and routine writers use PostgreSQL domain tables through
 [Drizzle schema](../src/server/postgres/schema.ts) and a shared
-[connection pool](../src/server/postgres/connection.ts). The agreed
-[design](postgresql-migration.md) and separate [cutover runbook](postgresql-cutover.md)
-cover migration and deployment. There are no active release pointers, generic
+[connection pool](../src/server/postgres/connection.ts). There are no active release pointers, generic
 payload tables, historical catalogs, or stored search manifests in PostgreSQL.
 The pool logs and discards idle clients the server drops instead of letting the
 unhandled `error` event crash the function, and registers with Vercel's

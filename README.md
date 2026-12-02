@@ -46,8 +46,7 @@ To set up the project locally, you will need a few prerequisites.
 
 The application reads normalized game data from PostgreSQL. Provision a target,
 apply migrations and bootstrap catalog/prices. Discovery history import is optional,
-as described in [operations](docs/operations.md). Production switching follows the
-separate [cutover runbook](docs/postgresql-cutover.md).
+as described in [operations](docs/operations.md).
 
 ### 2. Environment Variables
 
