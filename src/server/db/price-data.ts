@@ -9,7 +9,7 @@ import { itemPrices } from "../postgres/schema";
 import { and, eq } from "drizzle-orm";
 import { cacheTag, priceRowsMemoKey, tagDrivenRevalidateSeconds } from "./cache-tags";
 import { boundedReadCache, canonicalIds, memoizedRead } from "./read-cache";
-import { readMarketReferencesStrict } from "./market-analytics";
+import { readMarketReferences, readMarketReferencesStrict } from "./market-analytics";
 
 /** Stored recent flea points, or none when any point is malformed or out of order. */
 export function readPoints(value: unknown): PriceHistoryPoint[] {
@@ -71,7 +71,11 @@ type PriceRows = Record<string, PriceRow>;
 const PRICE_ROWS_MEMO_MS = 60_000;
 
 /** Every item's price inputs for a mode, with market references attached: one table read, one reference read. */
-async function readPriceRows(db: PostgresDatabase, mode: TarkovDataMode): Promise<PriceRows> {
+async function readPriceRows(
+	db: PostgresDatabase,
+	mode: TarkovDataMode,
+	{ strictReferences = true }: { strictReferences?: boolean } = {},
+): Promise<PriceRows> {
 	const rows = await db
 		.select({
 			itemId: itemPrices.itemId,
@@ -95,7 +99,9 @@ async function readPriceRows(db: PostgresDatabase, mode: TarkovDataMode): Promis
 		.where(eq(itemPrices.mode, mode));
 	// Strict: this result is stored for 24 h, so a transient error must fail the fill (keeping the previous
 	// entry) rather than cache rows without references.
-	const references = await readMarketReferencesStrict(db, mode);
+	const references = strictReferences
+		? await readMarketReferencesStrict(db, mode)
+		: await readMarketReferences(db, mode);
 	const result: PriceRows = {};
 	for (const row of rows) {
 		const base: CurrentPrice = {
@@ -157,6 +163,20 @@ function cachedPriceRows(mode: TarkovDataMode): Promise<PriceRows> {
 }
 
 /**
+ * A failed stale refill keeps the previous entry inside Next, so an error only reaches here on a cold miss.
+ * Then serve prices without market references, uncached, as before the whole-mode cache, rather than fail
+ * the read. A failing price table read still throws.
+ */
+async function cachedOrDegradedPriceRows(mode: TarkovDataMode): Promise<PriceRows> {
+	try {
+		return await cachedPriceRows(mode);
+	} catch (error) {
+		console.warn(`[prices] price-rows-degraded mode=${mode}`, error);
+		return readPriceRows(getPostgresDb(), mode, { strictReferences: false });
+	}
+}
+
+/**
  * Current prices for the requested items, derived per request from one whole-mode cache entry of raw
  * rows. The cache key never depends on the requested IDs. Items with no stored row are omitted.
  */
@@ -165,7 +185,7 @@ export async function getCurrentPriceData(
 	itemIds: readonly string[],
 	database?: PostgresDatabase,
 ): Promise<DataResult<Record<string, CurrentPrice>>> {
-	const rows = database ? await readPriceRows(database, mode) : await cachedPriceRows(mode);
+	const rows = database ? await readPriceRows(database, mode) : await cachedOrDegradedPriceRows(mode);
 	const now = Date.now();
 	const data: Record<string, CurrentPrice> = {};
 	for (const id of canonicalIds(itemIds)) {
