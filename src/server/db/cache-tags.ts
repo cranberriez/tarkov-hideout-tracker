@@ -8,8 +8,24 @@ import type { TarkovDataMode } from "@/types/common";
 export const CACHE_DOMAINS = ["prices", "offers", "catalog", "analytics"] as const;
 export type CacheDomain = (typeof CACHE_DOMAINS)[number];
 
-/** Safety net for tag-driven entries: the lifetime when a revalidate call is lost. */
-export const TAG_DRIVEN_REVALIDATE_SECONDS = 24 * 60 * 60;
+const TAG_DRIVEN_REVALIDATE_SECONDS = 24 * 60 * 60;
+
+/** The lifetime tag-driven entries had before the worker could revalidate them. */
+export const SHORT_REVALIDATE_SECONDS = 300;
+
+/**
+ * Lifetime for entries the worker refreshes through `/api/internal/revalidate`. A long lifetime is only
+ * safe when that route can run, i.e. when `REVALIDATE_SECRET` is set on the site; otherwise nothing
+ * invalidates the entry and it keeps its pre-revalidation lifetime (`fallbackSeconds`, default 300 s).
+ * Read at call time from the runtime env (never inlined at build time) and pass the result straight to
+ * `unstable_cache`'s per-call `revalidate` option; do not hoist it into a module constant.
+ */
+export function tagDrivenRevalidateSeconds(
+	fallbackSeconds: number = SHORT_REVALIDATE_SECONDS,
+	env: Record<string, string | undefined> = process.env,
+): number {
+	return env.REVALIDATE_SECRET?.trim() ? TAG_DRIVEN_REVALIDATE_SECONDS : fallbackSeconds;
+}
 
 export function cacheTag(domain: CacheDomain, mode: TarkovDataMode): string {
 	return `${domain}:${mode}`;

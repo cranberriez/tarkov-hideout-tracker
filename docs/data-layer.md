@@ -344,8 +344,10 @@ flea stability at the current time, so a stalled refresh ages out without any in
 observe a newer version are never stored.
 
 Every Postgres-backed `unstable_cache` entry carries a per-mode tag
-(`{prices,offers,catalog,analytics}:${mode}`; there is no wildcard tag) and the price and offer
-entries have a 24-hour safety-net TTL, so freshness comes from invalidation, not expiry. The
+(`{prices,offers,catalog,analytics}:${mode}`; there is no wildcard tag). Price, offer and version
+entries have a 24-hour safety-net TTL, so freshness comes from invalidation, not expiry, but only
+when `REVALIDATE_SECRET` is set on the site; unset, [tagDrivenRevalidateSeconds](../src/server/db/cache-tags.ts)
+returns the old lifetimes (300 s, and 2 h for the catalog version). The
 worker calls [POST /api/internal/revalidate](../src/app/api/internal/revalidate/route.ts) with
 `{ mode, domains }` after each successful push, catalog pass and analysis pass. The route needs
 the `x-revalidate-secret` header to match `REVALIDATE_SECRET` (compared in constant time; 401

@@ -64,7 +64,7 @@ export async function POST(request: Request) {
 	}
 	// Per-instance memos sit in front of the shared cache; drop this instance's copy of the offers.
 	if (domains.includes("offers"))
-		evictMemoizedReads((key) => key === `offers:${mode}` || key.startsWith(`offers:${mode}:`));
+		evictMemoizedReads((key) => key === `offers:${mode}`);
 
 	// Whole-mode price rows are built from the prices and analytics (market reference) tags.
 	if (domains.includes("prices") || domains.includes("analytics"))

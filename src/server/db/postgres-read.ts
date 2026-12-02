@@ -6,13 +6,14 @@ import { catalogStatus } from "@/server/postgres/schema";
 import { getPostgresDb, type PostgresDatabase } from "@/server/postgres/connection";
 import { DatabaseConfigurationError, DatabaseTransientReadError } from "./errors";
 import { TARKOV_JSON_GAME_MODES } from "@/lib/game-mode";
-import { catalogVersionTag, TAG_DRIVEN_REVALIDATE_SECONDS } from "./cache-tags";
+import { catalogVersionTag, tagDrivenRevalidateSeconds } from "./cache-tags";
 import { boundedReadCache, evictMemoizedReads, memoizedRead } from "./read-cache";
 
 // Version identities are invalidated per mode (`catalog-version:${mode}`) by the worker-called revalidate
 // route and by any read that observes a newer version; the TTL only bounds a lost call.
 const VERSION_MEMO_MS = 60_000;
-const VERSION_REVALIDATE_SECONDS = TAG_DRIVEN_REVALIDATE_SECONDS;
+// The pre-revalidation lifetime (2 h) applies when REVALIDATE_SECRET is unset.
+const VERSION_FALLBACK_REVALIDATE_SECONDS = 2 * 60 * 60;
 
 export function getDatabase(db?: PostgresDatabase): PostgresDatabase {
 	return db ?? getPostgresDb();
@@ -67,7 +68,7 @@ export async function getCatalogVersion(mode: TarkovDataMode, db?: PostgresDatab
 		return boundedReadCache(
 			["catalog-version", mode],
 			() => readCatalogVersion(mode, getPostgresDb()),
-			VERSION_REVALIDATE_SECONDS,
+			tagDrivenRevalidateSeconds(VERSION_FALLBACK_REVALIDATE_SECONDS),
 			{
 				tags: [catalogVersionTag(mode)],
 			},

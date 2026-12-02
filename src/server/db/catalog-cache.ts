@@ -15,7 +15,7 @@ import {
 	getTraders,
 } from "./domain-data";
 import { getAllTraderOffers } from "./price-data";
-import { cacheTag, TAG_DRIVEN_REVALIDATE_SECONDS } from "./cache-tags";
+import { cacheTag, tagDrivenRevalidateSeconds } from "./cache-tags";
 import { boundedReadCache, canonicalIds, evictMemoizedReads, mapBatches, memoizedRead } from "./read-cache";
 
 /*
@@ -26,8 +26,7 @@ import { boundedReadCache, canonicalIds, evictMemoizedReads, mapBatches, memoize
 const VERSIONED_REVALIDATE_SECONDS = 7 * 24 * 60 * 60;
 const VERSIONED_MEMO_MS = 24 * 60 * 60_000;
 // Trader offers refresh independently of the catalog: the worker's revalidate call drops `offers:${mode}`
-// after each push; the TTL only bounds a lost call.
-const OFFERS_REVALIDATE_SECONDS = TAG_DRIVEN_REVALIDATE_SECONDS;
+// after each push; the 24 h TTL only bounds a lost call and applies only when revalidation is configured.
 const OFFERS_MEMO_MS = 60_000;
 const QUEST_MISS_BATCH_SIZE = 50;
 
@@ -152,7 +151,7 @@ export function getCachedRecipes(mode: TarkovDataMode, version: string) {
 
 export function getCachedTraderOffers(mode: TarkovDataMode): Promise<Record<string, TraderPurchaseOffer[]>> {
 	return memoizedRead(`offers:${mode}`, OFFERS_MEMO_MS, () =>
-		boundedReadCache(["trader-offers", mode], () => getAllTraderOffers(mode), OFFERS_REVALIDATE_SECONDS, {
+		boundedReadCache(["trader-offers", mode], () => getAllTraderOffers(mode), tagDrivenRevalidateSeconds(), {
 			compress: true,
 			tags: [cacheTag("offers", mode)],
 		}),

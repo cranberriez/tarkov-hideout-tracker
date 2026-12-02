@@ -7,7 +7,7 @@ import { getPostgresDb } from "../postgres/connection";
 import type { PostgresDatabase } from "../postgres/connection";
 import { itemPrices } from "../postgres/schema";
 import { and, eq } from "drizzle-orm";
-import { cacheTag, priceRowsMemoKey, TAG_DRIVEN_REVALIDATE_SECONDS } from "./cache-tags";
+import { cacheTag, priceRowsMemoKey, tagDrivenRevalidateSeconds } from "./cache-tags";
 import { boundedReadCache, canonicalIds, memoizedRead } from "./read-cache";
 import { readMarketReferences } from "./market-analytics";
 
@@ -144,7 +144,7 @@ function cachedPriceRows(mode: TarkovDataMode): Promise<PriceRows> {
 		boundedReadCache(
 			["price-rows", "1", mode],
 			() => readPriceRows(getPostgresDb(), mode),
-			TAG_DRIVEN_REVALIDATE_SECONDS,
+			tagDrivenRevalidateSeconds(),
 			{
 				compress: true,
 				// Rows also carry market references from the analysis pass.
