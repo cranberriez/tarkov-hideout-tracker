@@ -1,16 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSiteNotifier, loadRevalidateConfig } from "./revalidate";
+import { createSiteNotifier, loadRevalidateConfig, warmUrlFor } from "./revalidate";
 
-const config = { url: "https://site.example/api/internal/revalidate", secret: "s3cret" };
+const config = {
+	url: "https://site.example/api/internal/revalidate",
+	secret: "s3cret",
+	warmUrl: "https://site.example/api/internal/warm",
+};
 
 test("revalidation is a no-op unless both the URL and the secret are set", async () => {
 	assert.equal(loadRevalidateConfig({ SITE_REVALIDATE_URL: "https://x" }), null);
 	assert.equal(loadRevalidateConfig({ REVALIDATE_SECRET: "x" }), null);
-	assert.deepEqual(loadRevalidateConfig({ SITE_REVALIDATE_URL: " https://x ", REVALIDATE_SECRET: " y " }), {
-		url: "https://x",
+	assert.deepEqual(loadRevalidateConfig({ SITE_REVALIDATE_URL: " https://x/api/internal/revalidate ", REVALIDATE_SECRET: " y " }), {
+		url: "https://x/api/internal/revalidate",
 		secret: "y",
+		warmUrl: "https://x/api/internal/warm",
 	});
+	assert.equal(warmUrlFor("https://x/api/internal/revalidate/"), "https://x/api/internal/warm");
+	assert.equal(warmUrlFor("https://x/hook"), "https://x/warm");
 
 	let calls = 0;
 	const notifier = createSiteNotifier(null, {
@@ -25,32 +32,85 @@ test("revalidation is a no-op unless both the URL and the secret are set", async
 });
 
 test("revalidation posts the mode and domains with the secret, retries three times, and never throws", async () => {
-	const seen: { body: unknown; secret: string | null }[] = [];
+	const seen: { url: string; body: unknown; secret: string | null }[] = [];
 	const delays: number[] = [];
 	let failuresLeft = 2;
 	const notifier = createSiteNotifier(config, {
 		sleep: async (ms) => void delays.push(ms),
-		fetch: (async (_url: string, init: RequestInit) => {
+		fetch: (async (url: string, init: RequestInit) => {
 			seen.push({
+				url,
 				body: JSON.parse(String(init.body)),
 				secret: new Headers(init.headers).get("x-revalidate-secret"),
 			});
-			if (failuresLeft-- > 0) return new Response(null, { status: 503 });
+			if (url === config.url && failuresLeft-- > 0) return new Response(null, { status: 503 });
 			return new Response("{}", { status: 200 });
 		}) as typeof fetch,
 	});
 	notifier.notify("pvp-season", ["prices", "offers"]);
 	await notifier.drain();
-	assert.equal(seen.length, 3, "two failures then a success");
-	assert.deepEqual(seen[0], { body: { mode: "pvp-season", domains: ["prices", "offers"] }, secret: "s3cret" });
+	assert.equal(seen.length, 4, "two failures, a success, then the warm call");
+	assert.deepEqual(seen[0], {
+		url: config.url,
+		body: { mode: "pvp-season", domains: ["prices", "offers"] },
+		secret: "s3cret",
+	});
+	assert.deepEqual(seen[3], { url: config.warmUrl, body: { mode: "pvp-season" }, secret: "s3cret" });
 	assert.equal(delays.length, 2);
 
-	// Every attempt fails: one try plus three retries, then the call is abandoned without throwing.
+	// Every revalidate attempt fails: one try plus three retries, then abandoned without throwing, and no warm.
 	seen.length = 0;
 	delays.length = 0;
 	failuresLeft = Infinity;
 	notifier.notify("regular", ["analytics"]);
 	await notifier.drain();
 	assert.equal(seen.length, 4);
+	assert.ok(seen.every((call) => call.url === config.url));
 	assert.equal(delays.length, 3);
+});
+
+test("warming follows a successful revalidate, is serialized, retried like it, and never blocks or throws", async () => {
+	const seen: string[] = [];
+	const delays: number[] = [];
+	let active = 0;
+	let overlapped = false;
+	let warmFailures = 0;
+	const notifier = createSiteNotifier(config, {
+		sleep: async (ms) => void delays.push(ms),
+		fetch: (async (url: string, init: RequestInit) => {
+			const { mode } = JSON.parse(String(init.body)) as { mode: string };
+			seen.push(`${url === config.warmUrl ? "warm" : "revalidate"}:${mode}`);
+			if (url !== config.warmUrl) return new Response("{}", { status: 200 });
+			active += 1;
+			overlapped ||= active > 1;
+			await new Promise((resolve) => setTimeout(resolve, 5));
+			active -= 1;
+			return warmFailures-- > 0 ? new Response(null, { status: 502 }) : new Response("{}", { status: 200 });
+		}) as typeof fetch,
+	});
+	// notify returns at once; a catalog pass notifies several modes together.
+	for (const mode of ["pvp-season", "regular", "pve"] as const) notifier.notify(mode, ["prices"]);
+	await notifier.drain();
+	assert.equal(overlapped, false, "one warm at a time");
+	assert.deepEqual(seen.filter((entry) => entry.startsWith("warm")).sort(), ["warm:pve", "warm:pvp-season", "warm:regular"]);
+	for (const mode of ["pvp-season", "regular", "pve"])
+		assert.ok(seen.indexOf(`revalidate:${mode}`) < seen.indexOf(`warm:${mode}`), "warm only after its revalidate");
+
+	// A warm that keeps failing is retried three times, then abandoned; nothing throws.
+	seen.length = 0;
+	delays.length = 0;
+	warmFailures = Infinity;
+	notifier.notify("pve", ["analytics"]);
+	await notifier.drain();
+	assert.equal(seen.filter((entry) => entry === "warm:pve").length, 4);
+	assert.equal(delays.length, 3);
+
+	// A second notification for a mode already waiting for its warm shares that warm.
+	seen.length = 0;
+	warmFailures = 0;
+	notifier.notify("regular", ["prices"]);
+	notifier.notify("regular", ["analytics"]);
+	await notifier.drain();
+	assert.equal(seen.filter((entry) => entry === "revalidate:regular").length, 2);
+	assert.ok(seen.filter((entry) => entry === "warm:regular").length <= 2);
 });

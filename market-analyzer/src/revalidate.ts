@@ -6,16 +6,26 @@ export type RevalidateDomain = "prices" | "offers" | "catalog" | "analytics";
 export interface RevalidateConfig {
 	url: string;
 	secret: string;
+	/** The warm-up route that sits next to the revalidate route; derived from the same URL. */
+	warmUrl: string;
 }
 
 /** Waits before retries 1, 2 and 3; the call is abandoned after the last failure. */
 export const RETRY_DELAYS_MS: readonly number[] = [1_000, 5_000, 20_000];
 const REQUEST_TIMEOUT_MS = 10_000;
+/** A warm call waits for the site to refill a mode's entries (its route allows 60 s). */
+const WARM_TIMEOUT_MS = 65_000;
+
+/** `.../api/internal/revalidate` -> `.../api/internal/warm`. */
+export function warmUrlFor(revalidateUrl: string): string {
+	const suffix = /\/revalidate\/?$/;
+	return suffix.test(revalidateUrl) ? revalidateUrl.replace(suffix, "/warm") : new URL("warm", revalidateUrl).toString();
+}
 
 export function loadRevalidateConfig(env: NodeJS.ProcessEnv = process.env): RevalidateConfig | null {
 	const url = env.SITE_REVALIDATE_URL?.trim();
 	const secret = env.REVALIDATE_SECRET?.trim();
-	return url && secret ? { url, secret } : null;
+	return url && secret ? { url, secret, warmUrl: warmUrlFor(url) } : null;
 }
 
 export interface NotifierDependencies {
@@ -32,7 +42,8 @@ export interface SiteNotifier {
 }
 
 /**
- * Tells the website which per-mode caches just changed so it refills them while PostgreSQL is awake.
+ * Tells the website which per-mode caches just changed, then asks it to refill them while PostgreSQL is
+ * still awake (the revalidate call only marks entries stale; the next read does the refill).
  * The data is already committed, so a failure here only costs freshness (the site's 24 h safety net
  * bounds it) and is logged, never raised. Disabled with one log line when the URL or secret is unset.
  */
@@ -51,39 +62,65 @@ export function createSiteNotifier(
 	const sleep = dependencies.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 	const delays = dependencies.retryDelaysMs ?? RETRY_DELAYS_MS;
 
-	async function post(mode: TarkovDataMode, domains: readonly RevalidateDomain[]): Promise<void> {
+	/** One site call with the shared retry schedule; true once it succeeded, false once abandoned. */
+	async function call(
+		name: "revalidate" | "warm",
+		url: string,
+		timeoutMs: number,
+		mode: TarkovDataMode,
+		payload: Record<string, unknown>,
+		fields: Record<string, unknown>,
+	): Promise<boolean> {
 		for (let attempt = 0; ; attempt++) {
 			let failure: string;
 			try {
-				const response = await send(config!.url, {
+				const response = await send(url, {
 					method: "POST",
 					headers: { "content-type": "application/json", "x-revalidate-secret": config!.secret },
-					body: JSON.stringify({ mode, domains }),
-					signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+					body: JSON.stringify({ mode, ...payload }),
+					signal: AbortSignal.timeout(timeoutMs),
 				});
 				if (response.ok) {
-					log("revalidate-ok", { mode, domains, attempts: attempt + 1 });
-					return;
+					log(`${name}-ok`, { mode, ...fields, attempts: attempt + 1 });
+					return true;
 				}
 				failure = `HTTP ${response.status}`;
 			} catch (error) {
 				failure = error instanceof Error ? error.message : String(error);
 			}
 			if (attempt >= delays.length) {
-				log("revalidate-failed", { mode, domains, attempts: attempt + 1, error: failure });
-				return;
+				log(`${name}-failed`, { mode, ...fields, attempts: attempt + 1, error: failure });
+				return false;
 			}
-			log("revalidate-retry", { mode, domains, attempt: attempt + 1, error: failure, retryInMs: delays[attempt] });
+			log(`${name}-retry`, { mode, ...fields, attempt: attempt + 1, error: failure, retryInMs: delays[attempt] });
 			await sleep(delays[attempt]);
 		}
 	}
 
+	/** Warm calls run one at a time (a catalog pass notifies all three modes) and one per mode at a time. */
+	let warmChain: Promise<void> = Promise.resolve();
+	const warmQueued = new Set<TarkovDataMode>();
+	function queueWarm(mode: TarkovDataMode): Promise<void> {
+		if (warmQueued.has(mode)) return warmChain;
+		warmQueued.add(mode);
+		warmChain = warmChain.then(async () => {
+			warmQueued.delete(mode);
+			await call("warm", config!.warmUrl, WARM_TIMEOUT_MS, mode, {}, {});
+		});
+		return warmChain;
+	}
+
+	async function post(mode: TarkovDataMode, domains: readonly RevalidateDomain[]): Promise<void> {
+		// Warming before the entries are marked stale would refill nothing, so it only follows a success.
+		if (await call("revalidate", config!.url, REQUEST_TIMEOUT_MS, mode, { domains }, { domains })) await queueWarm(mode);
+	}
+
 	return {
 		notify(mode, domains) {
-			const call = post(mode, domains)
+			const job = post(mode, domains)
 				.catch((error) => log("revalidate-failed", { mode, domains, error: String(error) }))
-				.finally(() => pending.delete(call));
-			pending.add(call);
+				.finally(() => pending.delete(job));
+			pending.add(job);
 		},
 		async drain() {
 			await Promise.allSettled([...pending]);

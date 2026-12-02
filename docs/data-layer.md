@@ -355,7 +355,9 @@ on a mismatch, 503 when unset), calls `revalidateTag(tag, "max")` and is idempot
 call also expires `catalog-version:${mode}` immediately so a version flip is never served
 stale. The worker side ([revalidate](../market-analyzer/src/revalidate.ts)) retries three times
 and never fails or blocks a push; it is a no-op with one log line unless `SITE_REVALIDATE_URL`
-and `REVALIDATE_SECRET` are both set.
+and `REVALIDATE_SECRET` are both set. After a successful revalidate it calls
+[POST /api/internal/warm](../src/app/api/internal/warm/route.ts) `{ mode }` (same header and
+secret, URL derived from `SITE_REVALIDATE_URL`; one warm at a time, same retries), described below.
 
 The market, Higher or Lower, Trader Alibi and data-status reads each cache their existing SQL result
 as one entry per mode through [cachedModeRead](../src/server/db/mode-read-cache.ts) (gzip, with a
@@ -366,10 +368,21 @@ mode-wide data; anything derived from the clock (the market sparkline's 36-hour 
 computed per request from the cached points. A read that throws is never stored, so degraded results
 (missing analytics schema, failed price status) are produced outside the cache and retried on each
 request. Their keys carry no catalog version, so after a manual `db:update` without the worker's
-revalidate call they stay until their TTL (300 s without `REVALIDATE_SECRET`, 24 h with it). The
-revalidate route does not warm entries: `revalidateTag(tag, "max")` leaves the stale entry to be
-served while the next read refills it in the background, so a read inside `after()` would return stale
-and not wait for the refill.
+revalidate call they stay until their TTL (300 s without `REVALIDATE_SECRET`, 24 h with it).
+
+The revalidate route itself does not warm entries: `revalidateTag(tag, "max")` leaves the stale entry
+to be served while the next read refills it in the background, so without the warm call the first
+visitor after a push triggers the refill, which wakes the database if no visitor came within its idle
+window. [warmModeCaches](../src/server/db/warm-caches.ts) reads that mode's whole-mode entries (catalog
+version, price rows, offers, market, Higher or Lower, Trader Alibi, status) inside the warm request. A
+stale read returns at once and Next registers the refill on the request's work store
+(`pendingRevalidates`, which a route handler hands to `waitUntil`), so the function awaits those
+promises itself (45 s cap) and a 200 means the new entries are stored. A read inside `after()` would
+not wait for them. The reads memoize the stale value they see first, so the warm drops the mode's
+per-instance memos afterwards. Other instances keep theirs for up to 60 s, as before. The warm is
+best-effort: a failed read refills on its first visitor, as without it. It imports
+`work-async-storage.external` from `next/dist` to reach the pending refills; the bench harness
+(`b5-warm`) fails on a Next upgrade that changes it.
 
 ### Item image links
 
