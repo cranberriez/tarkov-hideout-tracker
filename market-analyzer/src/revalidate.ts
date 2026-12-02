@@ -58,11 +58,27 @@ export interface NotifierDependencies {
 	retryDelaysMs?: readonly number[];
 }
 
+/** How long a shutdown waits for in-flight site calls before abandoning them (Docker allows 60 s in total). */
+export const DRAIN_TIMEOUT_MS = 15_000;
+
 export interface SiteNotifier {
 	/** Fire-and-forget: never throws and never delays the caller. */
 	notify(mode: TarkovDataMode, domains: readonly RevalidateDomain[]): void;
-	/** Resolves once every call started so far has succeeded or been abandoned. */
-	drain(): Promise<void>;
+	/** Stops scheduling retries; a call already on the wire still finishes (bounded by `drain`). */
+	stop(): void;
+	/**
+	 * Resolves once every call started so far has succeeded or been abandoned, or after `timeoutMs`, when
+	 * whatever is still running is aborted and logged. Never rejects.
+	 */
+	drain(timeoutMs?: number): Promise<void>;
+}
+
+/** 4xx never succeeds on retry (bad secret, bad body, rate limit); 503 `unavailable` is the site's secret unset. */
+async function isPermanentFailure(response: Response): Promise<boolean> {
+	if (response.status >= 400 && response.status < 500) return true;
+	if (response.status !== 503) return false;
+	const body = (await response.json().catch(() => null)) as { error?: unknown } | null;
+	return body?.error === "unavailable";
 }
 
 /**
@@ -80,11 +96,17 @@ export function createSiteNotifier(
 		log("revalidate-disabled", {
 			hint: "Set SITE_REVALIDATE_URL and REVALIDATE_SECRET to refresh site caches after pushes.",
 		});
-		return { notify: () => undefined, drain: async () => undefined };
+		return { notify: () => undefined, stop: () => undefined, drain: async () => undefined };
 	}
 	const send = dependencies.fetch ?? fetch;
 	const sleep = dependencies.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 	const delays = dependencies.retryDelaysMs ?? RETRY_DELAYS_MS;
+	// Aborted by `drain` after its bound; `stopped` only ends the retry loop.
+	const abort = new AbortController();
+	let stopped = false;
+	const aborted = new Promise<"aborted">((resolve) => abort.signal.addEventListener("abort", () => resolve("aborted")));
+	let stopNow: () => void = () => undefined;
+	const stopRequested = new Promise<"stopped">((resolve) => (stopNow = () => resolve("stopped")));
 
 	/** One site call with the shared retry schedule; true once it succeeded, false once abandoned. */
 	async function call(
@@ -102,7 +124,7 @@ export function createSiteNotifier(
 					method: "POST",
 					headers: { "content-type": "application/json", "x-revalidate-secret": config!.secret },
 					body: JSON.stringify({ mode, ...payload }),
-					signal: AbortSignal.timeout(timeoutMs),
+					signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), abort.signal]),
 				});
 				if (response.ok) {
 					log(`${name}-ok`, { mode, ...fields, attempts: attempt + 1 });
@@ -110,15 +132,25 @@ export function createSiteNotifier(
 					return true;
 				}
 				failure = `HTTP ${response.status}`;
+				if (await isPermanentFailure(response)) {
+					// Logged once: retrying a rejected secret or an unconfigured site only repeats the same answer.
+					log(`${name}-rejected`, { mode, ...fields, error: failure, hint: "Not retried; check REVALIDATE_SECRET on both sides." });
+					return false;
+				}
 			} catch (error) {
 				failure = error instanceof Error ? error.message : String(error);
 			}
-			if (attempt >= delays.length) {
-				log(`${name}-failed`, { mode, ...fields, attempts: attempt + 1, error: failure });
+			if (stopped || abort.signal.aborted || attempt >= delays.length) {
+				log(`${name}-failed`, { mode, ...fields, attempts: attempt + 1, error: failure, ...(stopped ? { stopping: true } : {}) });
 				return false;
 			}
 			log(`${name}-retry`, { mode, ...fields, attempt: attempt + 1, error: failure, retryInMs: delays[attempt] });
-			await sleep(delays[attempt]);
+			// A stop cuts the wait short, then the loop ends at the check above on the next pass.
+			const outcome = await Promise.race([sleep(delays[attempt]).then(() => "slept" as const), stopRequested, aborted]);
+			if (outcome !== "slept") {
+				log(`${name}-failed`, { mode, ...fields, attempts: attempt + 1, error: failure, stopping: true });
+				return false;
+			}
 		}
 	}
 
@@ -147,8 +179,23 @@ export function createSiteNotifier(
 				.finally(() => pending.delete(job));
 			pending.add(job);
 		},
-		async drain() {
-			await Promise.allSettled([...pending]);
+		stop() {
+			stopped = true;
+			stopNow();
+		},
+		async drain(timeoutMs = DRAIN_TIMEOUT_MS) {
+			let timer: ReturnType<typeof setTimeout> | undefined;
+			const timeout = new Promise<"timeout">((resolve) => {
+				timer = setTimeout(() => resolve("timeout"), timeoutMs);
+			});
+			const settled = Promise.allSettled([...pending]);
+			const outcome = await Promise.race([settled, timeout]);
+			clearTimeout(timer);
+			if (outcome === "timeout") {
+				log("site-notify-abandoned", { inFlight: pending.size, afterMs: timeoutMs });
+				abort.abort();
+				await Promise.allSettled([...pending]);
+			}
 		},
 	};
 }

@@ -121,3 +121,56 @@ test("a catalog pass sends the catalog domain only for modes whose content chang
 	assert.deepEqual(catalogPassDomains("regular", []), ["prices", "offers", "status"]);
 	assert.deepEqual(catalogPassDomains("regular", undefined), ["catalog", "prices", "offers", "status"]);
 });
+
+test("4xx answers and an unconfigured site (503 unavailable) are logged once and never retried", async () => {
+	for (const reply of [
+		() => new Response("{}", { status: 401 }),
+		() => new Response("{}", { status: 400 }),
+		() => Response.json({ error: "unavailable" }, { status: 503 }),
+	]) {
+		let calls = 0;
+		const delays: number[] = [];
+		const notifier = createSiteNotifier(config, {
+			sleep: async (ms) => void delays.push(ms),
+			fetch: (async () => {
+				calls += 1;
+				return reply();
+			}) as typeof fetch,
+		});
+		notifier.notify("regular", ["prices"]);
+		await notifier.drain();
+		assert.equal(calls, 1);
+		assert.equal(delays.length, 0);
+	}
+});
+
+test("a stop cuts a retry wait short and a drain is bounded, aborting what is still running", async () => {
+	// A retry waiting on a long sleep ends as soon as the notifier is stopped.
+	let calls = 0;
+	const stoppable = createSiteNotifier(config, {
+		sleep: () => new Promise<void>(() => undefined),
+		fetch: (async () => {
+			calls += 1;
+			return new Response(null, { status: 502 });
+		}) as typeof fetch,
+	});
+	stoppable.notify("pve", ["prices"]);
+	await new Promise((resolve) => setTimeout(resolve, 10));
+	stoppable.stop();
+	await stoppable.drain(1_000);
+	assert.equal(calls, 1);
+
+	// A request that never answers is aborted when the drain bound passes.
+	let signal: AbortSignal | undefined;
+	const hung = createSiteNotifier(config, {
+		fetch: ((_url: string, init: RequestInit) => {
+			signal = init.signal as AbortSignal;
+			return new Promise((_resolve, reject) => signal!.addEventListener("abort", () => reject(new Error("aborted"))));
+		}) as typeof fetch,
+	});
+	hung.notify("regular", ["prices"]);
+	const started = Date.now();
+	await hung.drain(50);
+	assert.ok(Date.now() - started < 2_000);
+	assert.equal(signal?.aborted, true);
+});

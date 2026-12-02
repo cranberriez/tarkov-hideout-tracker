@@ -368,7 +368,9 @@ the `x-revalidate-secret` header to match `REVALIDATE_SECRET` (compared in const
 on a mismatch, 503 when unset), calls `revalidateTag(tag, "max")` and is idempotent. A catalog
 call also expires `catalog-version:${mode}` immediately so a version flip is never served
 stale. The worker side ([revalidate](../market-analyzer/src/revalidate.ts)) retries three times
-and never fails or blocks a push; it is a no-op with one log line unless `SITE_REVALIDATE_URL`
+for network errors and 5xx, but never for a 4xx or a 503 `unavailable` (logged once), and never fails or
+blocks a push. On a stop it ends pending retries and waits at most 15 s for calls on the wire, then aborts
+them, so shutdown stays inside Docker's 60 s grace period and releases the state lock; it is a no-op with one log line unless `SITE_REVALIDATE_URL`
 and `REVALIDATE_SECRET` are both set. After a successful revalidate it calls
 [POST /api/internal/warm](../src/app/api/internal/warm/route.ts) `{ mode }` (same header and
 secret, URL derived from `SITE_REVALIDATE_URL`; one warm at a time, same retries), described below.

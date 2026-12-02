@@ -197,6 +197,9 @@ function describe(record: LogRecord): PrettyEntry {
 		case "warm-no-refills":
 		case "warm-oversized":
 		case "warm-near-limit":
+		case "revalidate-rejected":
+		case "warm-rejected":
+		case "site-notify-abandoned":
 		case "revalidate-failed":
 		case "warm-failed":
 			return {

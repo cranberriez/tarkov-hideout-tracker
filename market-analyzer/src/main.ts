@@ -14,7 +14,7 @@ import { flushMode } from "./flush";
 import { log, parseLogFormat, setLogFormat } from "./log";
 import { pollMode } from "./poll";
 import { loadRetention, retentionCutoff } from "./retention";
-import { catalogPassDomains, createSiteNotifier, loadRevalidateConfig, type SiteNotifier } from "./revalidate";
+import { catalogPassDomains, createSiteNotifier, DRAIN_TIMEOUT_MS, loadRevalidateConfig, type SiteNotifier } from "./revalidate";
 import {
 	describeRunRequest,
 	mergeRunRequests,
@@ -36,6 +36,8 @@ import {
 } from "./worker-state";
 
 const TICK_MS = 60 * 1000;
+/** A `once` run is not under a stop deadline, so it waits for the site's warm calls (route limit 60 s). */
+const ONCE_DRAIN_TIMEOUT_MS = 100 * 1000;
 /** How often a sleeping worker looks for run-now requests. */
 const REQUEST_CHECK_MS = 5 * 1000;
 const NOTHING_FORCED: ReadonlySet<Step> = new Set();
@@ -74,7 +76,9 @@ class MarketWorker {
 
 	/** Lets in-flight site notifications finish (including retries) before the process exits. */
 	drainNotifications(): Promise<void> {
-		return this.site.drain();
+		// A stop has a hard deadline (Docker's grace period, then SIGKILL, which would skip releasing the state
+		// lock), so the drain is short then; a finished `once` run can wait for its warm calls.
+		return this.site.drain(this.stopping ? DRAIN_TIMEOUT_MS : ONCE_DRAIN_TIMEOUT_MS);
 	}
 
 	constructor(
@@ -84,6 +88,7 @@ class MarketWorker {
 
 	stop() {
 		this.stopping = true;
+		this.site.stop();
 		this.wake?.();
 	}
 
