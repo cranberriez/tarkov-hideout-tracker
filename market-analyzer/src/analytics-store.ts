@@ -4,6 +4,7 @@ import type { TraderSellOffer } from "../../src/types/prices";
 import type { AnalysisBaseline, AnalysisRun } from "./analysis";
 import type { MarketObservation } from "./analytics/observation";
 import { normalizeTraderSellOffers } from "../../src/lib/data/traders";
+import { PURGE_BATCH_SIZE } from "./retention";
 
 const INSERT_CHUNK_SIZE = 500;
 
@@ -182,5 +183,47 @@ export class PostgresAnalyticsStore {
 		} finally {
 			client.release();
 		}
+	}
+
+	/**
+	 * Deletes observations older than the cutoff (epoch ms) in bounded batches, then analysis runs that no
+	 * longer have observations. Only superseded rows go: an item's newest observation is kept at any age,
+	 * because unchanged items are not re-analyzed and every reader (market page, references, the worker's
+	 * restore baseline) takes the latest row per item with no age limit. The newest run per mode is kept too.
+	 */
+	async purgeBefore(
+		mode: TarkovDataMode,
+		cutoff: number,
+		batchSize = PURGE_BATCH_SIZE,
+	): Promise<{ observations: number; runs: number }> {
+		let observations = 0;
+		for (;;) {
+			const result = await this.pool.query(
+				`DELETE FROM item_market_observations
+				WHERE (mode, item_id, calculated_at) IN (
+					SELECT o.mode, o.item_id, o.calculated_at FROM item_market_observations o
+					WHERE o.mode = $1 AND o.calculated_at < $2
+						AND EXISTS (
+							SELECT 1 FROM item_market_observations newer
+							WHERE newer.mode = o.mode AND newer.item_id = o.item_id AND newer.calculated_at > o.calculated_at
+						)
+					LIMIT $3
+				)`,
+				[mode, cutoff, batchSize],
+			);
+			const deleted = result.rowCount ?? 0;
+			observations += deleted;
+			if (deleted < batchSize) break;
+		}
+		// Observations reference runs with ON DELETE CASCADE, so only runs with none left may be deleted.
+		const runs = await this.pool.query(
+			`DELETE FROM market_analysis_runs r
+			WHERE r.mode = $1 AND r.completed_at < $2
+				AND EXISTS (SELECT 1 FROM market_analysis_runs n WHERE n.mode = r.mode AND n.started_at > r.started_at)
+				AND EXISTS (SELECT 1 FROM market_analysis_runs n WHERE n.mode = r.mode AND n.completed_at > r.completed_at)
+				AND NOT EXISTS (SELECT 1 FROM item_market_observations o WHERE o.run_id = r.run_id)`,
+			[mode, cutoff],
+		);
+		return { observations, runs: runs.rowCount ?? 0 };
 	}
 }

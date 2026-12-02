@@ -13,6 +13,7 @@ import { ALL_MODES, loadConfig, parseModes, type WorkerConfig } from "./config";
 import { flushMode } from "./flush";
 import { log, parseLogFormat, setLogFormat } from "./log";
 import { pollMode } from "./poll";
+import { loadRetention, retentionCutoff } from "./retention";
 import { createSiteNotifier, loadRevalidateConfig, type SiteNotifier } from "./revalidate";
 import {
 	describeRunRequest,
@@ -68,6 +69,8 @@ class MarketWorker {
 	private readonly analyticsStore = new PostgresAnalyticsStore(getPostgresPool());
 	/** Tells the website which caches just changed; committed data never depends on it. */
 	private readonly site: SiteNotifier = createSiteNotifier(loadRevalidateConfig());
+	/** How long superseded market observations are kept; clamped to a safe minimum and logged when it was. */
+	private readonly retention = loadRetention();
 
 	/** Lets in-flight site notifications finish (including retries) before the process exits. */
 	drainNotifications(): Promise<void> {
@@ -341,6 +344,24 @@ class MarketWorker {
 			const { summary, ...fields } = run;
 			log("analysis", { ...fields, trend: summary.trend, confidence: summary.confidence, failed: summary.failed });
 			this.site.notify(mode, ["analytics"]);
+			await this.purgeObservations(mode);
+		}
+	}
+
+	/** Housekeeping after an analysis run; a failure is logged and never fails the run that already committed. */
+	private async purgeObservations(mode: TarkovDataMode) {
+		const startedAt = Date.now();
+		try {
+			const deleted = await this.analyticsStore.purgeBefore(mode, retentionCutoff(startedAt, this.retention.days));
+			log("observations-purged", {
+				mode,
+				retentionDays: this.retention.days,
+				deletedObservations: deleted.observations,
+				deletedRuns: deleted.runs,
+				durationMs: Date.now() - startedAt,
+			});
+		} catch (error) {
+			log("observations-purge-failed", { mode, error: describeError(error) });
 		}
 	}
 }

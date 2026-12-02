@@ -39,7 +39,12 @@ identical inputs.
   in that mode. They are skipped on later polls until a recheck is requested.
 - **Analytics**: [explainable measurements](src/analytics/metrics.ts) and the
   [economic envelope](src/analytics/economics.ts), written to `item_market_observations`
-  with one `market_analysis_runs` row per pass.
+  with one `market_analysis_runs` row per pass. After each pass the worker deletes superseded
+  observations older than `MARKET_OBSERVATION_RETENTION_DAYS` (default 30, minimum 14; a lower
+  or invalid value is raised to 14 with a `retention-clamped` log line) in batches of 5,000 and
+  logs `observations-purged`. An item's newest observation is never deleted at any age (items
+  without new upstream data are not re-analyzed and all readers take the latest row), and runs
+  go only once they own no observations and are not the newest of their mode.
 
 ## Analytics fields
 

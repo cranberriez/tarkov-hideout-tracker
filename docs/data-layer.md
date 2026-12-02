@@ -471,7 +471,9 @@ The [market-analyzer worker](../market-analyzer/README.md) writes through this s
 store and lease, reusing the shared normalization and outcome derivation. It keeps
 full upstream histories only in its own disk cache, pushes changed items hourly,
 and does not write not-modified checks. Its derived analytics are append-only rows in
-market_analysis_runs and item_market_observations (migration 0002), read by the
+market_analysis_runs and item_market_observations (migration 0002), pruned by the worker
+after each pass (`MARKET_OBSERVATION_RETENTION_DAYS`, default 30, minimum 14; superseded rows
+only, so each item's latest observation survives at any age), read by the
 development dashboard and by [market-analytics.ts](../src/server/db/market-analytics.ts)
 for the three uses below.
 
