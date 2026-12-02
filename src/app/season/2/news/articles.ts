@@ -47,6 +47,32 @@ const announcementSource = { label: "Tarkov on X", href: seasonTwoAnnouncement.u
 
 export const SEASON_TWO_NEWS: SeasonNewsArticle[] = [
 	{
+		id: "untar-preview-dec-2",
+		date: "2026-12-02",
+		title: "#untarcontrol",
+		sources: [nikita("2128142641980178730")],
+		media: [
+			image(
+				"https://pbs.twimg.com/amplify_video_thumb/2128142591447236609/img/3-3nrsLEQVOjZiac.jpg",
+				"UNTAR Control teaser still",
+			),
+		],
+	},
+	{
+		id: "untar-banner-dec-1",
+		date: "2026-12-01",
+		title: "#untarcontrol",
+		sources: [nikita("2127787747394158721")],
+		media: photos("In-game Season 2 banner preview", "HYdrrNwWQAAuZvI"),
+	},
+	{
+		id: "untar-device-dec-1",
+		date: "2026-12-01",
+		title: "#untarcontrol",
+		sources: [nikita("2127728467127025837")],
+		media: photos("UNTAR Control device preview", "HYc1wAqXwAA0tba"),
+	},
+	{
 		id: "nikita-preview-roundup-nov-30",
 		date: "2026-11-30",
 		title: "Nikita’s Nov. 28–30 previews",
