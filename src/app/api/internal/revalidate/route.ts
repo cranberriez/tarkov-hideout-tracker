@@ -1,8 +1,15 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { revalidateTag } from "next/cache";
 import { isTarkovJsonGameMode, type TarkovJsonGameMode } from "@/lib/game-mode";
-import { cacheTag, catalogVersionTag, isCacheDomain, priceRowsMemoKey, readModelMemoPrefix, type CacheDomain } from "@/server/db/cache-tags";
+import {
+	cacheTag,
+	catalogVersionTag,
+	isCacheDomain,
+	priceRowsMemoKey,
+	readModelMemoPrefix,
+	type CacheDomain,
+} from "@/server/db/cache-tags";
 import { evictMemoizedReads } from "@/server/db/read-cache";
+import { internalReply as reply, rejectUnauthorizedInternalCall } from "@/server/internal-auth";
 
 /**
  * Worker-called cache invalidation. The market worker posts `{ mode, domains }` after a push, catalog pass
@@ -12,18 +19,6 @@ import { evictMemoizedReads } from "@/server/db/read-cache";
 export const dynamic = "force-dynamic";
 
 const MAX_BODY_BYTES = 4096;
-const HEADERS = { "Cache-Control": "no-store" };
-
-function reply(status: number, body: unknown) {
-	return Response.json(body, { status, headers: HEADERS });
-}
-
-function secretMatches(provided: string | null, expected: string): boolean {
-	if (!provided) return false;
-	// Hash first so the comparison is constant-time regardless of the lengths involved.
-	const digest = (value: string) => createHash("sha256").update(value).digest();
-	return timingSafeEqual(digest(provided), digest(expected));
-}
 
 function parseBody(text: string): { mode: TarkovJsonGameMode; domains: CacheDomain[] } | null {
 	let body: unknown;
@@ -41,10 +36,8 @@ function parseBody(text: string): { mode: TarkovJsonGameMode; domains: CacheDoma
 }
 
 export async function POST(request: Request) {
-	const expected = process.env.REVALIDATE_SECRET?.trim();
-	if (!expected) return reply(503, { error: "unavailable" });
-	if (!secretMatches(request.headers.get("x-revalidate-secret"), expected))
-		return reply(401, { error: "unauthorized" });
+	const rejected = rejectUnauthorizedInternalCall(request);
+	if (rejected) return rejected;
 
 	const text = await request.text();
 	const parsed = text.length <= MAX_BODY_BYTES ? parseBody(text) : null;
@@ -63,8 +56,7 @@ export async function POST(request: Request) {
 		tags.push(cacheTag(domain, mode));
 	}
 	// Per-instance memos sit in front of the shared cache; drop this instance's copy of the offers.
-	if (domains.includes("offers"))
-		evictMemoizedReads((key) => key === `offers:${mode}`);
+	if (domains.includes("offers")) evictMemoizedReads((key) => key === `offers:${mode}`);
 
 	// Parsed read-model entries (market, games, status) depend on every domain the push touched.
 	evictMemoizedReads((key) => key.startsWith(readModelMemoPrefix(mode)));

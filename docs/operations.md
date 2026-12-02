@@ -19,6 +19,7 @@ PostgreSQL.
 | APINATOR_GROUP_ACCESS_KEY      | Optional shared key the desktop app sends (`X-Group-Key`); empty leaves group auth open |
 | REVALIDATE_SECRET              | Shared secret for `/api/internal/revalidate` and `/api/internal/warm` (site and worker); unset: the route returns 503, the worker skips the call, and the site keeps the old short cache lifetimes (300 s prices and offers, 2 h catalog version) instead of 24 h |
 | SITE_REVALIDATE_URL            | Full URL of the site's revalidate route (`https://<site>/api/internal/revalidate`); the warm route is derived from it (`.../revalidate` becomes `.../warm`). Read by the worker and by `db:update`, `db:prices:refresh` and `db:discovery:import` when set in their environment. Not set on the site |
+| WARM_MIN_INTERVAL_MS           | Optional: minimum milliseconds between warm calls for one mode on one instance (default 30000; 0 disables the brake) |
 | TARKOV_JSON_REQUEST_TIMEOUT_MS | Existing provider per-attempt timeout override          |
 | SEASON_PREVIEWS_DISABLED       | Only `true` turns off season link-preview images and build embeds; needs a redeploy |
 

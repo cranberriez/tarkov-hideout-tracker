@@ -383,8 +383,10 @@ Trader Alibi `catalog`, `offers`; status `catalog` and `prices` as two entries. 
 mode-wide data; anything derived from the clock (the market sparkline's 36-hour age cutoff) is
 computed per request from the cached points. A read that throws is never stored, so degraded results
 (missing analytics schema, failed price status) are produced outside the cache and retried on each
-request. Their keys carry no catalog version, so after a manual `db:update` without the worker's
-revalidate call they stay until their TTL (300 s without `REVALIDATE_SECRET`, 24 h with it).
+request. Their keys carry no catalog version, so after a write that skips the revalidate call (see
+[operations](operations.md#cache-invalidation-outside-the-worker)) they stay until their TTL (300 s without
+`REVALIDATE_SECRET`, 24 h with it). These four routes had no server cache before, so without the secret
+they are now cached for 300 s per mode (their CDN lifetime is unchanged).
 
 The revalidate route itself does not warm entries: `revalidateTag(tag, "max")` leaves the stale entry
 to be served while the next read refills it in the background, so without the warm call the first
@@ -400,8 +402,11 @@ may have landed on another instance and left a warm memo here that would turn th
 after the refills. Other instances keep theirs for up to 60 s, as before. The response carries the
 refill count; the worker logs `warm-no-refills` when a warm after a revalidate refilled nothing. The warm is
 best-effort: a failed read refills on its first visitor, as without it. It imports
-`work-async-storage.external` from `next/dist` to reach the pending refills; the bench harness
-(`b5-warm`) fails on a Next upgrade that changes it.
+`work-async-storage.external` from `next/dist` to reach the pending refills; the import is guarded and
+logs `work-store-missing` (and returns `waited: false`) when the store or its API is gone, and
+[warm-caches.test.ts](../src/server/db/warm-caches.test.ts) fails on a Next upgrade that moves the export.
+The warm route accepts one warm per mode per instance every 30 s (`WARM_MIN_INTERVAL_MS`, 429 otherwise),
+a brake on a looping caller.
 
 ### Item image links
 

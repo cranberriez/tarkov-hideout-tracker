@@ -11,11 +11,14 @@ const config = {
 test("revalidation is a no-op unless both the URL and the secret are set", async () => {
 	assert.equal(loadRevalidateConfig({ SITE_REVALIDATE_URL: "https://x" }), null);
 	assert.equal(loadRevalidateConfig({ REVALIDATE_SECRET: "x" }), null);
-	assert.deepEqual(loadRevalidateConfig({ SITE_REVALIDATE_URL: " https://x/api/internal/revalidate ", REVALIDATE_SECRET: " y " }), {
-		url: "https://x/api/internal/revalidate",
-		secret: "y",
-		warmUrl: "https://x/api/internal/warm",
-	});
+	assert.deepEqual(
+		loadRevalidateConfig({ SITE_REVALIDATE_URL: " https://x/api/internal/revalidate ", REVALIDATE_SECRET: " y " }),
+		{
+			url: "https://x/api/internal/revalidate",
+			secret: "y",
+			warmUrl: "https://x/api/internal/warm",
+		},
+	);
 	assert.equal(warmUrlFor("https://x/api/internal/revalidate/"), "https://x/api/internal/warm");
 	assert.equal(warmUrlFor("https://x/hook"), "https://x/warm");
 
@@ -92,7 +95,11 @@ test("warming follows a successful revalidate, is serialized, retried like it, a
 	for (const mode of ["pvp-season", "regular", "pve"] as const) notifier.notify(mode, ["prices"]);
 	await notifier.drain();
 	assert.equal(overlapped, false, "one warm at a time");
-	assert.deepEqual(seen.filter((entry) => entry.startsWith("warm")).sort(), ["warm:pve", "warm:pvp-season", "warm:regular"]);
+	assert.deepEqual(seen.filter((entry) => entry.startsWith("warm")).sort(), [
+		"warm:pve",
+		"warm:pvp-season",
+		"warm:regular",
+	]);
 	for (const mode of ["pvp-season", "regular", "pve"])
 		assert.ok(seen.indexOf(`revalidate:${mode}`) < seen.indexOf(`warm:${mode}`), "warm only after its revalidate");
 
@@ -112,7 +119,7 @@ test("warming follows a successful revalidate, is serialized, retried like it, a
 	notifier.notify("regular", ["analytics"]);
 	await notifier.drain();
 	assert.equal(seen.filter((entry) => entry === "revalidate:regular").length, 2);
-	assert.ok(seen.filter((entry) => entry === "warm:regular").length <= 2);
+	assert.equal(seen.filter((entry) => entry === "warm:regular").length, 1, "one warm serves both notifications");
 });
 
 test("a catalog pass sends the catalog domain only for modes whose content changed", () => {

@@ -310,8 +310,9 @@ class MarketWorker {
 				});
 				if (result.status === "completed") {
 					const catalogUpdated = result.summary.catalogPriceStatus === "updated";
-					if (result.summary.changedCount > 0 || catalogUpdated)
-						this.site.notify(mode, catalogUpdated ? ["prices", "offers"] : ["prices"]);
+					// Every completed flush, changed or not: the status page's "prices checked" time moves, and
+					// the database is awake for the flush anyway.
+					this.site.notify(mode, catalogUpdated ? ["prices", "offers"] : ["prices"]);
 				}
 			} catch (error) {
 				log("flush-failed", { mode, error: describeError(error) });

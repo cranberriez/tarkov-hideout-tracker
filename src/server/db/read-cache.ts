@@ -55,7 +55,13 @@ const reportGlobal = globalThis as typeof globalThis & {
 
 function recordCacheSize(key: string[], bytes: number, limit: number, oversized: boolean): void {
 	const name = key.join(":");
-	(reportGlobal.__tarkovCacheSizeReports ??= new Map()).set(name, { key: name, bytes, limit, oversized, at: Date.now() });
+	(reportGlobal.__tarkovCacheSizeReports ??= new Map()).set(name, {
+		key: name,
+		bytes,
+		limit,
+		oversized,
+		at: Date.now(),
+	});
 	if (oversized) console.warn(`[cache] ${JSON.stringify({ event: "cache-entry-oversized", key: name, bytes, limit })}`);
 	else if (bytes > limit * CACHE_SIZE_WARN_RATIO)
 		console.warn(
@@ -80,6 +86,13 @@ function logOversizedRead(key: string[], bytes: number): void {
 	console.warn(`[cache] ${JSON.stringify({ event: "cache-entry-oversized", key: name, bytes, reading: "source" })}`);
 }
 
+let dataCacheOverride: typeof import("next/cache").unstable_cache | undefined;
+
+/** Test seam: serve every `boundedReadCache` call from this cache (pass nothing to restore Next's). */
+export function overrideDataCacheForTests(cache?: typeof import("next/cache").unstable_cache): void {
+	dataCacheOverride = cache;
+}
+
 export interface ReadCacheOptions {
 	/** Store gzip-compressed JSON so whole-domain catalog reads fit under the entry limit. */
 	compress?: boolean;
@@ -94,7 +107,7 @@ export async function boundedReadCache<T>(
 	cacheOrOptions?: typeof import("next/cache").unstable_cache | ReadCacheOptions,
 ): Promise<T> {
 	const options = typeof cacheOrOptions === "function" ? { cache: cacheOrOptions } : (cacheOrOptions ?? {});
-	const unstable_cache = options.cache ?? (await import("next/cache")).unstable_cache;
+	const unstable_cache = options.cache ?? dataCacheOverride ?? (await import("next/cache")).unstable_cache;
 	// The value this call's own callback produced (a miss or a blocking refill), delivered without a second read.
 	let fresh: { value: T } | undefined;
 	const stored = await unstable_cache(

@@ -8,7 +8,10 @@ export type RevalidateDomain = "prices" | "offers" | "catalog" | "analytics" | "
  * changed: it hard-expires the version identity, and every pass touches `checked_at` and source freshness
  * (shown in status) whether or not content changed. `changedModes` absent means unknown, so assume changed.
  */
-export function catalogPassDomains(mode: TarkovDataMode, changedModes: readonly string[] | undefined): RevalidateDomain[] {
+export function catalogPassDomains(
+	mode: TarkovDataMode,
+	changedModes: readonly string[] | undefined,
+): RevalidateDomain[] {
 	const changed = !changedModes || changedModes.includes(mode);
 	return changed ? ["catalog", "prices", "offers", "status"] : ["prices", "offers", "status"];
 }
@@ -35,7 +38,8 @@ function reportWarm(mode: TarkovDataMode, body: unknown): void {
 	if (typeof body !== "object" || body === null) return;
 	const { refills, failed, timedOut, oversized, nearLimit } = body as Record<string, unknown>;
 	log("warm-result", { mode, refills, failed, timedOut });
-	if (refills === 0) log("warm-no-refills", { mode, hint: "No stale entries were refilled after the revalidate call." });
+	if (refills === 0)
+		log("warm-no-refills", { mode, hint: "No stale entries were refilled after the revalidate call." });
 	if (Array.isArray(oversized) && oversized.length) log("warm-oversized", { mode, entries: oversized });
 	if (Array.isArray(nearLimit) && nearLimit.length) log("warm-near-limit", { mode, entries: nearLimit });
 }
@@ -43,7 +47,9 @@ function reportWarm(mode: TarkovDataMode, body: unknown): void {
 /** `.../api/internal/revalidate` -> `.../api/internal/warm`. */
 export function warmUrlFor(revalidateUrl: string): string {
 	const suffix = /\/revalidate\/?$/;
-	return suffix.test(revalidateUrl) ? revalidateUrl.replace(suffix, "/warm") : new URL("warm", revalidateUrl).toString();
+	return suffix.test(revalidateUrl)
+		? revalidateUrl.replace(suffix, "/warm")
+		: new URL("warm", revalidateUrl).toString();
 }
 
 export function loadRevalidateConfig(env: NodeJS.ProcessEnv = process.env): RevalidateConfig | null {
@@ -134,14 +140,25 @@ export function createSiteNotifier(
 				failure = `HTTP ${response.status}`;
 				if (await isPermanentFailure(response)) {
 					// Logged once: retrying a rejected secret or an unconfigured site only repeats the same answer.
-					log(`${name}-rejected`, { mode, ...fields, error: failure, hint: "Not retried; check REVALIDATE_SECRET on both sides." });
+					log(`${name}-rejected`, {
+						mode,
+						...fields,
+						error: failure,
+						hint: "Not retried; check REVALIDATE_SECRET on both sides.",
+					});
 					return false;
 				}
 			} catch (error) {
 				failure = error instanceof Error ? error.message : String(error);
 			}
 			if (stopped || abort.signal.aborted || attempt >= delays.length) {
-				log(`${name}-failed`, { mode, ...fields, attempts: attempt + 1, error: failure, ...(stopped ? { stopping: true } : {}) });
+				log(`${name}-failed`, {
+					mode,
+					...fields,
+					attempts: attempt + 1,
+					error: failure,
+					...(stopped ? { stopping: true } : {}),
+				});
 				return false;
 			}
 			log(`${name}-retry`, { mode, ...fields, attempt: attempt + 1, error: failure, retryInMs: delays[attempt] });
@@ -169,7 +186,8 @@ export function createSiteNotifier(
 
 	async function post(mode: TarkovDataMode, domains: readonly RevalidateDomain[]): Promise<void> {
 		// Warming before the entries are marked stale would refill nothing, so it only follows a success.
-		if (await call("revalidate", config!.url, REQUEST_TIMEOUT_MS, mode, { domains }, { domains })) await queueWarm(mode);
+		if (await call("revalidate", config!.url, REQUEST_TIMEOUT_MS, mode, { domains }, { domains }))
+			await queueWarm(mode);
 	}
 
 	return {

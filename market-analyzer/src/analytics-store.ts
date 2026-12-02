@@ -4,7 +4,7 @@ import type { TraderSellOffer } from "../../src/types/prices";
 import type { AnalysisBaseline, AnalysisRun } from "./analysis";
 import type { MarketObservation } from "./analytics/observation";
 import { normalizeTraderSellOffers } from "../../src/lib/data/traders";
-import { PURGE_BATCH_SIZE } from "./retention";
+import { PURGE_BATCH_SIZE, PURGE_STATEMENT_TIMEOUT_MS } from "./retention";
 
 const INSERT_CHUNK_SIZE = 500;
 
@@ -191,6 +191,23 @@ export class PostgresAnalyticsStore {
 	 * because unchanged items are not re-analyzed and every reader (market page, references, the worker's
 	 * restore baseline) takes the latest row per item with no age limit. The newest run per mode is kept too.
 	 */
+	/** One statement under its own timeout (not the shared pool default), so a slow purge fails alone. */
+	private async timedDelete(text: string, values: unknown[]): Promise<number> {
+		const client = await this.pool.connect();
+		try {
+			await client.query("BEGIN");
+			await client.query(`SET LOCAL statement_timeout = ${Math.trunc(PURGE_STATEMENT_TIMEOUT_MS)}`);
+			const result = await client.query(text, values);
+			await client.query("COMMIT");
+			return result.rowCount ?? 0;
+		} catch (error) {
+			await client.query("ROLLBACK").catch(() => undefined);
+			throw error;
+		} finally {
+			client.release();
+		}
+	}
+
 	async purgeBefore(
 		mode: TarkovDataMode,
 		cutoff: number,
@@ -198,7 +215,7 @@ export class PostgresAnalyticsStore {
 	): Promise<{ observations: number; runs: number }> {
 		let observations = 0;
 		for (;;) {
-			const result = await this.pool.query(
+			const deleted = await this.timedDelete(
 				`DELETE FROM item_market_observations
 				WHERE (mode, item_id, calculated_at) IN (
 					SELECT o.mode, o.item_id, o.calculated_at FROM item_market_observations o
@@ -211,12 +228,11 @@ export class PostgresAnalyticsStore {
 				)`,
 				[mode, cutoff, batchSize],
 			);
-			const deleted = result.rowCount ?? 0;
 			observations += deleted;
 			if (deleted < batchSize) break;
 		}
 		// Observations reference runs with ON DELETE CASCADE, so only runs with none left may be deleted.
-		const runs = await this.pool.query(
+		const runs = await this.timedDelete(
 			`DELETE FROM market_analysis_runs r
 			WHERE r.mode = $1 AND r.completed_at < $2
 				AND EXISTS (SELECT 1 FROM market_analysis_runs n WHERE n.mode = r.mode AND n.started_at > r.started_at)
@@ -224,6 +240,6 @@ export class PostgresAnalyticsStore {
 				AND NOT EXISTS (SELECT 1 FROM item_market_observations o WHERE o.run_id = r.run_id)`,
 			[mode, cutoff],
 		);
-		return { observations, runs: runs.rowCount ?? 0 };
+		return { observations, runs };
 	}
 }

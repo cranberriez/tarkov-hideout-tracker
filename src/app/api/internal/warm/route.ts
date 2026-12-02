@@ -1,5 +1,5 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { isTarkovJsonGameMode } from "@/lib/game-mode";
+import { internalReply as reply, rejectUnauthorizedInternalCall } from "@/server/internal-auth";
 
 /**
  * Worker-called cache warm-up. The worker posts `{ mode }` after a successful revalidate call; this reads
@@ -10,23 +10,21 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const MAX_BODY_BYTES = 1024;
-const HEADERS = { "Cache-Control": "no-store" };
+const DEFAULT_MIN_INTERVAL_MS = 30_000;
 
-function reply(status: number, body: unknown) {
-	return Response.json(body, { status, headers: HEADERS });
-}
+/** Last start per mode on this instance; a best-effort brake on a looping or leaked-secret caller. */
+const lastWarmStartedAt = new Map<string, number>();
 
-function secretMatches(provided: string | null, expected: string): boolean {
-	if (!provided) return false;
-	const digest = (value: string) => createHash("sha256").update(value).digest();
-	return timingSafeEqual(digest(provided), digest(expected));
+function minIntervalMs(): number {
+	const configured = Number(process.env.WARM_MIN_INTERVAL_MS);
+	return process.env.WARM_MIN_INTERVAL_MS?.trim() && Number.isFinite(configured) && configured >= 0
+		? configured
+		: DEFAULT_MIN_INTERVAL_MS;
 }
 
 export async function POST(request: Request) {
-	const expected = process.env.REVALIDATE_SECRET?.trim();
-	if (!expected) return reply(503, { error: "unavailable" });
-	if (!secretMatches(request.headers.get("x-revalidate-secret"), expected))
-		return reply(401, { error: "unauthorized" });
+	const rejected = rejectUnauthorizedInternalCall(request);
+	if (rejected) return rejected;
 
 	const text = await request.text();
 	let mode: unknown;
@@ -36,6 +34,11 @@ export async function POST(request: Request) {
 		mode = undefined;
 	}
 	if (!isTarkovJsonGameMode(mode)) return reply(400, { error: "invalid-body" });
+
+	const now = Date.now();
+	const wait = (lastWarmStartedAt.get(mode) ?? -Infinity) + minIntervalMs() - now;
+	if (wait > 0) return reply(429, { error: "too-frequent", retryAfterSeconds: Math.ceil(wait / 1000) });
+	lastWarmStartedAt.set(mode, now);
 
 	const { warmModeCaches } = await import("@/server/db/warm-caches");
 	const result = await warmModeCaches(mode);
