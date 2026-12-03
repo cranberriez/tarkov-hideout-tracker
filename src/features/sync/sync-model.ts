@@ -53,9 +53,12 @@ export interface RoutedEvents {
 	unknownMode: number;
 }
 
+/** Season for a seasonal event's timestamp; `inSeason: false` means it fell outside any season window. */
+export type SeasonAt = (timestamp: string) => { id: string; inSeason: boolean } | null;
+
 export function routeEvents(
 	events: readonly CompanionEvent[],
-	options: { handled: Record<ProfileKey, readonly string[]>; seasonIdAt: (timestamp: string) => string | null },
+	options: { handled: Record<ProfileKey, readonly string[]>; seasonAt: SeasonAt },
 ): RoutedEvents {
 	const result: RoutedEvents = { live: {}, review: {}, unknownMode: 0 };
 	const seen = new Set<string>();
@@ -63,7 +66,8 @@ export function routeEvents(
 	for (const event of events) {
 		if (event.kind !== "quest") continue;
 		if (event.action !== "completed" && event.action !== "failed") continue;
-		const profile = profileForMode(event.mode, options.seasonIdAt(event.at));
+		const season = event.mode === "pvp-season" ? options.seasonAt(event.at) : null;
+		const profile = profileForMode(event.mode, season?.id ?? null);
 		if (!profile) {
 			result.unknownMode += 1;
 			continue;
@@ -73,7 +77,8 @@ export function routeEvents(
 		const key = `${profile}\u0000${event.id}`;
 		if (handled.has(event.id) || seen.has(key)) continue;
 		seen.add(key);
-		const target = event.recovered ? result.review : result.live;
+		// Out-of-window seasonal events (gap, bad clock) are never applied live.
+		const target = event.recovered || season?.inSeason === false ? result.review : result.live;
 		(target[profile] ??= []).push({ id: event.id, at: event.at, action: event.action, questId: event.quest_id });
 	}
 	return result;
@@ -192,7 +197,7 @@ export function dataModeForProfile(profile: ProfileKey): TarkovJsonGameMode {
 export function buildFeedEntries(
 	events: readonly CompanionEvent[],
 	options: {
-		seasonIdAt: (timestamp: string) => string | null;
+		seasonAt: SeasonAt;
 		receivedAt: string;
 		knownIds: ReadonlySet<string>;
 		handled: Record<ProfileKey, readonly string[]>;
@@ -211,7 +216,9 @@ export function buildFeedEntries(
 		)
 			continue;
 		if (options.knownIds.has(event.id) || seen.has(event.id)) continue;
-		const profile = profileForMode(event.mode, options.seasonIdAt(event.at));
+		const season = event.mode === "pvp-season" ? options.seasonAt(event.at) : null;
+		const profile = profileForMode(event.mode, season?.id ?? null);
+		const needsReview = event.recovered || season?.inSeason === false;
 		const base = { id: event.id, at: event.at, receivedAt: options.receivedAt, profile, recovered: event.recovered };
 		if (event.kind === "raid") {
 			seen.add(event.id);
@@ -236,7 +243,7 @@ export function buildFeedEntries(
 			if (handled.has(event.id)) continue;
 		}
 		seen.add(event.id);
-		entries.push({ ...quest, status: !profile ? "unknown_mode" : event.recovered ? "review" : "waiting" });
+		entries.push({ ...quest, status: !profile ? "unknown_mode" : needsReview ? "review" : "waiting" });
 	}
 	return entries;
 }

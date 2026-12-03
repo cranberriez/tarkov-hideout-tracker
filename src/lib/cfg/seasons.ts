@@ -65,6 +65,24 @@ export function getScheduledSeason<T extends { startsAt: number | null; endsAt: 
 	);
 }
 
+/**
+ * The season a timestamped seasonal event belongs to. Inside a season's window it is that season.
+ * In the gap after a season ends, or when the timestamp is unreadable (judged at `now`), it is the
+ * latest season that has started, flagged `inSeason: false` so callers can send it to review.
+ */
+export function getEventSeason<T extends { startsAt: number | null; endsAt: number | null } = (typeof SEASONS)[number]>(
+	at: number,
+	now = Date.now(),
+	seasons: readonly T[] = SEASONS as unknown as readonly T[],
+): { season: T; inSeason: boolean } | null {
+	const readable = Number.isFinite(at);
+	const scheduled = readable ? getScheduledSeason(at, seasons) : null;
+	if (scheduled) return { season: scheduled, inSeason: true };
+	const time = readable ? at : now;
+	const latest = seasons.findLast(({ startsAt }) => startsAt !== null && startsAt <= time);
+	return latest ? { season: latest, inSeason: false } : null;
+}
+
 export function getCurrentSeason(now = Date.now()) {
 	const override = seasonOverride();
 	if (override) return getSeason(override);

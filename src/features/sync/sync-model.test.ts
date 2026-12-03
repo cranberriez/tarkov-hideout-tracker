@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getScheduledSeason } from "../../lib/cfg/seasons";
+import { getEventSeason } from "../../lib/cfg/seasons";
 import type { CompanionEvent } from "./companion-contract";
 import {
 	activeProfileKey,
@@ -48,17 +48,49 @@ test("profileForMode maps exactly and never falls back to PVP", () => {
 	}
 });
 
-test("sync routes recovered seasonal progress by event date across the gap", () => {
+const SEASON_FIXTURE = [
+	{ id: "season-1", startsAt: Date.UTC(2026, 7, 3), endsAt: Date.UTC(2026, 11, 7, 9) },
+	{ id: "season-2", startsAt: Date.UTC(2026, 11, 28), endsAt: null },
+] as const;
+
+function seasonAtFixture(now: number) {
+	return (timestamp: string) => {
+		const match = getEventSeason(Date.parse(timestamp), now, SEASON_FIXTURE);
+		return match && { id: match.season.id, inSeason: match.inSeason };
+	};
+}
+
+test("sync routes seasonal events by event date; gap and unreadable times go to the previous season's review", () => {
 	const routed = routeEvents(
 		[
+			{ ...quest("live", "q0", "completed", "pvp-season"), at: "2026-12-07T08:59:59Z" },
 			{ ...quest("old", "q1", "completed", "pvp-season", true), at: "2026-12-07T08:59:59Z" },
 			{ ...quest("gap", "q2", "completed", "pvp-season"), at: "2026-12-07T09:00:00Z" },
+			{ ...quest("bad", "q3", "completed", "pvp-season"), at: "" },
+			{ ...quest("s2", "q4", "completed", "pvp-season"), at: "2026-12-28T00:00:00Z" },
+			{ ...quest("early", "q5", "completed", "pvp-season"), at: "2026-01-01T00:00:00Z" },
 		],
-		{ handled: {}, seasonIdAt: (timestamp) => getScheduledSeason(Date.parse(timestamp))?.id ?? null },
+		{ handled: {}, seasonAt: seasonAtFixture(Date.UTC(2026, 11, 10)) },
 	);
-	assert.deepEqual(routed.review["KORD:season-1"].map(({ id }) => id), ["old"]);
-	assert.deepEqual(routed.live, {});
+	assert.deepEqual(routed.live["KORD:season-1"].map(({ id }) => id), ["live"]);
+	assert.deepEqual(routed.review["KORD:season-1"].map(({ id }) => id), ["old", "gap", "bad"]);
+	assert.deepEqual(routed.live["KORD:season-2"].map(({ id }) => id), ["s2"]);
 	assert.equal(routed.unknownMode, 1);
+
+	const feed = buildFeedEntries([{ ...quest("gap-feed", "q2", "completed", "pvp-season"), at: "2026-12-07T09:00:00Z" }], {
+		seasonAt: seasonAtFixture(Date.UTC(2026, 11, 10)),
+		receivedAt: "2026-12-10T00:00:00Z",
+		knownIds: new Set<string>(),
+		handled: {},
+	});
+	assert.equal(feed[0].profile, "KORD:season-1");
+	assert.equal(feed[0].status, "review");
+});
+
+test("getEventSeason judges unreadable times at now", () => {
+	assert.equal(getEventSeason(Number.NaN, Date.UTC(2026, 11, 30), SEASON_FIXTURE)?.season.id, "season-2");
+	assert.equal(getEventSeason(Number.NaN, Date.UTC(2026, 11, 30), SEASON_FIXTURE)?.inSeason, false);
+	assert.equal(getEventSeason(Date.UTC(2026, 0, 1), Date.UTC(2026, 11, 30), SEASON_FIXTURE), null);
 });
 
 test("activeProfileKey uses the selected season for KORD", () => {
@@ -79,7 +111,7 @@ test("routeEvents skips handled ids, splits recovered, counts unknown modes, ign
 		quest("g", "q7", "completed", "pvp-season"),
 		{ kind: "raid", seq: ++seq, id: "r", at: "", recovered: false, mode: "pve", phase: "ended", map: null },
 	];
-	const routed = routeEvents(events, { handled: { PVE: ["b"] }, seasonIdAt: () => "season-1" });
+	const routed = routeEvents(events, { handled: { PVE: ["b"] }, seasonAt: () => ({ id: "season-1", inSeason: true }) });
 	assert.deepEqual(
 		routed.live.PVE?.map((e) => e.id),
 		["a"],
@@ -134,7 +166,7 @@ test("addHandled keeps the newest 2000 and dedupes", () => {
 });
 
 const feedOptions = (overrides: Partial<Parameters<typeof buildFeedEntries>[1]> = {}) => ({
-	seasonIdAt: () => "season-1",
+	seasonAt: () => ({ id: "season-1", inSeason: true }),
 	receivedAt: "2026-01-01T00:00:10Z",
 	knownIds: new Set<string>(),
 	handled: {},
