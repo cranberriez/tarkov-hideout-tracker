@@ -1,7 +1,8 @@
 # Allowlist relative to the build context (repository root).
 **
 !package.json
-!package-lock.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
 !tsconfig.json
 !src/**
 !db-scripts/lib/**

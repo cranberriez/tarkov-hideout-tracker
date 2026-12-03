@@ -117,6 +117,7 @@ export async function readSearchManifest(mode: TarkovDataMode, contentVersion: s
 		const compressed = await boundedReadCache(
 			["compact-search", SEARCH_MANIFEST_FORMAT, QUEST_PREPARATION_REVISION, mode, contentVersion],
 			() => build(mode, contentVersion, getPostgresDb()),
+			false,
 		);
 		return JSON.parse(gunzipSync(Buffer.from(compressed, "base64")).toString("utf8"));
 	}

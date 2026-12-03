@@ -4,9 +4,7 @@
 
 The runtime and routine writers use PostgreSQL domain tables through
 [Drizzle schema](../src/server/postgres/schema.ts) and a shared
-[connection pool](../src/server/postgres/connection.ts). The agreed
-[design](postgresql-migration.md) and separate [cutover runbook](postgresql-cutover.md)
-cover migration and deployment. There are no active release pointers, generic
+[connection pool](../src/server/postgres/connection.ts). There are no active release pointers, generic
 payload tables, historical catalogs, or stored search manifests in PostgreSQL.
 The pool logs and discards idle clients the server drops instead of letting the
 unhandled `error` event crash the function, and registers with Vercel's
@@ -314,10 +312,10 @@ than mixing datasets or reporting a missing entity.
 The catalog content_version changes through the
 [market analyzer](../market-analyzer/README.md) or `db:update`.
 [postgres-read](../src/server/db/postgres-read.ts) serves the current version from
-a 60-second per-instance memo backed by a Next data cache that revalidates every
-two hours under the `postgres-catalog-version` tag. This discovers external
-commits without a web callback; any read that observes a newer version clears the
-tag too. Next rejects
+a 60-second per-instance memo backed by a Next data cache under the per-mode
+`catalog-version:${mode}` tag ([cache-tags](../src/server/db/cache-tags.ts)). The worker's
+revalidate call (below) clears it after a catalog pass, and any read that observes a newer
+version clears it too; the 24-hour TTL only covers a lost call. Next rejects
 tag revalidation during render and inside cached functions (where closing checks usually
 run), so a mismatch seen there marks the mode stale: its version reads bypass the data
 cache and read PostgreSQL until a request scope that allows revalidation clears the tag.
@@ -331,14 +329,90 @@ deduplicated ID batches, and whole stations, quests, traders and recipes per (mo
 gzip entries in the data cache plus a per-instance memo; repository ID reads filter
 those in memory. Values are shared between requests and deep-frozen outside
 production; consumers must not mutate them. Repository item lookups issue bounded SQL
-reads for their requested IDs rather than loading the catalog. Trader offers are separate
-ID-batch reads cached for 300 seconds with a 60-second instance memo, and are omitted
+reads for their requested IDs rather than loading the catalog. Trader offers are a separate
+whole-mode read cached under `offers:${mode}` with a 60-second instance memo (item lookups by ID
+filter it in memory instead of keying an entry by their ID list), and are omitted
 when the caller requests metadata only. Metadata-only SQL does not select or join price
 rows. Existing whole-domain readers remain available for consumers that need them.
 Station recipe graphs are compressed and cached by mode, catalog version, station and
 canonical extra input IDs. Stored item views are cached per (view, mode, version, item). Prices
-keep their existing 300-second batch cache. Reads that fail or observe a newer
-version are never stored.
+are one whole-mode gzip entry of raw rows (only the columns the derivation needs, plus the latest
+market references) under `prices:${mode}` and `analytics:${mode}`, with a 60-second per-instance
+memo of the parsed rows that the revalidate route evicts for either tag. The entry key never depends
+on the requested IDs; each request filters its IDs in memory and derives the effective price and
+flea stability at the current time, so a stalled refresh ages out without any invalidation. Reads that fail or
+observe a newer version are never stored. The price read uses the strict market-reference read
+([readMarketReferencesStrict](../src/server/db/market-analytics.ts)): only a missing analytics schema
+yields no references; any other error fails the fill, so Next keeps the previous good entry instead of
+caching rows without references for 24 h.
+
+[boundedReadCache](../src/server/db/read-cache.ts) caps entries (512 KB, 1.5 MB for gzip). A fill over
+the cap stores a small marker rather than throwing: a thrown refill would leave the previous entry served
+(frozen prices) for its whole TTL. Readers that see the marker read PostgreSQL directly and log
+`cache-entry-oversized` (key and size); fills above 85% of the cap log `cache-entry-near-limit`. The
+warm response lists both so the worker logs them.
+
+Every unversioned Postgres-backed `unstable_cache` entry carries a per-mode tag
+(`{prices,offers,catalog,analytics,status}:${mode}`; there is no wildcard tag). Entries whose key
+already holds the content version (catalog domains, item views, station graphs, the search manifest)
+carry no tag: a new version is a new key, and the worker's catalog pass revalidates every cycle, so a tag
+would mark thousands of unwarmed entries stale on passes that changed nothing. Price, offer and version
+entries have a 24-hour safety-net TTL, so freshness comes from invalidation, not expiry, but only
+when `REVALIDATE_SECRET` is set on the site; unset, [tagDrivenRevalidateSeconds](../src/server/db/cache-tags.ts)
+returns the old lifetimes (300 s, and 2 h for the catalog version). The
+worker calls [POST /api/internal/revalidate](../src/app/api/internal/revalidate/route.ts) with
+`{ mode, domains }` after each successful push, catalog pass and analysis pass. A catalog pass sends `catalog` for a mode only
+when that mode's content_version changed (`changedModes` from `applyCatalogUpdate`) and always sends
+`status`, because every pass touches `checked_at` and source freshness. The route needs
+the `x-revalidate-secret` header to match `REVALIDATE_SECRET` (compared in constant time; 401
+on a mismatch, 503 when unset), calls `revalidateTag(tag, "max")` and is idempotent. A catalog
+call also expires `catalog-version:${mode}` immediately so a version flip is never served
+stale. The worker side ([revalidate](../market-analyzer/src/revalidate.ts)) retries three times
+for network errors and 5xx, but never for a 4xx or a 503 `unavailable` (logged once), and never fails or
+blocks a push. On a stop it ends pending retries and waits at most 15 s for calls on the wire, then aborts
+them, so shutdown stays inside Docker's 60 s grace period and releases the state lock; it is a no-op with one log line unless `SITE_REVALIDATE_URL`
+and `REVALIDATE_SECRET` are both set. After a successful revalidate it calls
+[POST /api/internal/warm](../src/app/api/internal/warm/route.ts) `{ mode }` (same header and
+secret, URL derived from `SITE_REVALIDATE_URL`; one warm at a time, same retries), described below.
+The warm is once per mode per cycle, not per revalidate: `notify` only revalidates, and the worker
+requests the mode's warm (`warmPending`) after its tick, so catalog, push and analysis revalidations of
+one cycle share it (the warm waits for that mode's in-flight revalidates and is skipped when none
+succeeded). A 429 from the warm route (it warmed that mode within the brake interval) is not an error and
+not retried like one: the worker logs `warm-deferred` and schedules exactly one deferred warm after the
+route's `Retry-After` (plus 1 s; 30 s when absent). The `warm-rejected` secret hint is only for 401 and 400.
+
+The market, Higher or Lower, Trader Alibi and data-status reads each cache their existing SQL result
+as one entry per mode through [cachedModeRead](../src/server/db/mode-read-cache.ts) (gzip, with a
+60-second per-instance memo that the revalidate route evicts for the pushed mode). Tags follow what the
+read touches: market `catalog`, `analytics`, `prices`; Higher or Lower `catalog`, `analytics`, `offers`;
+Trader Alibi `catalog`, `offers`; status `catalog` and `prices` as two entries. Entries hold only
+mode-wide data; anything derived from the clock (the market sparkline's 36-hour age cutoff) is
+computed per request from the cached points. A read that throws is never stored, so degraded results
+(missing analytics schema, failed price status) are produced outside the cache and retried on each
+request. Their keys carry no catalog version, so after a write that skips the revalidate call (see
+[operations](operations.md#cache-invalidation-outside-the-worker)) they stay until their TTL (300 s without
+`REVALIDATE_SECRET`, 24 h with it). These four routes had no server cache before, so without the secret
+they are now cached for 300 s per mode (their CDN lifetime is unchanged).
+
+The revalidate route itself does not warm entries: `revalidateTag(tag, "max")` leaves the stale entry
+to be served while the next read refills it in the background, so without the warm call the first
+visitor after a push triggers the refill, which wakes the database if no visitor came within its idle
+window. [warmModeCaches](../src/server/db/warm-caches.ts) reads that mode's whole-mode entries (catalog
+version, price rows, offers, market, Higher or Lower, Trader Alibi, status) inside the warm request. A
+stale read returns at once and Next registers the refill on the request's work store
+(`pendingRevalidates`, which a route handler hands to `waitUntil`), so the function awaits those
+promises itself (45 s cap) and a 200 means the refills finished. A read inside `after()` would
+not wait for them. The reads memoize the stale value they see first, so the warm drops the mode's
+per-instance memos (including the catalog version's) both before the reads, because the revalidate call
+may have landed on another instance and left a warm memo here that would turn the warm into a no-op, and
+after the refills. Other instances keep theirs for up to 60 s, as before. The response carries the
+refill count; the worker logs `warm-no-refills` when a warm after a revalidate refilled nothing. The warm is
+best-effort: a failed read refills on its first visitor, as without it. It imports
+`work-async-storage.external` from `next/dist` to reach the pending refills; the import is guarded and
+logs `work-store-missing` (and returns `waited: false`) when the store or its API is gone, and
+[warm-caches.test.ts](../src/server/db/warm-caches.test.ts) fails on a Next upgrade that moves the export.
+The warm route accepts one warm per mode per instance every 30 s (`WARM_MIN_INTERVAL_MS`, 429 otherwise),
+a brake on a looping caller, and answers with a `Retry-After` header.
 
 ### Item image links
 
@@ -440,7 +514,10 @@ The [market-analyzer worker](../market-analyzer/README.md) writes through this s
 store and lease, reusing the shared normalization and outcome derivation. It keeps
 full upstream histories only in its own disk cache, pushes changed items hourly,
 and does not write not-modified checks. Its derived analytics are append-only rows in
-market_analysis_runs and item_market_observations (migration 0002), read by the
+market_analysis_runs and item_market_observations (migration 0002), pruned by the worker
+after each pass (opt-in: only when `MARKET_OBSERVATION_RETENTION_DAYS` is set, 30 recommended, minimum 14; unset
+logs `observations-purge-disabled`; each purge logs its database target first; superseded rows
+only, so each item's latest observation survives at any age), read by the
 development dashboard and by [market-analytics.ts](../src/server/db/market-analytics.ts)
 for the three uses below.
 

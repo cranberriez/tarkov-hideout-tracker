@@ -5,6 +5,7 @@ import type { ItemPresetPart } from "@/types/items";
 import { standardItemImageUrl } from "../../lib/utils/item-images";
 import { getPostgresDb, type PostgresDatabase } from "../postgres/connection";
 import { isMissingAnalyticsSchema } from "./market-analytics";
+import { cachedModeRead } from "./mode-read-cache";
 
 const PLACEHOLDER_IMAGE = "unknown-item";
 /** Cheaper items crowd the bottom of the range with near-identical values. */
@@ -129,54 +130,63 @@ function createValuer(rows: ReadonlyMap<string, ValueRow>) {
  */
 export async function getHigherLowerPageData(
 	mode: TarkovDataMode,
-	database: PostgresDatabase = getPostgresDb(),
+	database?: PostgresDatabase,
 ): Promise<HigherLowerPageData> {
 	try {
-		// Every item in the mode is read because preset estimates need their parts' values.
-		const result = await database.execute(sql`
-			select items.id, items.name, items.image_512px_link, item_modes.item_types, item_modes.preset_contents,
-				item_modes.default_preset_id, o.median_7d, o.confidence, rub.cost as trader_cost
-			from item_modes
-			join items on items.id = item_modes.item_id
-			left join item_prices on item_prices.item_id = item_modes.item_id and item_prices.mode = item_modes.mode
-			left join lateral (
-				select median_7d, confidence from item_market_observations
-				where mode = item_modes.mode and item_id = item_modes.item_id and item_modes.on_flea_market is true
-				order by calculated_at desc
-				limit 1
-			) o on true
-			left join lateral (
-				select min((offer->>'priceRUB')::numeric) as cost
-				from jsonb_array_elements(item_prices.trader_purchase_offers) offer
-				where offer->>'currency' = 'RUB' and jsonb_typeof(offer->'priceRUB') = 'number'
-			) rub on true
-			where item_modes.mode = ${mode}`);
-		const rows = new Map(result.rows.flatMap((row) => toValueRow(row) ?? []).map((row) => [row.id, row]));
-		const valueOf = createValuer(rows);
-
-		const playableDefaults = new Set<string>();
-		const items: HigherLowerItem[] = [];
-		for (const row of rows.values()) {
-			const valued = valueOf(row);
-			if (!valued || valued.value < MIN_ITEM_VALUE) continue;
-			const preset = row.defaultPresetId ? rows.get(row.defaultPresetId) : undefined;
-			const image = row.defaultPresetId
-				? (preset?.image512pxLink ?? standardItemImageUrl(row.defaultPresetId, "512"))
-				: row.image512pxLink;
-			if (image?.includes(PLACEHOLDER_IMAGE)) continue;
-			if (row.defaultPresetId) playableDefaults.add(row.defaultPresetId);
-			items.push({
-				id: row.id,
-				name: row.name,
-				value: roundValue(valued.value),
-				source: valued.source,
-				...(image && image !== standardItemImageUrl(row.id, "512") ? { image512pxLink: image } : {}),
-			});
-		}
-		return { mode, items: items.filter((item) => !playableDefaults.has(item.id)), error: null };
+		const items = database
+			? await readHigherLowerItems(mode, database)
+			: await cachedModeRead("higher-lower", mode, ["catalog", "analytics", "offers"], () => readHigherLowerItems(mode, getPostgresDb()), {
+					compress: true,
+				});
+		return { mode, items, error: null };
 	} catch (error) {
-		// Missing analytics tables, or catalog columns before migration 0006.
+		// Missing analytics tables, or catalog columns before migration 0006. Thrown reads are never stored.
 		if (!isMissingAnalyticsSchema(error)) throw error;
 		return { mode, items: [], error: "Item values need this server's market analytics and catalog migrations." };
 	}
+}
+
+async function readHigherLowerItems(mode: TarkovDataMode, database: PostgresDatabase): Promise<HigherLowerItem[]> {
+	// Every item in the mode is read because preset estimates need their parts' values.
+	const result = await database.execute(sql`
+		select items.id, items.name, items.image_512px_link, item_modes.item_types, item_modes.preset_contents,
+			item_modes.default_preset_id, o.median_7d, o.confidence, rub.cost as trader_cost
+		from item_modes
+		join items on items.id = item_modes.item_id
+		left join item_prices on item_prices.item_id = item_modes.item_id and item_prices.mode = item_modes.mode
+		left join lateral (
+			select median_7d, confidence from item_market_observations
+			where mode = item_modes.mode and item_id = item_modes.item_id and item_modes.on_flea_market is true
+			order by calculated_at desc
+			limit 1
+		) o on true
+		left join lateral (
+			select min((offer->>'priceRUB')::numeric) as cost
+			from jsonb_array_elements(item_prices.trader_purchase_offers) offer
+			where offer->>'currency' = 'RUB' and jsonb_typeof(offer->'priceRUB') = 'number'
+		) rub on true
+		where item_modes.mode = ${mode}`);
+	const rows = new Map(result.rows.flatMap((row) => toValueRow(row) ?? []).map((row) => [row.id, row]));
+	const valueOf = createValuer(rows);
+
+	const playableDefaults = new Set<string>();
+	const items: HigherLowerItem[] = [];
+	for (const row of rows.values()) {
+		const valued = valueOf(row);
+		if (!valued || valued.value < MIN_ITEM_VALUE) continue;
+		const preset = row.defaultPresetId ? rows.get(row.defaultPresetId) : undefined;
+		const image = row.defaultPresetId
+			? (preset?.image512pxLink ?? standardItemImageUrl(row.defaultPresetId, "512"))
+			: row.image512pxLink;
+		if (image?.includes(PLACEHOLDER_IMAGE)) continue;
+		if (row.defaultPresetId) playableDefaults.add(row.defaultPresetId);
+		items.push({
+			id: row.id,
+			name: row.name,
+			value: roundValue(valued.value),
+			source: valued.source,
+			...(image && image !== standardItemImageUrl(row.id, "512") ? { image512pxLink: image } : {}),
+		});
+	}
+	return items.filter((item) => !playableDefaults.has(item.id));
 }

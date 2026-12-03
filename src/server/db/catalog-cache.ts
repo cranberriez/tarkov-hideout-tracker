@@ -14,7 +14,8 @@ import {
 	getStations,
 	getTraders,
 } from "./domain-data";
-import { getAllTraderOffers, getTraderOffersByIds } from "./price-data";
+import { getAllTraderOffers } from "./price-data";
+import { cacheTag, tagDrivenRevalidateSeconds } from "./cache-tags";
 import { boundedReadCache, canonicalIds, evictMemoizedReads, mapBatches, memoizedRead } from "./read-cache";
 
 /*
@@ -24,8 +25,8 @@ import { boundedReadCache, canonicalIds, evictMemoizedReads, mapBatches, memoize
  */
 const VERSIONED_REVALIDATE_SECONDS = 7 * 24 * 60 * 60;
 const VERSIONED_MEMO_MS = 24 * 60 * 60_000;
-// Trader offers refresh independently of the catalog; at most ~6 minutes stale across both layers.
-const OFFERS_REVALIDATE_SECONDS = 300;
+// Trader offers refresh independently of the catalog: the worker's revalidate call drops `offers:${mode}`
+// after each push; the 24 h TTL only bounds a lost call and applies only when revalidation is configured.
 const OFFERS_MEMO_MS = 60_000;
 const QUEST_MISS_BATCH_SIZE = 50;
 
@@ -92,6 +93,8 @@ function versioned<T>(mode: TarkovDataMode, version: string, domain: string, loa
 	const prefix = `catalog:${mode}:`;
 	evictMemoizedReads((key) => key.startsWith(prefix) && !key.startsWith(`${prefix}${version}:`));
 	return memoizedRead(`${prefix}${version}:${domain}`, VERSIONED_MEMO_MS, async () => {
+		// No tag: the key carries the content version, so a new version is a new key and an unchanged one must
+		// never be marked stale (the worker's catalog pass revalidates every 6 h whether or not content changed).
 		const value = await boundedReadCache(["catalog", domain, mode, version], load, VERSIONED_REVALIDATE_SECONDS, {
 			compress: true,
 		});
@@ -149,8 +152,9 @@ export function getCachedRecipes(mode: TarkovDataMode, version: string) {
 
 export function getCachedTraderOffers(mode: TarkovDataMode): Promise<Record<string, TraderPurchaseOffer[]>> {
 	return memoizedRead(`offers:${mode}`, OFFERS_MEMO_MS, () =>
-		boundedReadCache(["trader-offers", mode], () => getAllTraderOffers(mode), OFFERS_REVALIDATE_SECONDS, {
+		boundedReadCache(["trader-offers", mode], () => getAllTraderOffers(mode), tagDrivenRevalidateSeconds(), {
 			compress: true,
+			tags: [cacheTag("offers", mode)],
 		}),
 	);
 }
@@ -164,26 +168,22 @@ export async function getCachedItemsByIds(
 ): Promise<DataResult<Record<string, ItemSummary>>> {
 	const canonical = canonicalIds(ids);
 	if (canonical.length === 0) return { data: {}, updatedAt: 0 };
-	const batches = await mapBatches(canonical, async (batch) => {
-		const key = JSON.stringify(batch);
-		const catalog = versioned(mode, version, `items:${key}`, () =>
-			getCatalogItemsByIds(mode, batch, getPostgresDb(), version),
-		);
-		if (options.includeOffers === false) return [await catalog, {} as Record<string, TraderPurchaseOffer[]>] as const;
-		return Promise.all([
-			catalog,
-			memoizedRead(`offers:${mode}:${version}:${key}`, OFFERS_MEMO_MS, () =>
-				boundedReadCache(
-					["trader-offers", mode, version, key],
-					() => getTraderOffersByIds(mode, batch),
-					OFFERS_REVALIDATE_SECONDS,
-				),
+	// Offers come from the whole-mode entry shared with every other offers read, never a per-ID-list key.
+	const offersRead =
+		options.includeOffers === false
+			? Promise.resolve({} as Record<string, TraderPurchaseOffer[]>)
+			: getCachedTraderOffers(mode);
+	const [catalogs, offers] = await Promise.all([
+		mapBatches(canonical, (batch) =>
+			versioned(mode, version, `items:${JSON.stringify(batch)}`, () =>
+				getCatalogItemsByIds(mode, batch, getPostgresDb(), version),
 			),
-		]) as Promise<readonly [DataResult<Record<string, ItemSummary>>, Record<string, TraderPurchaseOffer[]>]>;
-	});
+		),
+		offersRead,
+	]);
 	const data = Object.create(null) as Record<string, ItemSummary>;
 	let updatedAt = 0;
-	for (const [catalog, offers] of batches) {
+	for (const catalog of catalogs) {
 		updatedAt = Math.max(updatedAt, catalog.updatedAt);
 		for (const [id, item] of Object.entries(catalog.data)) {
 			const buyFromTrader = offers[id];

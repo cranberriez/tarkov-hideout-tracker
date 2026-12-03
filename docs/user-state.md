@@ -245,7 +245,7 @@ dismissal or completion. Subsequent changes
 made by an old build do not overwrite the new profiles. Global legacy preferences
 are not copied from flat saves. The old `v1-` export code remains unsupported because
 it contains station levels only, not inventory; use the retained save for migration
-and the JSON backup for ongoing backups. See the [repeatable test](operations.md#old-to-new-player-data-test).
+and the JSON backup for ongoing backups. See the [storage tests](operations.md#checks).
 
 Check the current `migrate` implementation and
 [profile migration tests](../src/lib/stores/useUserStore.profile.test.ts) before
@@ -380,7 +380,7 @@ belong in the persisted progress store.
 The item dialog adds same-URL browser-history entries containing only a session
 token and position. Its item summaries stay in memory, are invalidated on mode
 changes, and are not restored after a reload. Existing player storage, keys,
-migrations and reset actions are unchanged; [architecture](architecture.md) owns
+migrations and reset actions are unchanged; [items](items.md#item-details) owns
 the Back, Forward and dismissal behavior.
 
 Select only the store values needed by a consumer. For grouped selections follow

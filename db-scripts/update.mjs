@@ -7,6 +7,7 @@ import { loadLocalEnv } from "./lib/config.mjs";
 import { applyCatalogUpdate, MODES, readCatalogBaseline } from "./lib/postgres-catalog.mjs";
 import { prepareCatalog, prepareDetails } from "../src/server/catalog/preparation.mjs";
 import { stripCatalogDto } from "./lib/catalog-dto.mjs";
+import { notifySite } from "./lib/notify-site.mjs";
 import { loadDiscoveryInput } from "./lib/discovery-input.mjs";
 import { planDiscoveryReconciliation } from "./lib/discovery.mjs";
 import { reportDiscoveryConflict } from "./lib/discovery-diagnostics.mjs";
@@ -136,6 +137,15 @@ async function main() {
 			`${dryRun ? "Dry run validated" : "Catalog update committed"}. ${result.changed ? "Content changed." : "No catalog content changes."}`,
 		);
 		console.log(JSON.stringify(result.counts, null, 2));
+		if (!dryRun) {
+			// Same domains as a worker catalog pass: catalog only where content_version moved.
+			const { catalogPassDomains } = await jiti.import(path.join(projectRoot, "market-analyzer/src/revalidate.ts"));
+			await notifySite(
+				projectRoot,
+				jiti,
+				MODES.map((mode) => ({ mode, domains: catalogPassDomains(mode, result.changedModes) })),
+			);
+		}
 		if (result.newItems)
 			for (const mode of MODES) {
 				const names = new Map(modesData[mode].items.map((item) => [item.id, item.name]));
