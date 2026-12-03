@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cacheHeaders } from "@/app/api/_lib/cache-policy";
 import { isSyncEnabled } from "@/server/sync-enabled";
 import {
 	accessAllowed,
@@ -24,7 +25,7 @@ function clientOf(request: NextRequest): string {
 function reply(request: NextRequest, body: unknown, status = 200) {
 	return NextResponse.json(body, {
 		status,
-		headers: { ...corsHeaders(request.headers.get("origin")), "Cache-Control": "no-store" },
+		headers: { ...corsHeaders(request.headers.get("origin")), ...cacheHeaders("group/auth", "complete") },
 	});
 }
 
@@ -42,7 +43,10 @@ function gate(request: NextRequest) {
 
 export function OPTIONS(request: NextRequest) {
 	if (!isSyncEnabled()) return reply(request, { error: "not-found" }, 404);
-	return new NextResponse(null, { status: 204, headers: corsHeaders(request.headers.get("origin")) });
+	return new NextResponse(null, {
+		status: 204,
+		headers: { ...corsHeaders(request.headers.get("origin")), ...cacheHeaders("group/auth", "complete") },
+	});
 }
 
 export function GET(request: NextRequest) {

@@ -9,7 +9,8 @@ import {
 	type CacheDomain,
 } from "@/server/db/cache-tags";
 import { evictMemoizedReads } from "@/server/db/read-cache";
-import { internalReply as reply, rejectUnauthorizedInternalCall } from "@/server/internal-auth";
+import { cacheHeaders } from "@/app/api/_lib/cache-policy";
+import { internalReply, rejectUnauthorizedInternalCall } from "@/server/internal-auth";
 
 /**
  * Worker-called cache invalidation. The market worker posts `{ mode, domains }` after a push, catalog pass
@@ -19,6 +20,9 @@ import { internalReply as reply, rejectUnauthorizedInternalCall } from "@/server
 export const dynamic = "force-dynamic";
 
 const MAX_BODY_BYTES = 4096;
+
+const headers = cacheHeaders("internal/revalidate", "complete");
+const reply = (status: number, body: unknown) => internalReply(status, body, headers);
 
 function parseBody(text: string): { mode: TarkovJsonGameMode; domains: CacheDomain[] } | null {
 	let body: unknown;
@@ -36,7 +40,7 @@ function parseBody(text: string): { mode: TarkovJsonGameMode; domains: CacheDoma
 }
 
 export async function POST(request: Request) {
-	const rejected = rejectUnauthorizedInternalCall(request);
+	const rejected = rejectUnauthorizedInternalCall(request, headers);
 	if (rejected) return rejected;
 
 	const text = await request.text();

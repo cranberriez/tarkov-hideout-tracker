@@ -4,9 +4,9 @@ import {
 	DatabaseRecordNotFoundError,
 	DatabaseTransientReadError,
 } from "@/server/db/errors";
-import { CacheControl } from "@/app/api/_lib/cache-control";
+import { cacheHeaders, type RouteCacheId } from "@/app/api/_lib/cache-policy";
 
-export function itemDatabaseErrorResponse(error: unknown, unavailableMessage: string) {
+export function itemDatabaseErrorResponse(routeId: RouteCacheId, error: unknown, unavailableMessage: string) {
 	const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
 	if (
 		error instanceof DatabaseTransientReadError ||
@@ -15,13 +15,13 @@ export function itemDatabaseErrorResponse(error: unknown, unavailableMessage: st
 	) {
 		return NextResponse.json(
 			{ error: error instanceof Error ? error.message : unavailableMessage },
-			{ status: 503, headers: { "Cache-Control": CacheControl.privateNoStore } },
+			{ status: 503, headers: cacheHeaders(routeId, "error") },
 		);
 	}
 	if (error instanceof DatabaseRecordNotFoundError) {
 		return NextResponse.json(
 			{ error: "Item data was not found" },
-			{ status: 404, headers: { "Cache-Control": CacheControl.privateNoStore } },
+			{ status: 404, headers: cacheHeaders(routeId, "notFound") },
 		);
 	}
 
@@ -30,7 +30,7 @@ export function itemDatabaseErrorResponse(error: unknown, unavailableMessage: st
 		{ error: unavailableMessage },
 		{
 			status: error instanceof DatabaseConfigurationError ? 503 : 502,
-			headers: { "Cache-Control": CacheControl.privateNoStore },
+			headers: cacheHeaders(routeId, "error"),
 		},
 	);
 }

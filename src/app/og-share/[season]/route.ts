@@ -1,3 +1,4 @@
+import { cacheHeaders } from "@/app/api/_lib/cache-policy";
 import { SEASON_MODIFIERS } from "@/features/seasons/modifiers";
 import { BUILD_PARAM, canonicalBuild, decodeBuild } from "@/features/seasons/modifiers/builder";
 import {
@@ -24,7 +25,8 @@ const escapeHtml = (value: string) =>
 
 export async function GET(request: Request, { params }: { params: Promise<{ season: string }> }) {
 	const { season } = await params;
-	if (!SEASON_PREVIEWS_ENABLED || !isPreviewSeason(season)) return new Response("Not found", { status: 404 });
+	if (!SEASON_PREVIEWS_ENABLED || !isPreviewSeason(season))
+		return new Response("Not found", { status: 404, headers: cacheHeaders("og-share", "notFound") });
 	const set = SEASON_MODIFIERS[season];
 	const url = new URL(request.url);
 	const code = canonicalBuild(url.searchParams.get(BUILD_PARAM), set.shareOrder);
@@ -78,7 +80,7 @@ ${tags}
 	return new Response(html, {
 		headers: {
 			"Content-Type": "text/html; charset=utf-8",
-			"Cache-Control": "private, max-age=3600",
+			...cacheHeaders("og-share", "complete"),
 		},
 	});
 }

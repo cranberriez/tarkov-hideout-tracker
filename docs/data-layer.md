@@ -193,11 +193,13 @@ for the browser. The bounded `/api/page-data/*` routes capture the current datab
 revision internally and support whole-payload refetches. Both profit lists and
 Craft Planner share one `recipes-crafts-barters` cache entry. Complete unpriced
 API responses are publicly cached for 300 seconds in browsers and 3600 seconds
-on the CDN, with mode isolated in the URL, except unpriced profit payloads: those
-use `no-store` because their trader offers change independently of catalog content.
-Compatibility profit requests that
+on the CDN, with mode isolated in the URL. The station recipes view
+(`/api/page-data/station?view=recipes`) and unpriced profit data add one hour of
+`stale-while-revalidate`: their catalog inputs are version-keyed and trader offers
+are the only volatile input, so a repeat view should be a CDN hit, not a function
+run. Compatibility profit requests that
 include prices use 300 seconds for both. Partial responses and HTTP errors use
-`no-store`. Initial server-page HTML/RSC payloads are separate ISR responses per URL mode
+`no-store`. Every response's headers come from the [route cache policy](#route-cache-policy). Initial server-page HTML/RSC payloads are separate ISR responses per URL mode
 (see [architecture](architecture.md#mode-scoped-routes)); they prefetch the same
 unpriced queries directly. Client-data-only shells have no periodic regeneration;
 catalog-prefetched routes use explicit one- or two-hour defaults, with shorter
@@ -431,8 +433,8 @@ those views during generation. Do not replace a one-row runtime view read with
 full-domain composition on every item-detail open.
 
 Shared route helpers in [src/app/api/_lib](../src/app/api/_lib/) own mode and item-ID
-parameter parsing, database error responses, and the named
-[Cache-Control presets](../src/app/api/_lib/cache-control.ts) used below.
+parameter parsing, database error responses, and the
+[route cache policy](#route-cache-policy) behind the cache columns below.
 
 | API / owner                                                                                                                                                      | Result and cache policy                                                                                                                                                           |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -445,7 +447,7 @@ parameter parsing, database error responses, and the named
 | [search](../src/app/api/items/search/route.ts)                                                                                                                   | Mode and `q` up to 80 characters, normalized for matching; 10 results by default or 50 with `limit=50`; `private, no-store`                                                       |
 | [status](../src/app/api/data/status/route.ts)                                                                                                                    | Mode/release identity, hideout/item/quest/craft/barter release freshness, and independent mutable-price change/check timestamps; browser 30s, CDN 60s                             |
 | [legacy-profile conversion](../src/app/api/conversion/legacy-profile/route.ts), [completed-items conversion](../src/app/api/conversion/completed-items/route.ts) | Bounded conversion support through [shared-api-data](../src/server/db/shared-api-data.ts); complete: browser 300s, CDN 3600s; errors: no-store                                    |
-| [page data](../src/app/api/page-data/)                                                                                                                           | Mode-specific Hideout, Items, Quests, Kappa, Market, and shared Profit payloads; unpriced profit: `no-store`; other complete unpriced: browser 300s, CDN 3600s; partial/error: `no-store` |
+| [page data](../src/app/api/page-data/)                                                                                                                           | Mode-specific Hideout, Items, Quests, Kappa, Market, and shared Profit payloads; complete unpriced: browser 300s, CDN 3600s (station recipes and unpriced profit also `stale-while-revalidate=3600`); priced profit: 300s/300s; partial/error: `no-store` |
 | [map APIs](../src/app/api/maps/)                                                                                                                                 | Per-map marker data for the maps explorer; see [maps](maps.md)                                                                                    |
 
 Complete item-view responses use the same browser 300s / CDN 3600s policy as page data, which embeds the same hourly-refreshed trader offers; the item-detail queries expose their
@@ -477,6 +479,29 @@ their explicitly requested destination mode rather than the active profile gate.
 The development dashboard reads [postgres-dashboard.ts](../src/server/db/postgres-dashboard.ts)
 directly, reading only current metadata for the selected mode. These bounded database/service paths are explicit exceptions to page
 repository composition, not a reason to import provider adapters into features.
+
+### Route cache policy
+
+[cache-policy.ts](../src/app/api/_lib/cache-policy.ts) is the only place that decides how a response is
+cached. Each route is keyed by its own ID (`page-data/station:recipes`, `items/relations`, `og-share`,
+`group/auth`) and asks `cacheHeaders(id, outcome)` for its headers; routes and their shared helpers
+(`readModeParam`, `readItemRouteParams`, `itemDatabaseErrorResponse`, the internal-auth replies, the
+proxy) never hold a header string or pick a preset. An entry lists its policy per outcome (`complete`,
+`partial`, `empty`, `notFound`, `invalid`, `conflict`, `unauthorized`, `bulk`, `error`), the data
+domains it depends on, and a one-line reason. An outcome an entry leaves out is `no-store`. To change
+how a route is cached, edit its entry; the preset strings are the vocabulary at the top of the file.
+
+Write entries against the cache model: catalog reads are keyed by content version and never expire,
+while the worker revalidates `prices`, `offers`, `analytics` and `status` tags per mode.
+`revalidateTag` does not purge CDN-cached route responses, so an entry's `s-maxage` (plus any
+`stale-while-revalidate`) is the upper bound on how stale a response is after a worker update; size it
+against the freshest volatile domain the payload embeds. Partial and error responses stay uncached so a
+retry can succeed. Player and private routes (`group/auth`, the mode-cookie redirect) and `internal/*`
+are never publicly cached.
+
+[cache-policy.test.ts](../src/app/api/_lib/cache-policy.test.ts) (run by `test:architecture`) fails on a
+route handler that does not use the registry, a raw `Cache-Control` / `s-maxage` string anywhere else in
+`src`, a registry entry nothing uses, and an ID that is not registered.
 
 ## Prices, history, and freshness
 

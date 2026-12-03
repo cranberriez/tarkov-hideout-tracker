@@ -3,22 +3,22 @@ import { isCompleteHideoutPageData } from "@/lib/query/page-data";
 import { getHideoutPageData } from "@/server/queries/getHideoutPageData";
 import { getCurrentPageRepository } from "@/app/api/_lib/page-data-params";
 import { readModeParam } from "@/app/api/_lib/mode-params";
-import { CacheControl } from "@/app/api/_lib/cache-control";
+import { cacheHeaders, completeOr } from "@/app/api/_lib/cache-policy";
 
 export async function GET(request: NextRequest) {
-	const modeParam = readModeParam(request);
+	const modeParam = readModeParam(request, "page-data/hideout");
 	if (!modeParam.ok) return modeParam.response;
 	const { mode } = modeParam;
 	try {
 		const data = await getHideoutPageData(mode, await getCurrentPageRepository(mode), { includePrices: false });
 		return NextResponse.json(data, {
-			headers: { "Cache-Control": isCompleteHideoutPageData(data) ? CacheControl.publicCdnHour : CacheControl.noStore },
+			headers: cacheHeaders("page-data/hideout", completeOr(isCompleteHideoutPageData(data))),
 		});
 	} catch (error) {
 		console.error("Hideout page data could not be loaded", error);
 		return NextResponse.json(
 			{ error: "Hideout page data could not be loaded" },
-			{ status: 503, headers: { "Cache-Control": CacheControl.noStore } },
+			{ status: 503, headers: cacheHeaders("page-data/hideout", "error") },
 		);
 	}
 }
