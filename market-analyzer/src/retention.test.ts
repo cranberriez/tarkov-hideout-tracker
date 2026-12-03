@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
 import { PostgresAnalyticsStore } from "./analytics-store";
-import { DEFAULT_RETENTION_DAYS, MIN_RETENTION_DAYS, resolveRetentionDays, retentionCutoff } from "./retention";
+import { MIN_RETENTION_DAYS, loadRetention, resolveRetentionDays, retentionCutoff } from "./retention";
 
 const require = createRequire(import.meta.url);
 const { postgresFixture } = require("../../db-scripts/lib/test-postgres.mjs") as {
@@ -11,9 +11,14 @@ const { postgresFixture } = require("../../db-scripts/lib/test-postgres.mjs") as
 
 const DAY = 24 * 60 * 60 * 1000;
 
-test("retention defaults to 30 days and never goes below 14, whatever the environment says", () => {
-	assert.deepEqual(resolveRetentionDays(undefined), { days: DEFAULT_RETENTION_DAYS, clamped: false });
-	assert.deepEqual(resolveRetentionDays("  "), { days: DEFAULT_RETENTION_DAYS, clamped: false });
+test("the purge is opt-in: unset or blank retention disables it", () => {
+	assert.equal(resolveRetentionDays(undefined), null);
+	assert.equal(resolveRetentionDays("  "), null);
+	assert.equal(loadRetention({}), null);
+	assert.deepEqual(loadRetention({ MARKET_OBSERVATION_RETENTION_DAYS: "30" }), { days: 30, clamped: false });
+});
+
+test("retention never goes below 14, whatever the environment says", () => {
 	assert.deepEqual(resolveRetentionDays("45"), { days: 45, clamped: false });
 	assert.deepEqual(resolveRetentionDays(String(MIN_RETENTION_DAYS)), { days: MIN_RETENTION_DAYS, clamped: false });
 	for (const bad of ["13", "0", "-5", "abc", "NaN", "Infinity"])

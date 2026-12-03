@@ -71,7 +71,7 @@ class MarketWorker {
 	private readonly analyticsStore = new PostgresAnalyticsStore(getPostgresPool());
 	/** Tells the website which caches just changed; committed data never depends on it. */
 	private readonly site: SiteNotifier = createSiteNotifier(loadRevalidateConfig());
-	/** How long superseded market observations are kept; clamped to a safe minimum and logged when it was. */
+	/** How long superseded market observations are kept (clamped to a safe minimum); null when the purge is not opted in. */
 	private readonly retention = loadRetention();
 
 	/** Requests the mode's single warm once its pending revalidations have settled. */
@@ -366,8 +366,15 @@ class MarketWorker {
 
 	/** Housekeeping after an analysis run; a failure is logged and never fails the run that already committed. */
 	private async purgeObservations(mode: TarkovDataMode) {
+		if (!this.retention) return;
 		const startedAt = Date.now();
 		try {
+			// Names the database this deletes from, so a worker pointed at the wrong one is visible in the log.
+			log("observations-purge", {
+				mode,
+				target: describeDatabaseTarget(process.env.DATABASE_URL),
+				retentionDays: this.retention.days,
+			});
 			const deleted = await this.analyticsStore.purgeBefore(mode, retentionCutoff(startedAt, this.retention.days));
 			log("observations-purged", {
 				mode,

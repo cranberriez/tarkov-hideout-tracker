@@ -194,6 +194,7 @@ function describe(record: LogRecord): PrettyEntry {
 				],
 			};
 		}
+		case "observations-purge":
 		case "warm-no-refills":
 		case "warm-oversized":
 		case "warm-near-limit":

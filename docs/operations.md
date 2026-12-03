@@ -20,6 +20,7 @@ PostgreSQL.
 | REVALIDATE_SECRET              | Shared secret for `/api/internal/revalidate` and `/api/internal/warm` (site and worker); unset: the route returns 503, the worker skips the call, and the site keeps the old short cache lifetimes (300 s prices and offers, 2 h catalog version) instead of 24 h |
 | SITE_REVALIDATE_URL            | Full URL of the site's revalidate route (`https://<site>/api/internal/revalidate`); the warm route is derived from it (`.../revalidate` becomes `.../warm`). Read by the worker and by `db:update`, `db:prices:refresh` and `db:discovery:import` when set in their environment. Not set on the site |
 | WARM_MIN_INTERVAL_MS           | Optional: minimum milliseconds between warm calls for one mode on one instance (default 30000; 0 disables the brake) |
+| MARKET_OBSERVATION_RETENTION_DAYS | Worker only, opt-in: days of superseded market observations to keep (30 recommended, minimum 14). Unset: the purge is disabled (`observations-purge-disabled` at start-up). Set it only in an environment whose database you mean to purge; each purge logs `observations-purge target=<host> retentionDays=N` first |
 | TARKOV_JSON_REQUEST_TIMEOUT_MS | Existing provider per-attempt timeout override          |
 | SEASON_PREVIEWS_DISABLED       | Only `true` turns off season link-preview images and build embeds; needs a redeploy |
 
@@ -273,9 +274,9 @@ freshness and `pnpm run db:update` for an immediate manual recovery.
 After each successful push, catalog pass and analysis pass the worker posts to the
 website's revalidate route (see [server read caching](data-layer.md#server-read-caching));
 without that call the site's 24-hour cache TTL is the only freshness bound.
-
 The worker then warms each mode once per cycle, after that cycle's revalidations; a 429 from the warm
 route (30 s per-mode brake) logs `warm-deferred` and schedules one deferred warm after its `Retry-After`.
+
 ### Cache invalidation outside the worker
 
 The site keeps catalog, price and offer reads for up to 24 hours and learns about writes only through the

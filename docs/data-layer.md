@@ -515,7 +515,8 @@ store and lease, reusing the shared normalization and outcome derivation. It kee
 full upstream histories only in its own disk cache, pushes changed items hourly,
 and does not write not-modified checks. Its derived analytics are append-only rows in
 market_analysis_runs and item_market_observations (migration 0002), pruned by the worker
-after each pass (`MARKET_OBSERVATION_RETENTION_DAYS`, default 30, minimum 14; superseded rows
+after each pass (opt-in: only when `MARKET_OBSERVATION_RETENTION_DAYS` is set, 30 recommended, minimum 14; unset
+logs `observations-purge-disabled`; each purge logs its database target first; superseded rows
 only, so each item's latest observation survives at any age), read by the
 development dashboard and by [market-analytics.ts](../src/server/db/market-analytics.ts)
 for the three uses below.
