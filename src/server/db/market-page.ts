@@ -4,6 +4,7 @@ import type { MarketOverviewItem, MarketPageData } from "@/types/contracts";
 import { getPostgresDb, type PostgresDatabase } from "../postgres/connection";
 import { DatabaseDataIntegrityError } from "./errors";
 import { isMissingAnalyticsSchema, toItemMarketAnalytics } from "./market-analytics";
+import { cachedModeRead } from "./mode-read-cache";
 import { readPoints } from "./price-data";
 
 /** Stored recent points span about a day; older points belong to a stalled refresh. */
@@ -13,17 +14,24 @@ function stringOrNull(value: unknown): string | null {
 	return typeof value === "string" && value ? value : null;
 }
 
-function sparklineOf(value: unknown, now: number): MarketOverviewItem["sparkline"] {
-	const points = readPoints(value).filter((point) => point.timestamp >= now - SPARKLINE_WINDOW_MS);
-	if (points.length < 2) return null;
-	return {
-		from: points[0].timestamp,
-		to: points[points.length - 1].timestamp,
-		prices: points.map((point) => point.priceMin),
-	};
+/** Recent flea points as `[timestamp, priceMin]` pairs: all the sparkline needs, kept small for the cache. */
+type SparklinePoints = Array<[timestamp: number, priceMin: number]>;
+
+/** An overview item as read, before the age cutoff of its sparkline; `points` feed that per request. */
+interface StoredMarketItem {
+	item: Omit<MarketOverviewItem, "sparkline">;
+	points: SparklinePoints;
 }
 
-function toMarketOverviewItem(row: Record<string, unknown>, now: number): MarketOverviewItem {
+type StoredMarketData = Omit<MarketPageData, "items"> & { items: StoredMarketItem[] };
+
+function sparklineOf(points: SparklinePoints, now: number): MarketOverviewItem["sparkline"] {
+	const recent = points.filter(([timestamp]) => timestamp >= now - SPARKLINE_WINDOW_MS);
+	if (recent.length < 2) return null;
+	return { from: recent[0][0], to: recent[recent.length - 1][0], prices: recent.map(([, priceMin]) => priceMin) };
+}
+
+function toStoredMarketItem(row: Record<string, unknown>): StoredMarketItem {
 	const analytics = toItemMarketAnalytics(row);
 	const name = stringOrNull(row.name);
 	if (name === null) throw new DatabaseDataIntegrityError(`Market item ${analytics.itemId} has no name`);
@@ -35,7 +43,7 @@ function toMarketOverviewItem(row: Record<string, unknown>, now: number): Market
 		(analytics.rangeLow7d !== null && analytics.rangeHigh7d !== null && analytics.rangeLow7d > analytics.rangeHigh7d)
 	)
 		throw new DatabaseDataIntegrityError(`Market analytics for ${analytics.itemId} are out of range`);
-	return {
+	const item = {
 		id: analytics.itemId,
 		name,
 		shortName: stringOrNull(row.short_name),
@@ -68,59 +76,29 @@ function toMarketOverviewItem(row: Record<string, unknown>, now: number): Market
 		traderId: analytics.traderId,
 		fleaFee: analytics.fleaFee,
 		fleaNet: analytics.fleaNet,
-		sparkline: sparklineOf(row.recent_points, now),
 	};
+	return { item, points: readPoints(row.recent_points).map((point): [number, number] => [point.timestamp, point.priceMin]) };
 }
 
 /**
  * Latest observation for every flea-sellable item in one mode, for the market page. A per-item
  * lateral read keeps this an index lookup per catalog item as the append-only history grows.
+ * The validated rows are cached per mode (tags catalog, analytics, prices); the sparkline age cutoff
+ * is applied per request, so a stalled refresh drops its sparklines without any invalidation.
  */
 export async function getMarketPageData(
 	mode: TarkovDataMode,
-	database: PostgresDatabase = getPostgresDb(),
+	database?: PostgresDatabase,
 ): Promise<MarketPageData> {
-	const now = Date.now();
+	let stored: StoredMarketData;
 	try {
-		const [observations, runs] = await Promise.all([
-			database.execute(sql`
-				select o.*, items.name, items.short_name, item_modes.category->>'name' as category_name,
-					item_prices.recent_points
-				from item_modes
-				join items on items.id = item_modes.item_id
-				left join item_prices on item_prices.item_id = item_modes.item_id and item_prices.mode = item_modes.mode
-				cross join lateral (
-					select * from item_market_observations
-					where mode = item_modes.mode and item_id = item_modes.item_id
-					order by calculated_at desc
-					limit 1
-				) o
-				where item_modes.mode = ${mode} and item_modes.on_flea_market is true`),
-			database.execute(sql`
-				select started_at, completed_at, status from market_analysis_runs
-				where mode = ${mode} order by completed_at desc limit 1`),
-		]);
-		const items: MarketOverviewItem[] = [];
-		let invalidCount = 0;
-		for (const row of observations.rows) {
-			try {
-				items.push(toMarketOverviewItem(row, now));
-			} catch (error) {
-				if (!(error instanceof DatabaseDataIntegrityError)) throw error;
-				invalidCount += 1;
-			}
-		}
-		const run = runs.rows[0];
-		return {
-			mode,
-			latestRun: run
-				? { startedAt: Number(run.started_at), completedAt: Number(run.completed_at), status: String(run.status) }
-				: null,
-			items,
-			invalidCount,
-			error: null,
-		};
+		stored = database
+			? await readMarketItems(mode, database)
+			: await cachedModeRead("market", mode, ["catalog", "analytics", "prices"], () => readMarketItems(mode, getPostgresDb()), {
+					compress: true,
+				});
 	} catch (error) {
+		// Thrown reads are never stored, so a server without the analytics tables retries on every request.
 		if (!isMissingAnalyticsSchema(error)) throw error;
 		return {
 			mode,
@@ -130,4 +108,47 @@ export async function getMarketPageData(
 			error: "Market analytics have not been set up for this server.",
 		};
 	}
+	const now = Date.now();
+	return { ...stored, items: stored.items.map(({ item, points }) => ({ ...item, sparkline: sparklineOf(points, now) })) };
+}
+
+async function readMarketItems(mode: TarkovDataMode, database: PostgresDatabase): Promise<StoredMarketData> {
+	const [observations, runs] = await Promise.all([
+		database.execute(sql`
+			select o.*, items.name, items.short_name, item_modes.category->>'name' as category_name,
+				item_prices.recent_points
+			from item_modes
+			join items on items.id = item_modes.item_id
+			left join item_prices on item_prices.item_id = item_modes.item_id and item_prices.mode = item_modes.mode
+			cross join lateral (
+				select * from item_market_observations
+				where mode = item_modes.mode and item_id = item_modes.item_id
+				order by calculated_at desc
+				limit 1
+			) o
+			where item_modes.mode = ${mode} and item_modes.on_flea_market is true`),
+		database.execute(sql`
+			select started_at, completed_at, status from market_analysis_runs
+			where mode = ${mode} order by completed_at desc limit 1`),
+	]);
+	const items: StoredMarketItem[] = [];
+	let invalidCount = 0;
+	for (const row of observations.rows) {
+		try {
+			items.push(toStoredMarketItem(row));
+		} catch (error) {
+			if (!(error instanceof DatabaseDataIntegrityError)) throw error;
+			invalidCount += 1;
+		}
+	}
+	const run = runs.rows[0];
+	return {
+		mode,
+		latestRun: run
+			? { startedAt: Number(run.started_at), completedAt: Number(run.completed_at), status: String(run.status) }
+			: null,
+		items,
+		invalidCount,
+		error: null,
+	};
 }

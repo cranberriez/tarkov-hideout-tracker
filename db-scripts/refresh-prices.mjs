@@ -3,6 +3,7 @@ import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createJiti } from "jiti";
 import { loadLocalEnv, parseModes } from "./lib/config.mjs";
+import { notifySite } from "./lib/notify-site.mjs";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(scriptDirectory, "..");
@@ -33,6 +34,7 @@ async function main() {
 		jiti.import(path.join(projectRoot, "src/server/postgres/connection.ts")),
 	]);
 	const store = new PostgresPriceRefreshStore(postgres.getPostgresDb());
+	const updates = [];
 	try {
 		for (const mode of options.modes) {
 			process.stdout.write(`Refreshing ${mode} prices…\n`);
@@ -46,9 +48,12 @@ async function main() {
 					}
 				},
 			});
+			if (summary.status !== "failed") updates.push({ mode, domains: ["prices", "offers", "status"] });
 			process.stdout.write(`${JSON.stringify(summary)}\n`);
 		}
 	} finally {
+		// Modes refreshed before a later failure are already committed, so they are still announced.
+		await notifySite(projectRoot, jiti, updates);
 		await postgres.closePostgresPool();
 	}
 }

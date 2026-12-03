@@ -39,7 +39,15 @@ identical inputs.
   in that mode. They are skipped on later polls until a recheck is requested.
 - **Analytics**: [explainable measurements](src/analytics/metrics.ts) and the
   [economic envelope](src/analytics/economics.ts), written to `item_market_observations`
-  with one `market_analysis_runs` row per pass.
+  with one `market_analysis_runs` row per pass. After each pass the worker deletes superseded
+  observations older than `MARKET_OBSERVATION_RETENTION_DAYS` in batches of 5,000 and logs
+  `observations-purged`. The purge is opt-in: unset, it is disabled (one `observations-purge-disabled`
+  line at start-up). Set it explicitly per environment (30 is recommended; minimum 14, a lower or
+  invalid value is raised to 14 with a `retention-clamped` log line). Each purge first logs a warning,
+  `observations-purge target=<host:port/db> retentionDays=N` (never credentials), so a worker pointed
+  at the wrong database shows it before deleting. An item's newest observation is never deleted at any age (items
+  without new upstream data are not re-analyzed and all readers take the latest row), and runs
+  go only once they own no observations and are not the newest of their mode.
 
 ## Analytics fields
 
@@ -102,35 +110,53 @@ docker compose up -d --build
 
 Commands run inside the container: `docker compose exec market-analyzer node dist/worker.cjs <command>`.
 
+### Deploy (published image, automatic updates)
+
+The [Publish market analyzer workflow](../.github/workflows/publish-market-analyzer.yml)
+runs on every push to `development` that touches code the worker is built from
+(`market-analyzer/`, `src/server|lib|types/`, `db-scripts/lib/`, the lockfile). It
+typechecks and tests the worker, then publishes a Linux AMD64 image as
+`ghcr.io/cranberriez/tarkov-market-analyzer:development` and `:sha-<commit>`. It
+can also be run by hand (**Actions → Publish market analyzer → Run workflow**).
+The package is public, so devices pull without logging in.
+
+On the deployment device, keep [compose.deploy.yml](compose.deploy.yml),
+[update.sh](update.sh) and `.env` (from [.sample.env](.sample.env)) in one folder, then:
+
+```bash
+chmod +x update.sh
+./update.sh            # first pull and start
+crontab -e             # add the line below
+*/10 * * * * /path/to/folder/update.sh >> /path/to/folder/update.log 2>&1
+```
+
+`update.sh` pulls `:development` and recreates the container only when the image
+changed; the worker finishes or abandons its cycle on SIGTERM within the 60 s grace
+period and resumes from its `/data` state. It logs one line per update with the old
+and new commit.
+
+- **Pin or roll back:** set `MARKET_ANALYZER_TAG=sha-<commit>` in `.env` and run
+  `./update.sh`. Remove the line to follow `development` again.
+- **Stop auto-updates:** remove the cron line.
+
+A merge to `development` that changes worker code reaches the device within about
+ten minutes of the workflow finishing. The workflow's test job is the only gate.
+
 ### Deploy or update using an image file
 
-[compose.deploy.yml](compose.deploy.yml) runs a locally loaded image without a
-source checkout or registry login on the deployment device.
+Without registry access, build and load an image by hand, and do not run `update.sh`.
 
-1. On the build machine, run these commands from the repository root:
+1. On the build machine, from the repository root (add `--platform linux/amd64` or
+   `linux/arm64` if the device's CPU differs):
 
    ```bash
    docker build -f market-analyzer/Dockerfile -t tarkov-market-analyzer:local .
    docker save -o market-analyzer.tar tarkov-market-analyzer:local
    ```
 
-   Build for the deployment device's CPU architecture. If it differs from the
-   build machine, add `--platform linux/arm64` or `--platform linux/amd64` to the
-   `docker build` command as appropriate.
-
-2. Copy `market-analyzer.tar` to the deployment device. For the first deployment,
-   also copy `compose.deploy.yml` and [.sample.env](.sample.env) into a deployment
-   folder, renaming `.sample.env` to `.env`. Set `DATABASE_URL` to the initialized,
-   migrated site database. Keep the existing `.env` when updating.
-
-3. The Compose service must use the local image (already set in the supplied file):
-
-   ```yaml
-   image: tarkov-market-analyzer:local
-   pull_policy: never
-   ```
-
-4. In that deployment folder, load the image and recreate the worker:
+2. Copy `market-analyzer.tar` to the device. In `compose.deploy.yml` there, set
+   `image: tarkov-market-analyzer:local` and add `pull_policy: never`.
+3. In the deployment folder:
 
    ```bash
    docker load -i market-analyzer.tar
@@ -138,58 +164,19 @@ source checkout or registry login on the deployment device.
    docker compose -f compose.deploy.yml logs -f market-analyzer
    ```
 
-For future updates, repeat the build, export, transfer, load, and recreate steps.
-Keep the existing deployment folder, Compose project name, `.env`, and named volume
-to preserve analyzer state. Do not use `docker compose down -v`, which deletes the
-volume. The image file does not include the database or existing volume data.
-The device needs Docker with Linux container support and network access to the
-database and Tarkov.dev.
+### Deployment notes
 
-The `-f compose.deploy.yml` option is required because Compose does not discover
-that filename automatically. If you rename it to `compose.yml`, you can omit `-f`.
-
-### Alternative: deploy a published image
-
-The manual [Publish market analyzer workflow](../.github/workflows/publish-market-analyzer.yml)
-builds the `development` branch for Linux AMD64 and ARM64, then publishes to GHCR
-using GitHub's built-in `GITHUB_TOKEN`. No personal token or local Docker login is
-needed to build and publish. It runs only when manually dispatched, not on pushes.
-
-GitHub requires the workflow file on the repository's default branch (`main`) for
-the **Run workflow** button to appear. Add the workflow there as well as on
-`development`; the application changes can remain on `development`. In GitHub,
-open **Actions → Publish market analyzer → Run workflow**. Regardless of the
-selected workflow branch, the build explicitly checks out `development`.
-
-Each successful run publishes `ghcr.io/cranberriez/tarkov-market-analyzer:development`
-and a `sha-<full-commit-sha>` tag identifying the checked-out development commit.
-To use this registry image, change `image:` in your deployment Compose file to
-`ghcr.io/cranberriez/tarkov-market-analyzer:development` and remove
-`pull_policy: never`. Use the SHA tag or image digest to pin a particular build.
-The workflow hosts the image, but does not start a worker.
-
-On the deployment device, copy `compose.deploy.yml` and
-[.sample.env](.sample.env) as `.env`, then set `DATABASE_URL` to the initialized,
-migrated site database. The device needs Docker with Linux container support and
-network access to that database and Tarkov.dev. Private GHCR packages also require
-`docker login ghcr.io` there with an account/token that has `read:packages` access;
-public packages can be pulled without login. New GHCR packages are private by
-default. To avoid authentication on deployment devices, change the package's
-visibility to public in GitHub's package settings after its first publication.
-If the package already exists from a manual push, grant this repository Actions
-access in the package settings if publishing fails with a permission error.
-
-```bash
-docker compose -f compose.deploy.yml pull
-docker compose -f compose.deploy.yml up -d
-docker compose -f compose.deploy.yml logs -f market-analyzer
-```
-
-The named volume preserves local state across container replacements. When moving
-an existing deployment, keep its Compose project name and volume or transfer its
-volume data to the new device. Publishing the image does not transfer that state
-or initialize the database. To update, run the workflow again, then run
-the pull and up commands above on the deployment device.
+- For a first deployment, copy [.sample.env](.sample.env) to `.env` and set
+  `DATABASE_URL` to the initialized, migrated site database. Keep `.env` when updating.
+- Keep the deployment folder, Compose project name and named volume to preserve
+  analyzer state. Never run `docker compose down -v`, which deletes the volume.
+  Images carry neither the database nor volume data.
+- The device needs Docker with Linux containers and network access to the database
+  and Tarkov.dev.
+- `-f compose.deploy.yml` is required because Compose does not discover that
+  filename; rename it to `compose.yml` to omit `-f`.
+- If publishing fails with a permission error on an existing GHCR package, grant this
+  repository Actions access in the package settings.
 
 ### Worker commands
 

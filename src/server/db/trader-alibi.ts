@@ -3,6 +3,7 @@ import type { TarkovDataMode } from "@/types/common";
 import type { TraderAlibiItemCount, TraderAlibiPageData } from "@/types/contracts";
 import { TRADER_ALIBI_TRADER_IDS } from "../../lib/games/trader-alibi";
 import { getPostgresDb, type PostgresDatabase } from "../postgres/connection";
+import { cachedModeRead } from "./mode-read-cache";
 
 const traderList = sql.join(
 	TRADER_ALIBI_TRADER_IDS.map((id) => sql`${id}`),
@@ -87,10 +88,18 @@ function level(value: unknown): number {
 }
 
 /** Quest objectives, barters and cash offers of the Trader Alibi traders in one mode. Malformed rows are skipped. */
-export async function getTraderAlibiPageData(
+export function getTraderAlibiPageData(
 	mode: TarkovDataMode,
-	database: PostgresDatabase = getPostgresDb(),
+	database?: PostgresDatabase,
 ): Promise<TraderAlibiPageData> {
+	return database
+		? readTraderAlibiPageData(mode, database)
+		: cachedModeRead("trader-alibi", mode, ["catalog", "offers"], () => readTraderAlibiPageData(mode, getPostgresDb()), {
+				compress: true,
+			});
+}
+
+async function readTraderAlibiPageData(mode: TarkovDataMode, database: PostgresDatabase): Promise<TraderAlibiPageData> {
 	const [quests, barters, offers] = await Promise.all([
 		database.execute(sql`
 			select quest_modes.trader_id, quest_modes.objectives

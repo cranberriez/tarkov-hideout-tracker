@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { mock } from "node:test";
 import {
 	boundedReadCache,
+	cacheSizeReportsSince,
+	CACHE_SIZE_WARN_RATIO,
 	canonicalIds,
 	ENTITY_BATCH_SIZE,
 	evictMemoizedReads,
@@ -69,7 +71,7 @@ test("cache keys isolate mode, release and canonical IDs and honor price lifetim
 	assert.equal(durations.at(-1), 300);
 });
 
-test("oversized UTF-8 results are delivered intact and never cached; failures remain retryable", async () => {
+test("oversized UTF-8 results are delivered intact and stored only as a marker; failures remain retryable", async () => {
 	const { cache, entries } = memoryCache();
 	const value = { payload: "界".repeat(MAX_CACHE_BYTES) };
 	let reads = 0;
@@ -77,10 +79,20 @@ test("oversized UTF-8 results are delivered intact and never cached; failures re
 		reads++;
 		return value;
 	};
-	assert.equal(await boundedReadCache(["large"], read, false, cache), value);
-	assert.equal(await boundedReadCache(["large"], read, false, cache), value);
-	assert.equal(reads, 2);
-	assert.equal(entries.size, 0);
+	const warn = mock.method(console, "warn", () => undefined);
+	try {
+		assert.equal(await boundedReadCache(["large", "regular"], read, false, cache), value);
+		// The marker is stored (never the value), so readers go to the source instead of an old entry.
+		assert.equal(entries.size, 1);
+		assert.equal(await boundedReadCache(["large", "regular"], read, false, cache), value);
+		assert.equal(reads, 2);
+		const events = warn.mock.calls.map((call) => String(call.arguments[0]));
+		assert.ok(events.some((line) => line.includes("cache-entry-oversized") && line.includes("large:regular")));
+		assert.ok(cacheSizeReportsSince(0, "regular").some((report) => report.key === "large:regular" && report.oversized));
+	} finally {
+		warn.mock.restore();
+	}
+	entries.clear();
 	await assert.rejects(
 		boundedReadCache(
 			["failed"],
@@ -98,6 +110,42 @@ test("oversized UTF-8 results are delivered intact and never cached; failures re
 		{ data: [], updatedAt: 1 },
 	);
 	assert.equal(entries.size, 1);
+});
+
+test("a refill that outgrows the limit replaces a stale entry instead of leaving it served", async () => {
+	// A throwing callback would keep the previous entry; the marker overwrites it and readers read the source.
+	const entries = new Map<string, unknown>();
+	const cache = ((read, keys) => async () => {
+		const key = JSON.stringify(keys);
+		entries.set(key, await read()); // a stale-while-revalidate refill: the callback's result replaces the entry
+		return entries.get(key);
+	}) as typeof import("next/cache").unstable_cache;
+	const warn = mock.method(console, "warn", () => undefined);
+	try {
+		const small = { n: 1 };
+		assert.deepEqual(await boundedReadCache(["grows", "pve"], async () => small, false, cache), small);
+		const big = { payload: "x".repeat(MAX_CACHE_BYTES) };
+		assert.equal(await boundedReadCache(["grows", "pve"], async () => big, false, cache), big);
+		assert.ok(Object.values([...entries.values()][0] as object).every((value) => typeof value === "number"));
+		assert.notDeepEqual([...entries.values()][0], small);
+	} finally {
+		warn.mock.restore();
+	}
+});
+
+test("entries above the margin are reported before they hit the limit", async () => {
+	const { cache } = memoryCache();
+	const warn = mock.method(console, "warn", () => undefined);
+	try {
+		const filler = Math.ceil(MAX_CACHE_BYTES * (CACHE_SIZE_WARN_RATIO + 0.05));
+		await boundedReadCache(["near", "kord"], async () => ({ payload: "x".repeat(filler) }), false, cache);
+		await boundedReadCache(["small", "kord"], async () => ({ payload: "x" }), false, cache);
+		const lines = warn.mock.calls.map((call) => String(call.arguments[0]));
+		assert.equal(lines.filter((line) => line.includes("cache-entry-near-limit")).length, 1);
+		assert.ok(lines.some((line) => line.includes("near:kord")));
+	} finally {
+		warn.mock.restore();
+	}
 });
 
 test("compressed entries round-trip and memoized reads never keep rejections", async () => {

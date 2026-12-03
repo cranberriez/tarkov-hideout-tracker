@@ -126,7 +126,7 @@ export function SeasonMediaGallery({ media, wide }: { media: SeasonMedia[]; wide
 							}}
 							className={cn(
 								"relative aspect-video overflow-hidden rounded-sm bg-background outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring",
-								wide ? "w-14 sm:w-16" : "w-12 sm:w-10",
+								wide ? "w-25 sm:w-29" : "w-22 sm:w-18",
 								selected === index ? "ring-2 ring-brand" : "opacity-70 hover:opacity-100",
 							)}
 						>

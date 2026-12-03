@@ -14,6 +14,7 @@ import { getPostgresDb } from "@/server/postgres/connection";
 import { getCatalogVersion } from "./postgres-read";
 import { getCachedItemsByIds, getCachedStations } from "./catalog-cache";
 import { DatabaseConfigurationError } from "./errors";
+import { cachedModeRead } from "./mode-read-cache";
 
 function timestamp(value: unknown): number | null {
 	return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : null;
@@ -117,26 +118,36 @@ export async function getCompletedItemsConversionView(mode: TarkovDataMode): Pro
 	}
 }
 
+/**
+ * Catalog release and per-domain freshness, and the price update times, are two cached reads (tags
+ * catalog and prices) so a failed price read degrades to an error without being stored.
+ */
 export async function getDataStatusView(mode: TarkovDataMode): Promise<DataStatusPayload> {
-	const db = getPostgresDb();
-	const [catalog] = await db.select().from(catalogStatus).where(eq(catalogStatus.mode, mode)).limit(1);
-	if (!catalog || catalog.contentVersion <= 0)
-		throw new DatabaseConfigurationError(`PostgreSQL catalog is not ready for ${mode}. Run db:update.`);
+	const catalog = await cachedModeRead("status-catalog", mode, ["catalog", "status"], async () => {
+		const [row] = await getPostgresDb().select().from(catalogStatus).where(eq(catalogStatus.mode, mode)).limit(1);
+		if (!row || row.contentVersion <= 0)
+			throw new DatabaseConfigurationError(`PostgreSQL catalog is not ready for ${mode}. Run db:update.`);
+		return { contentVersion: row.contentVersion, sourceFreshness: (row.sourceFreshness ?? {}) as Record<string, unknown> };
+	});
 	let priceStatus: DataStatusPayload["prices"];
 	try {
-		const [prices] = await db
-			.select({ changedAt: max(itemPrices.lastChangedAt) })
-			.from(itemPrices)
-			.where(eq(itemPrices.mode, mode));
-		const [checks] = await db
-			.select({ checkedAt: max(itemPriceSync.lastCheckedAt) })
-			.from(itemPriceSync)
-			.where(eq(itemPriceSync.mode, mode));
-		priceStatus = { changedAt: timestamp(prices?.changedAt), checkedAt: timestamp(checks?.checkedAt), error: null };
+		const times = await cachedModeRead("status-prices", mode, ["prices"], async () => {
+			const db = getPostgresDb();
+			const [prices] = await db
+				.select({ changedAt: max(itemPrices.lastChangedAt) })
+				.from(itemPrices)
+				.where(eq(itemPrices.mode, mode));
+			const [checks] = await db
+				.select({ checkedAt: max(itemPriceSync.lastCheckedAt) })
+				.from(itemPriceSync)
+				.where(eq(itemPriceSync.mode, mode));
+			return { changedAt: timestamp(prices?.changedAt), checkedAt: timestamp(checks?.checkedAt) };
+		});
+		priceStatus = { ...times, error: null };
 	} catch {
 		priceStatus = { changedAt: null, checkedAt: null, error: "Price update status could not be loaded." };
 	}
-	const freshness = (catalog.sourceFreshness ?? {}) as Record<string, unknown>;
+	const freshness = catalog.sourceFreshness;
 	return {
 		mode,
 		releaseId: String(catalog.contentVersion),

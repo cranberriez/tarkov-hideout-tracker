@@ -37,24 +37,46 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | nul
 }
 
 /**
- * Latest medium/high-confidence reference levels for known item IDs. This optionally enriches
+ * Latest medium/high-confidence reference levels for known item IDs, or every item in the mode when
+ * `itemIds` is omitted. This optionally enriches
  * current prices: a missing analytics schema or failed read yields no references, never a
  * failed or altered price.
  */
 export async function readMarketReferences(
 	db: PostgresDatabase,
 	mode: TarkovDataMode,
-	itemIds: readonly string[],
+	itemIds?: readonly string[],
 ): Promise<Record<string, MarketReference>> {
-	if (!itemIds.length) return {};
 	try {
+		return await readMarketReferencesStrict(db, mode, itemIds);
+	} catch (error) {
+		console.warn(`Market references could not be read for ${mode}`, error);
+		return {};
+	}
+}
+
+/**
+ * Same read, but only a missing analytics schema degrades to no references. Any other error is rethrown, for
+ * callers that store the result: a transient failure must not be cached as "no references" (Next keeps the
+ * previous good entry when the refill throws).
+ */
+export async function readMarketReferencesStrict(
+	db: PostgresDatabase,
+	mode: TarkovDataMode,
+	itemIds?: readonly string[],
+): Promise<Record<string, MarketReference>> {
+	if (itemIds && !itemIds.length) return {};
+	try {
+		const itemFilter = itemIds
+			? sql` and item_id in (${sql.join(
+					itemIds.map((id) => sql`${id}`),
+					sql`, `,
+				)})`
+			: sql``;
 		const result = await db.execute(sql`
 			select distinct on (item_id) item_id, calculated_at, confidence, median_7d, range_low_7d, range_high_7d
 			from item_market_observations
-			where mode = ${mode} and item_id in (${sql.join(
-				itemIds.map((id) => sql`${id}`),
-				sql`, `,
-			)})
+			where mode = ${mode}${itemFilter}
 			order by item_id, calculated_at desc`);
 		const references: Record<string, MarketReference> = {};
 		for (const row of result.rows) {
@@ -69,7 +91,7 @@ export async function readMarketReferences(
 		}
 		return references;
 	} catch (error) {
-		if (!isMissingAnalyticsSchema(error)) console.warn(`Market references could not be read for ${mode}`, error);
+		if (!isMissingAnalyticsSchema(error)) throw error;
 		return {};
 	}
 }

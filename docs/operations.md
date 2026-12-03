@@ -4,8 +4,7 @@
 
 Install dependencies with pnpm install. Copy [.sample.env](../.sample.env) only when no
 local environment file already exists. The runtime and routine commands use
-PostgreSQL; production switching follows the separate
-[cutover runbook](postgresql-cutover.md).
+PostgreSQL.
 
 | Variable                       | Purpose                                                 |
 | ------------------------------ | ------------------------------------------------------- |
@@ -18,6 +17,10 @@ PostgreSQL; production switching follows the separate
 | syncEnabled                    | Companion sync tooling outside development: only `true` enables it; unset defaults to false |
 | APINATOR_KEY, APINATOR_SECRET, APINATOR_CLUSTER | Apinator app that signs Mappinator group channels (`/api/group/auth`); unset returns 503 |
 | APINATOR_GROUP_ACCESS_KEY      | Optional shared key the desktop app sends (`X-Group-Key`); empty leaves group auth open |
+| REVALIDATE_SECRET              | Shared secret for `/api/internal/revalidate` and `/api/internal/warm` (site and worker); unset: the route returns 503, the worker skips the call, and the site keeps the old short cache lifetimes (300 s prices and offers, 2 h catalog version) instead of 24 h |
+| SITE_REVALIDATE_URL            | Full URL of the site's revalidate route (`https://<site>/api/internal/revalidate`); the warm route is derived from it (`.../revalidate` becomes `.../warm`). Read by the worker and by `db:update`, `db:prices:refresh` and `db:discovery:import` when set in their environment. Not set on the site |
+| WARM_MIN_INTERVAL_MS           | Optional: minimum milliseconds between warm calls for one mode on one instance (default 30000; 0 disables the brake) |
+| MARKET_OBSERVATION_RETENTION_DAYS | Worker only, opt-in: days of superseded market observations to keep (30 recommended, minimum 14). Unset: the purge is disabled (`observations-purge-disabled` at start-up). Set it only in an environment whose database you mean to purge; each purge logs `observations-purge target=<host> retentionDays=N` first |
 | TARKOV_JSON_REQUEST_TIMEOUT_MS | Existing provider per-attempt timeout override          |
 | SEASON_PREVIEWS_DISABLED       | Only `true` turns off season link-preview images and build embeds; needs a redeploy |
 
@@ -27,25 +30,14 @@ companion polling and queued updates, and `/api/group/auth`. Otherwise the page
 and group auth endpoint return 404 and the controller stays unmounted. Disabling
 the feature preserves saved pairing and sync history.
 
-Only the optional one-time `db:discovery:export -- --turso discovery.json` command
-uses `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. These source credentials are not
-needed by PostgreSQL runtime or updates. See the [CLI guide](../db-scripts/README.md)
-for direct export and local `.db` export alternatives.
+Only the optional one-time Turso discovery export uses `TURSO_DATABASE_URL` and
+`TURSO_AUTH_TOKEN`; see the [CLI guide](../db-scripts/README.md).
 
 The [environment loader](../db-scripts/lib/config.mjs) preserves process values,
 then reads .env.local before .env. Never commit credentials. Use your provider's
 verified TLS configuration; migration/build operations do not disable certificate
-validation. Apply schema explicitly with pnpm run db:migrate. Runtime and builds
-never run migrations.
-
-Before deploying database-backed site ratings, run `pnpm run db:migrate` to apply
-[0007_feedback.sql](../db-scripts/migrations/0007_feedback.sql). It adds and seeds
-the singleton `feedback` aggregate without changing catalog or player data. The
-runtime database role needs SELECT/INSERT/UPDATE access to this table. Existing
-successful rating cookies are preserved; votes accepted by the former logging stub
-cannot be reconstructed from the new counters. Verify recorder behavior with
-`node --test --import jiti/register src/server/site-rating/record-site-rating.test.ts`;
-database cases require `TEST_DATABASE_URL` and use disposable isolated schemas.
+validation. Apply schema explicitly with pnpm run db:migrate before deploying code
+that needs it. Runtime and builds never run migrations.
 
 Run `pnpm run db:update` to bootstrap the catalog and discovery directly in PostgreSQL,
 then `pnpm run db:prices:refresh`. No SQLite backup or discovery import is required.
@@ -99,7 +91,9 @@ Set the variable to `0` or remove it, then restart the server to disable logging
 
 ### Local artwork generation
 
-`pnpm run dev` and `pnpm run build` run `pnpm run artwork:generate` first. The
+`pnpm run dev` and `pnpm run build` run `pnpm run artwork:generate` and
+[prepare-pass-solver](../scripts/prepare-pass-solver.mjs) (copies the `highs` solver
+wasm into `public/battle-pass/highs` for the Battle Pass optimizer) first. The
 [generator](../scripts/generate-artwork.mjs) reads checked-in local artwork and
 creates WebP story hover previews and battle-pass variants under
 `public/images/generated-artwork/` (ignored by Git). No external storage or image
@@ -124,6 +118,10 @@ pnpm run test:query
 pnpm run test:search
 pnpm run test:page-data
 pnpm run test:reusable-reads
+pnpm run test:recipe-reads
+pnpm run test:sync
+pnpm run test:group-auth
+pnpm run test:revalidate
 pnpm run test:postgres
 pnpm run lint
 pnpm run build
@@ -138,52 +136,11 @@ loading/error states, item details/search/profits and all three mode switches in
 the development UI. Preserve browser player storage. Report environmental blockers
 instead of resetting data or hiding unrelated failures.
 
-## Old-to-new player data test
-
-Use a separate checkout of the old release, so branch changes cannot mix source,
-dependencies or Next.js output. The migration-test checkout prepared for this
-change is based on local `main` at `a86a28e9e1f4c69668c58f2b51e2ae6c93326af4`
-(Zustand user state v15). When preparing a production cutover, select the actual
-deployed commit and record it; do not assume a moving branch still matches it.
-Install that checkout's dependencies with `pnpm install`. For the old JSON-backed build,
-run these commands in its own PowerShell terminal (no production credentials needed):
-
-```powershell
-$env:TARKOV_DATA_SOURCE = 'json'
-$env:CACHE_ENABLED = 'false'
-pnpm run dev --port 3000
-```
-
-1. Use a disposable browser profile, and keep it for the entire test. Open
-   `http://localhost:3000`. Complete setup, set several station levels, add several
-   items with both FiR and non-FiR counts, and complete a quest. Record the values.
-   Save the exact `tarkov-hideout-user-state` localStorage value as a local fixture
-   using browser developer tools. The old compact export alone cannot back up items.
-2. Close the old app's tabs, stop its server with Ctrl+C, then run
-   `pnpm run dev --port 3000` in the new checkout with its usual PostgreSQL setup.
-   Open the same origin in the same browser profile. The conversion dialog should
-   open automatically and explicitly say that quests will not be imported.
-3. Convert to PVE (or another chosen profile). Verify station levels and each
-   item's separate counts, reload, then switch through PVP/PVE/KORD. Only the
-   selected profile should contain the converted progress; quests should be fresh.
-   Check that the old storage value is byte-for-byte unchanged and the new
-   `tarkov-hideout-profiles-state` key exists.
-4. Reopen conversion from Settings and exercise the replacement warning, cancel,
-   and retry. In another disposable browser profile, repeat the first-load test
-   with dismissal, then reload: it should stay dismissed but remain available in
-   Settings. Check conversion still works if station metadata cannot load.
-5. Stop the new server, start the old one again, and verify the old progress remains
-   available. Close old tabs before switching back. New profiles should retain
-   their own progress and conversion status.
-
-The storage is localStorage, not cookies: the scheme, hostname **and port** must
-match throughout each trial. The mode cookie only steers redirects of old unprefixed URLs.
-If 3000 is occupied, use another explicit port for **both** versions. To repeat a
-first-visit test, use another disposable browser profile; do not clear real player
-storage. Automated [storage regression tests](../src/lib/stores/user-state-storage.test.ts)
-exercise serialized v15 hydration, stale flags, profile relocation, mixed saves,
-conversion, reload, mode switching, resets and write failures. If the test runner
-cannot spawn child processes, add `--experimental-test-isolation=none`.
+For a change that touches saved player data, the automated
+[storage regression tests](../src/lib/stores/user-state-storage.test.ts) cover old
+versions, profile relocation, conversion, resets and write failures. A manual
+old-to-new test must use a disposable browser profile on the same scheme, host and
+port as the old build (storage is localStorage); never clear real player storage.
 
 ## Catalog updates
 
@@ -314,11 +271,30 @@ lock and heartbeat remain refreshed during long catalog runs. `status` reports
 catalog timestamps alongside mode state. Use `pnpm run db:status` for database
 freshness and `pnpm run db:update` for an immediate manual recovery.
 
-[vercel.json](../vercel.json) has no cron schedules and the catalog cron endpoint
-is removed. Deploy the rebuilt worker first, verify `catalog-completed`, then
-deploy the website to remove its old schedule. `CRON_SECRET` is no longer needed.
-The website's catalog-version cache revalidates every two hours (plus its
-60-second process memo) to discover external commits without a callback.
+[vercel.json](../vercel.json) has no cron schedules; the worker owns scheduling.
+After each successful push, catalog pass and analysis pass the worker posts to the
+website's revalidate route (see [server read caching](data-layer.md#server-read-caching));
+without that call the site's 24-hour cache TTL is the only freshness bound.
+The worker then warms each mode once per cycle, after that cycle's revalidations; a 429 from the warm
+route (30 s per-mode brake) logs `warm-deferred` and schedules one deferred warm after its `Retry-After`.
+
+### Cache invalidation outside the worker
+
+The site keeps catalog, price and offer reads for up to 24 hours and learns about writes only through the
+revalidate call, so a write that skips it is invisible for up to a day. `db:update`,
+`db:prices:refresh` and `db:discovery:import` therefore post to the revalidate route and then the warm
+route (through the worker's [client](../market-analyzer/src/revalidate.ts), via
+[notify-site](../db-scripts/lib/notify-site.mjs)) for the modes and domains they wrote, **only when
+`SITE_REVALIDATE_URL` and `REVALIDATE_SECRET` are both in the script's environment** (`.env.local` counts, so
+a local `.env` that points at production notifies production). Without them the script logs
+`revalidate-disabled` and the change shows when the cached entries expire. A failed call is logged, never
+fails the script, and never rolls back the write. Dry runs notify nothing. Writes made any other way
+(SQL by hand, another tool) are not announced.
+
+Rollout order when enabling revalidation: first set `REVALIDATE_SECRET` and `SITE_REVALIDATE_URL` in the
+worker's environment and redeploy it, then set `REVALIDATE_SECRET` on the site. The site's secret is what
+switches its cache lifetimes from 300 s to 24 h; a site secret without a notifying worker freezes prices
+for up to 24 hours. To roll back, remove the site's secret first.
 
 ### Flea stability evidence and validation
 
@@ -384,6 +360,10 @@ Do not treat content_version as a restore point.
 Server render, route handler and action errors are logged by
 [instrumentation](../src/instrumentation.ts) as one `[server-error]` line with the
 route and digest; the digest matches the "Error reference" shown on error pages.
+
+`pnpm run trader-resets` ([script](../scripts/track-trader-resets.mjs)) is a
+long-running observer that logs trader restock times to JSON; it is research
+tooling, not part of the site.
 
 Map/quest-content utilities remain independent: pnpm run pull-map-loot-categories, quest-series-candidates and quest-data-compare. See [maps](maps.md), [quests](quests.md)
 and [data layer](data-layer.md) for their source policies.

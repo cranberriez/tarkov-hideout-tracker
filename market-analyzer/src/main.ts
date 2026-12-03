@@ -9,10 +9,12 @@ import { fetchNormalizedCatalogPrices } from "../../src/server/prices/refresh-pr
 import { fetchJsonPriceHistory } from "../../src/server/services/priceHistory";
 import { analyzeMode, seedAnalysisState } from "./analysis";
 import { PostgresAnalyticsStore } from "./analytics-store";
-import { loadConfig, parseModes, type WorkerConfig } from "./config";
+import { ALL_MODES, loadConfig, parseModes, type WorkerConfig } from "./config";
 import { flushMode } from "./flush";
 import { log, parseLogFormat, setLogFormat } from "./log";
 import { pollMode } from "./poll";
+import { loadRetention, retentionCutoff } from "./retention";
+import { catalogPassDomains, createSiteNotifier, DRAIN_TIMEOUT_MS, loadRevalidateConfig, type SiteNotifier } from "./revalidate";
 import {
 	describeRunRequest,
 	mergeRunRequests,
@@ -34,6 +36,8 @@ import {
 } from "./worker-state";
 
 const TICK_MS = 60 * 1000;
+/** A `once` run is not under a stop deadline, so it waits for the site's warm calls (route limit 60 s). */
+const ONCE_DRAIN_TIMEOUT_MS = 100 * 1000;
 /** How often a sleeping worker looks for run-now requests. */
 const REQUEST_CHECK_MS = 5 * 1000;
 const NOTHING_FORCED: ReadonlySet<Step> = new Set();
@@ -65,6 +69,22 @@ class MarketWorker {
 	private readonly forced: RunRequest = new Map();
 	private readonly priceStore = new PostgresPriceRefreshStore(getPostgresDb());
 	private readonly analyticsStore = new PostgresAnalyticsStore(getPostgresPool());
+	/** Tells the website which caches just changed; committed data never depends on it. */
+	private readonly site: SiteNotifier = createSiteNotifier(loadRevalidateConfig());
+	/** How long superseded market observations are kept (clamped to a safe minimum); null when the purge is not opted in. */
+	private readonly retention = loadRetention();
+
+	/** Requests the mode's single warm once its pending revalidations have settled. */
+	warmSite(mode: TarkovDataMode): void {
+		this.site.warmPending(mode);
+	}
+
+	/** Lets in-flight site notifications finish (including retries) before the process exits. */
+	drainNotifications(): Promise<void> {
+		// A stop has a hard deadline (Docker's grace period, then SIGKILL, which would skip releasing the state
+		// lock), so the drain is short then; a finished `once` run can wait for its warm calls.
+		return this.site.drain(this.stopping ? DRAIN_TIMEOUT_MS : ONCE_DRAIN_TIMEOUT_MS);
+	}
 
 	constructor(
 		private readonly config: WorkerConfig,
@@ -73,6 +93,7 @@ class MarketWorker {
 
 	stop() {
 		this.stopping = true;
+		this.site.stop();
 		this.wake?.();
 	}
 
@@ -190,7 +211,11 @@ class MarketWorker {
 					this.failing[mode] = { since: failure?.since ?? attemptAt, lastAttemptAt: attemptAt, error: message };
 					log("mode-error", { mode, error: message, retryInSeconds: MODE_ERROR_BACKOFF_MS / 1000 });
 				}
+				// One warm for the mode after all of this cycle's revalidations (catalog, push, analysis).
+				this.site.warmPending(mode);
 			}
+			// Modes this worker does not run (a catalog pass notifies all three) and modes skipped above.
+			this.site.warmPending();
 			this.keepStateDirectory();
 			const heartbeat: Omit<Heartbeat, "at"> = { modes: this.config.modes, failing: this.failing };
 			this.local.heartbeat(heartbeat);
@@ -220,6 +245,9 @@ class MarketWorker {
 			});
 			if (result) {
 				log("catalog-completed", result);
+				// One write covers every mode, whichever modes this worker runs.
+				const changedModes = (result as { changedModes?: readonly string[] }).changedModes;
+				for (const mode of ALL_MODES) this.site.notify(mode, catalogPassDomains(mode, changedModes));
 				for (const mode of this.config.modes) {
 					const state = this.state(mode);
 					state.eligibleAt = null;
@@ -289,6 +317,12 @@ class MarketWorker {
 						: { mode, status: result.status }),
 					durationMs: Date.now() - startedAt,
 				});
+				if (result.status === "completed") {
+					const catalogUpdated = result.summary.catalogPriceStatus === "updated";
+					// Every completed flush, changed or not: the status page's "prices checked" time moves, and
+					// the database is awake for the flush anyway.
+					this.site.notify(mode, catalogUpdated ? ["prices", "offers"] : ["prices"]);
+				}
 			} catch (error) {
 				log("flush-failed", { mode, error: describeError(error) });
 			}
@@ -325,6 +359,32 @@ class MarketWorker {
 			);
 			const { summary, ...fields } = run;
 			log("analysis", { ...fields, trend: summary.trend, confidence: summary.confidence, failed: summary.failed });
+			this.site.notify(mode, ["analytics"]);
+			await this.purgeObservations(mode);
+		}
+	}
+
+	/** Housekeeping after an analysis run; a failure is logged and never fails the run that already committed. */
+	private async purgeObservations(mode: TarkovDataMode) {
+		if (!this.retention) return;
+		const startedAt = Date.now();
+		try {
+			// Names the database this deletes from, so a worker pointed at the wrong one is visible in the log.
+			log("observations-purge", {
+				mode,
+				target: describeDatabaseTarget(process.env.DATABASE_URL),
+				retentionDays: this.retention.days,
+			});
+			const deleted = await this.analyticsStore.purgeBefore(mode, retentionCutoff(startedAt, this.retention.days));
+			log("observations-purged", {
+				mode,
+				retentionDays: this.retention.days,
+				deletedObservations: deleted.observations,
+				deletedRuns: deleted.runs,
+				durationMs: Date.now() - startedAt,
+			});
+		} catch (error) {
+			log("observations-purge-failed", { mode, error: describeError(error) });
 		}
 	}
 }
@@ -420,13 +480,18 @@ async function main() {
 			if (!(await worker.checkDatabase())) throw new Error("PostgreSQL is unreachable; see database-unreachable above");
 			const spec = specArgument(args);
 			const request = spec ? parseRunSpec(spec, config.modes) : parseRunSpec("all:all", config.modes);
-			for (const [mode, steps] of request) await worker.tick(mode, steps);
+			for (const [mode, steps] of request) {
+				await worker.tick(mode, steps);
+				// One warm per mode, after the push and analysis revalidations of this run.
+				worker.warmSite(mode);
+			}
 		} else {
 			const onStart = process.env.MARKET_RUN_ON_START?.trim();
 			if (onStart) worker.queueRun(parseRunSpec(onStart, config.modes), "MARKET_RUN_ON_START");
 			await worker.runForever();
 		}
 	} finally {
+		await worker.drainNotifications();
 		worker.releaseStateDirectory();
 		await closePostgresPool();
 	}

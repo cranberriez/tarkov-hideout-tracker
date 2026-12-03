@@ -194,6 +194,23 @@ function describe(record: LogRecord): PrettyEntry {
 				],
 			};
 		}
+		case "observations-purge":
+		case "warm-no-refills":
+		case "warm-oversized":
+		case "warm-near-limit":
+		case "revalidate-rejected":
+		case "warm-rejected":
+		case "site-notify-abandoned":
+		case "revalidate-failed":
+		case "warm-failed":
+			return {
+				level: "WARN",
+				mode,
+				message: record.event.replace(/-/g, " "),
+				details: Object.entries(f)
+					.filter(([key]) => key !== "at" && key !== "event" && key !== "mode")
+					.map(([key, value]) => `${key}: ${typeof value === "object" ? JSON.stringify(value) : text(value)}`),
+			};
 		case "state-directory-lost":
 			return {
 				level: "ERROR",

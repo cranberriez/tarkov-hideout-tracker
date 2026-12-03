@@ -1,8 +1,7 @@
 # Database tooling
 
-Runtime and routine commands use PostgreSQL domain tables. Read
-[operations](../docs/operations.md), the [agreed design](../docs/postgresql-migration.md),
-and the separate [production cutover runbook](../docs/postgresql-cutover.md).
+Runtime and routine commands use PostgreSQL domain tables. See
+[operations](../docs/operations.md) and the [data layer](../docs/data-layer.md).
 
 ## Commands
 
@@ -15,6 +14,11 @@ and the separate [production cutover runbook](../docs/postgresql-cutover.md).
 | pnpm run db:prices:refresh --concurrency 12               | Limit HTTP concurrency (1–32)                                                   |
 | pnpm run db:status                                        | Read catalog/discovery/price readiness and latest timestamps                    |
 | pnpm run db:status --storage                              | Also report PostgreSQL relation sizes                                           |
+
+`db:update`, `db:prices:refresh` and `db:discovery:import` also ask the website to refresh its caches when
+SITE_REVALIDATE_URL and REVALIDATE_SECRET are set in their environment (see
+[operations](../docs/operations.md#cache-invalidation-outside-the-worker)); without them the site shows the
+change only when its cached entries expire, up to 24 hours.
 
 DATABASE_URL is required. DATABASE_MIGRATION_URL optionally selects a direct
 migration connection. Process environment wins over .env.local, which wins over

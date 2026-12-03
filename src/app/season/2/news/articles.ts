@@ -47,6 +47,47 @@ const announcementSource = { label: "Tarkov on X", href: seasonTwoAnnouncement.u
 
 export const SEASON_TWO_NEWS: SeasonNewsArticle[] = [
 	{
+		id: "untar-preview-dec-2",
+		date: "2026-12-02",
+		title: "#untarcontrol",
+		sources: [nikita("2128142641980178730")],
+		media: [
+			image(
+				"https://pbs.twimg.com/amplify_video_thumb/2128142591447236609/img/3-3nrsLEQVOjZiac.jpg",
+				"UNTAR Control teaser still",
+			),
+		],
+	},
+	{
+		id: "untar-banner-dec-1",
+		date: "2026-12-01",
+		title: "#untarcontrol",
+		sources: [nikita("2127787747394158721")],
+		media: photos("In-game Season 2 banner preview", "HYdrrNwWQAAuZvI"),
+	},
+	{
+		id: "untar-device-dec-1",
+		date: "2026-12-01",
+		title: "#untarcontrol",
+		sources: [nikita("2127728467127025837")],
+		media: photos("UNTAR Control device preview", "HYc1wAqXwAA0tba"),
+	},
+	{
+		id: "nikita-preview-roundup-nov-30",
+		date: "2026-11-30",
+		title: "Nikita’s Nov. 28–30 previews",
+		sources: [
+			nikita("2126936704837689628", "Nov. 28 screenshot on X"),
+			nikita("2127026519734202649", "Nov. 29 screenshots on X"),
+			nikita("2127330802069561639", "Nov. 30 UNTAR screenshots on X"),
+		],
+		media: [
+			...photos("Nov. 28 gameplay screenshot", "HYRlqOwW0AA56TL"),
+			...photos("Nov. 29 weather screenshot", "HYS3ESZWYAAvevf", "HYS3F_5WoAIvtut"),
+			...photos("Nov. 30 UNTAR screenshot", "HYXL_u7WAAAOzth", "HYXMByTX0AApkWF"),
+		],
+	},
+	{
 		id: "end-of-the-line-nov-28",
 		date: "2026-11-28",
 		title: "End of the Line: Four new screenshots",

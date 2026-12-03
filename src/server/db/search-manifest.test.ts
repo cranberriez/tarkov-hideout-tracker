@@ -41,6 +41,8 @@ const { getItemsByIds, getQuests, getRecipes, getStations, getTraders } =
 const { readSearchManifest } = await jiti.import<typeof import("./search-manifest")>("./search-manifest.ts");
 const { searchItems } = await jiti.import<typeof import("../queries/searchItems")>("../queries/searchItems.ts");
 const { getItemRelationsView, getItemUsageView } = await jiti.import<typeof import("./item-views")>("./item-views.ts");
+const { overrideDataCacheForTests, evictMemoizedReads } =
+	await jiti.import<typeof import("./read-cache")>("./read-cache.ts");
 
 const modeList = ["regular", "pve", "pvp-season"] as const;
 const modeNames = { regular: "Standard", pve: "PvE Name", "pvp-season": "Season Name" };
@@ -56,6 +58,10 @@ test(
 		const g = globalThis as typeof globalThis & { __tarkovPostgresDb?: typeof db };
 		const oldDb = g.__tarkovPostgresDb;
 		g.__tarkovPostgresDb = db;
+		// Outside a Next server `unstable_cache` has no incremental cache; read through to PostgreSQL instead.
+		overrideDataCacheForTests(
+			((read: () => Promise<unknown>) => read) as unknown as typeof import("next/cache").unstable_cache,
+		);
 		try {
 			await db
 				.insert(items)
@@ -198,7 +204,7 @@ test(
 				})),
 			);
 			const relationPayload = {
-				item: null,
+				item: { id: "item-stable-1", name: "Standard", normalizedName: "standard" },
 				relatedItems: [],
 				unresolvedItemIds: [],
 				hideoutRequirements: [],
@@ -337,6 +343,9 @@ test(
 					],
 				})
 				.where(and(eq(itemPrices.itemId, "item-stable-1"), eq(itemPrices.mode, "regular")));
+			// Offers and the versioned trader/quest entries are memoized per instance until the memo lifetime ends;
+			// drop them so the rows inserted above are read (the content version stays unchanged).
+			evictMemoizedReads(() => true);
 			const refreshedUsage = await getItemUsageView("regular", "item-stable-1", false);
 			assert.equal(
 				refreshedUsage.items[0].buyFromTrader?.[0]?.price,
@@ -369,6 +378,7 @@ test(
 				DatabaseTransientReadError,
 			);
 		} finally {
+			overrideDataCacheForTests();
 			if (oldDb) g.__tarkovPostgresDb = oldDb;
 			else delete g.__tarkovPostgresDb;
 			await fixture.close();
