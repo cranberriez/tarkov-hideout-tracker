@@ -20,6 +20,8 @@ export async function notifySite(projectRoot, jiti, updates) {
 		);
 		const notifier = createSiteNotifier(loadRevalidateConfig());
 		for (const { mode, domains } of updates) notifier.notify(mode, domains);
+		// One warm per mode, after all of its revalidate calls.
+		notifier.warmPending();
 		// A warm call can take up to a minute; wait for them like a finished worker `once` run does.
 		await notifier.drain(100_000);
 	} catch (error) {

@@ -374,6 +374,12 @@ them, so shutdown stays inside Docker's 60 s grace period and releases the state
 and `REVALIDATE_SECRET` are both set. After a successful revalidate it calls
 [POST /api/internal/warm](../src/app/api/internal/warm/route.ts) `{ mode }` (same header and
 secret, URL derived from `SITE_REVALIDATE_URL`; one warm at a time, same retries), described below.
+The warm is once per mode per cycle, not per revalidate: `notify` only revalidates, and the worker
+requests the mode's warm (`warmPending`) after its tick, so catalog, push and analysis revalidations of
+one cycle share it (the warm waits for that mode's in-flight revalidates and is skipped when none
+succeeded). A 429 from the warm route (it warmed that mode within the brake interval) is not an error and
+not retried like one: the worker logs `warm-deferred` and schedules exactly one deferred warm after the
+route's `Retry-After` (plus 1 s; 30 s when absent). The `warm-rejected` secret hint is only for 401 and 400.
 
 The market, Higher or Lower, Trader Alibi and data-status reads each cache their existing SQL result
 as one entry per mode through [cachedModeRead](../src/server/db/mode-read-cache.ts) (gzip, with a
@@ -406,7 +412,7 @@ best-effort: a failed read refills on its first visitor, as without it. It impor
 logs `work-store-missing` (and returns `waited: false`) when the store or its API is gone, and
 [warm-caches.test.ts](../src/server/db/warm-caches.test.ts) fails on a Next upgrade that moves the export.
 The warm route accepts one warm per mode per instance every 30 s (`WARM_MIN_INTERVAL_MS`, 429 otherwise),
-a brake on a looping caller.
+a brake on a looping caller, and answers with a `Retry-After` header.
 
 ### Item image links
 

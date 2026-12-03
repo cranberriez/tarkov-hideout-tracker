@@ -37,7 +37,13 @@ export async function POST(request: Request) {
 
 	const now = Date.now();
 	const wait = (lastWarmStartedAt.get(mode) ?? -Infinity) + minIntervalMs() - now;
-	if (wait > 0) return reply(429, { error: "too-frequent", retryAfterSeconds: Math.ceil(wait / 1000) });
+	if (wait > 0) {
+		// The worker defers its one retry by this long instead of guessing the brake interval.
+		const retryAfterSeconds = Math.ceil(wait / 1000);
+		const refused = reply(429, { error: "too-frequent", retryAfterSeconds });
+		refused.headers.set("Retry-After", String(retryAfterSeconds));
+		return refused;
+	}
 	lastWarmStartedAt.set(mode, now);
 
 	const { warmModeCaches } = await import("@/server/db/warm-caches");

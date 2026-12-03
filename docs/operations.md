@@ -274,6 +274,8 @@ After each successful push, catalog pass and analysis pass the worker posts to t
 website's revalidate route (see [server read caching](data-layer.md#server-read-caching));
 without that call the site's 24-hour cache TTL is the only freshness bound.
 
+The worker then warms each mode once per cycle, after that cycle's revalidations; a 429 from the warm
+route (30 s per-mode brake) logs `warm-deferred` and schedules one deferred warm after its `Retry-After`.
 ### Cache invalidation outside the worker
 
 The site keeps catalog, price and offer reads for up to 24 hours and learns about writes only through the

@@ -68,8 +68,17 @@ export interface NotifierDependencies {
 export const DRAIN_TIMEOUT_MS = 15_000;
 
 export interface SiteNotifier {
-	/** Fire-and-forget: never throws and never delays the caller. */
+	/**
+	 * Fire-and-forget revalidate call: never throws and never delays the caller. It does not warm; the mode's
+	 * single warm for the cycle is requested with `warmPending` once the cycle's notifications are all sent.
+	 */
 	notify(mode: TarkovDataMode, domains: readonly RevalidateDomain[]): void;
+	/**
+	 * Fire-and-forget: asks for one warm per mode (every mode when omitted) that had a revalidate succeed since
+	 * its last warm. It runs after that mode's in-flight revalidates settle, so one warm covers a whole cycle's
+	 * push, catalog and analysis revalidations. Never throws.
+	 */
+	warmPending(mode?: TarkovDataMode): void;
 	/** Stops scheduling retries; a call already on the wire still finishes (bounded by `drain`). */
 	stop(): void;
 	/**
@@ -77,6 +86,22 @@ export interface SiteNotifier {
 	 * whatever is still running is aborted and logged. Never rejects.
 	 */
 	drain(timeoutMs?: number): Promise<void>;
+}
+
+/** Used when a 429 carries no usable `Retry-After`; the warm route's default minimum interval. */
+export const DEFAULT_WARM_BRAKE_MS = 30_000;
+/** Added to the advertised wait so the deferred warm lands after the brake, not on its edge. */
+const BRAKE_MARGIN_MS = 1_000;
+
+/** The wait a 429 asks for: `Retry-After` seconds, then the body's `retryAfterSeconds`, then the route default. */
+async function brakeIntervalMs(response: Response): Promise<number> {
+	const header = Number(response.headers.get("retry-after"));
+	if (response.headers.get("retry-after")?.trim() && Number.isFinite(header) && header >= 0) return header * 1000;
+	const body = (await response.json().catch(() => null)) as { retryAfterSeconds?: unknown } | null;
+	const seconds = Number(body?.retryAfterSeconds);
+	return typeof body?.retryAfterSeconds === "number" && Number.isFinite(seconds) && seconds >= 0
+		? seconds * 1000
+		: DEFAULT_WARM_BRAKE_MS;
 }
 
 /** 4xx never succeeds on retry (bad secret, bad body, rate limit); 503 `unavailable` is the site's secret unset. */
@@ -102,7 +127,7 @@ export function createSiteNotifier(
 		log("revalidate-disabled", {
 			hint: "Set SITE_REVALIDATE_URL and REVALIDATE_SECRET to refresh site caches after pushes.",
 		});
-		return { notify: () => undefined, stop: () => undefined, drain: async () => undefined };
+		return { notify: () => undefined, warmPending: () => undefined, stop: () => undefined, drain: async () => undefined };
 	}
 	const send = dependencies.fetch ?? fetch;
 	const sleep = dependencies.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
@@ -122,6 +147,7 @@ export function createSiteNotifier(
 		mode: TarkovDataMode,
 		payload: Record<string, unknown>,
 		fields: Record<string, unknown>,
+		deferral: { deferMs?: number } = {},
 	): Promise<boolean> {
 		for (let attempt = 0; ; attempt++) {
 			let failure: string;
@@ -138,13 +164,21 @@ export function createSiteNotifier(
 					return true;
 				}
 				failure = `HTTP ${response.status}`;
+				if (name === "warm" && response.status === 429) {
+					// Not an error: the site warmed this mode moments ago. The caller schedules one deferred warm.
+					deferral.deferMs = (await brakeIntervalMs(response)) + BRAKE_MARGIN_MS;
+					log("warm-deferred", { mode, error: failure, hint: "Warmed recently, deferred.", retryInMs: deferral.deferMs });
+					return false;
+				}
 				if (await isPermanentFailure(response)) {
 					// Logged once: retrying a rejected secret or an unconfigured site only repeats the same answer.
 					log(`${name}-rejected`, {
 						mode,
 						...fields,
 						error: failure,
-						hint: "Not retried; check REVALIDATE_SECRET on both sides.",
+						...(response.status === 401 || response.status === 400
+							? { hint: "Not retried; check REVALIDATE_SECRET on both sides." }
+							: { hint: "Not retried." }),
 					});
 					return false;
 				}
@@ -174,28 +208,69 @@ export function createSiteNotifier(
 	/** Warm calls run one at a time (a catalog pass notifies all three modes) and one per mode at a time. */
 	let warmChain: Promise<void> = Promise.resolve();
 	const warmQueued = new Set<TarkovDataMode>();
-	function queueWarm(mode: TarkovDataMode): Promise<void> {
+	/** Modes with a successful revalidate not yet followed by a warm. */
+	const needsWarm = new Set<TarkovDataMode>();
+	/** Revalidate calls in flight, per mode, so a warm waits for the whole burst. */
+	const revalidating = new Map<TarkovDataMode, Set<Promise<void>>>();
+
+	function queueWarm(mode: TarkovDataMode, allowDefer = true): Promise<void> {
 		if (warmQueued.has(mode)) return warmChain;
 		warmQueued.add(mode);
 		warmChain = warmChain.then(async () => {
 			warmQueued.delete(mode);
-			await call("warm", config!.warmUrl, WARM_TIMEOUT_MS, mode, {}, {});
+			const deferral: { deferMs?: number } = {};
+			await call("warm", config!.warmUrl, WARM_TIMEOUT_MS, mode, {}, {}, deferral);
+			if (deferral.deferMs !== undefined) {
+				if (allowDefer) track(deferWarm(mode, deferral.deferMs));
+				else log("warm-deferred-gave-up", { mode, hint: "The deferred warm was also refused; a visitor will refill." });
+			}
 		});
 		return warmChain;
 	}
 
+	/** Exactly one deferred warm after the brake interval; it is not deferred again. */
+	async function deferWarm(mode: TarkovDataMode, ms: number): Promise<void> {
+		const waited = await Promise.race([sleep(ms).then(() => "slept" as const), stopRequested, aborted]);
+		if (waited !== "slept") {
+			log("warm-failed", { mode, error: "deferred warm cancelled", stopping: true });
+			return;
+		}
+		await queueWarm(mode, false);
+	}
+
+	function track(job: Promise<void>): void {
+		const tracked: Promise<void> = job
+			.catch((error) => log("site-notify-failed", { error: String(error) }))
+			.finally(() => pending.delete(tracked));
+		pending.add(tracked);
+	}
+
 	async function post(mode: TarkovDataMode, domains: readonly RevalidateDomain[]): Promise<void> {
 		// Warming before the entries are marked stale would refill nothing, so it only follows a success.
-		if (await call("revalidate", config!.url, REQUEST_TIMEOUT_MS, mode, { domains }, { domains }))
-			await queueWarm(mode);
+		if (await call("revalidate", config!.url, REQUEST_TIMEOUT_MS, mode, { domains }, { domains })) needsWarm.add(mode);
+	}
+
+	async function warmWhenSettled(mode: TarkovDataMode): Promise<void> {
+		await Promise.allSettled([...(revalidating.get(mode) ?? [])]);
+		if (needsWarm.delete(mode)) await queueWarm(mode);
 	}
 
 	return {
 		notify(mode, domains) {
+			const jobs = revalidating.get(mode) ?? new Set<Promise<void>>();
+			revalidating.set(mode, jobs);
 			const job = post(mode, domains)
 				.catch((error) => log("revalidate-failed", { mode, domains, error: String(error) }))
-				.finally(() => pending.delete(job));
+				.finally(() => {
+					pending.delete(job);
+					jobs.delete(job);
+				});
 			pending.add(job);
+			jobs.add(job);
+		},
+		warmPending(mode) {
+			for (const target of mode ? [mode] : [...new Set([...revalidating.keys(), ...needsWarm])])
+				track(warmWhenSettled(target));
 		},
 		stop() {
 			stopped = true;
@@ -206,13 +281,16 @@ export function createSiteNotifier(
 			const timeout = new Promise<"timeout">((resolve) => {
 				timer = setTimeout(() => resolve("timeout"), timeoutMs);
 			});
-			const settled = Promise.allSettled([...pending]);
+			// A deferred warm is added while the drain waits, so wait until nothing is left.
+			const settled = (async () => {
+				while (pending.size) await Promise.allSettled([...pending]);
+			})();
 			const outcome = await Promise.race([settled, timeout]);
 			clearTimeout(timer);
 			if (outcome === "timeout") {
 				log("site-notify-abandoned", { inFlight: pending.size, afterMs: timeoutMs });
 				abort.abort();
-				await Promise.allSettled([...pending]);
+				while (pending.size) await Promise.allSettled([...pending]);
 			}
 		},
 	};

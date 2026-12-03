@@ -51,6 +51,7 @@ test("revalidation posts the mode and domains with the secret, retries three tim
 		}) as typeof fetch,
 	});
 	notifier.notify("pvp-season", ["prices", "offers"]);
+	notifier.warmPending("pvp-season");
 	await notifier.drain();
 	assert.equal(seen.length, 4, "two failures, a success, then the warm call");
 	assert.deepEqual(seen[0], {
@@ -66,6 +67,7 @@ test("revalidation posts the mode and domains with the secret, retries three tim
 	delays.length = 0;
 	failuresLeft = Infinity;
 	notifier.notify("regular", ["analytics"]);
+	notifier.warmPending();
 	await notifier.drain();
 	assert.equal(seen.length, 4);
 	assert.ok(seen.every((call) => call.url === config.url));
@@ -93,6 +95,7 @@ test("warming follows a successful revalidate, is serialized, retried like it, a
 	});
 	// notify returns at once; a catalog pass notifies several modes together.
 	for (const mode of ["pvp-season", "regular", "pve"] as const) notifier.notify(mode, ["prices"]);
+	notifier.warmPending();
 	await notifier.drain();
 	assert.equal(overlapped, false, "one warm at a time");
 	assert.deepEqual(seen.filter((entry) => entry.startsWith("warm")).sort(), [
@@ -108,6 +111,7 @@ test("warming follows a successful revalidate, is serialized, retried like it, a
 	delays.length = 0;
 	warmFailures = Infinity;
 	notifier.notify("pve", ["analytics"]);
+	notifier.warmPending("pve");
 	await notifier.drain();
 	assert.equal(seen.filter((entry) => entry === "warm:pve").length, 4);
 	assert.equal(delays.length, 3);
@@ -117,9 +121,78 @@ test("warming follows a successful revalidate, is serialized, retried like it, a
 	warmFailures = 0;
 	notifier.notify("regular", ["prices"]);
 	notifier.notify("regular", ["analytics"]);
+	notifier.warmPending("regular");
+	notifier.warmPending("regular");
 	await notifier.drain();
 	assert.equal(seen.filter((entry) => entry === "revalidate:regular").length, 2);
 	assert.equal(seen.filter((entry) => entry === "warm:regular").length, 1, "one warm serves both notifications");
+});
+
+test("push then analysis in one cycle gives exactly one warm, made after both revalidates", async () => {
+	const seen: string[] = [];
+	const notifier = createSiteNotifier(config, {
+		fetch: (async (url: string, init: RequestInit) => {
+			const body = JSON.parse(String(init.body)) as { mode: string; domains?: string[] };
+			seen.push(url === config.warmUrl ? `warm:${body.mode}` : `revalidate:${body.mode}:${body.domains?.join("+")}`);
+			if (url === config.url) await new Promise((resolve) => setTimeout(resolve, 5));
+			return new Response("{}", { status: 200 });
+		}) as typeof fetch,
+	});
+	notifier.notify("pve", ["prices", "offers"]);
+	notifier.notify("pve", ["analytics"]);
+	notifier.warmPending("pve"); // requested while both revalidates are still in flight
+	await notifier.drain();
+	assert.deepEqual(seen.slice(0, 2).sort(), ["revalidate:pve:analytics", "revalidate:pve:prices+offers"]);
+	assert.deepEqual(seen.slice(2), ["warm:pve"]);
+
+	// Nothing revalidated since that warm: asking again does not call the site.
+	seen.length = 0;
+	notifier.warmPending();
+	await notifier.drain();
+	assert.deepEqual(seen, []);
+});
+
+test("a 429 from the warm route gets exactly one deferred warm after its Retry-After, then no more", async () => {
+	for (const [answers, expectedWarms, expectedWait] of [
+		[[429, 200], 2, 4_000 + 1_000],
+		[[429, 429, 200], 2, 4_000 + 1_000],
+	] as const) {
+		const seen: string[] = [];
+		const delays: number[] = [];
+		let warmCalls = 0;
+		const notifier = createSiteNotifier(config, {
+			sleep: async (ms) => void delays.push(ms),
+			fetch: (async (url: string) => {
+				if (url !== config.warmUrl) return new Response("{}", { status: 200 });
+				seen.push("warm");
+				const status = answers[warmCalls++];
+				return status === 429
+					? new Response(JSON.stringify({ error: "too-frequent" }), { status, headers: { "Retry-After": "4" } })
+					: new Response("{}", { status: 200 });
+			}) as typeof fetch,
+		});
+		notifier.notify("pve", ["prices"]);
+		notifier.warmPending("pve");
+		await notifier.drain();
+		assert.equal(seen.length, expectedWarms, "the refused warm and one deferred retry, never a third");
+		assert.deepEqual(delays, [expectedWait], "no retry-loop sleeps: one wait of Retry-After plus the margin");
+	}
+
+	// No Retry-After header: the body's retryAfterSeconds, then the route's default.
+	for (const [response, wait] of [
+		[() => Response.json({ retryAfterSeconds: 7 }, { status: 429 }), 8_000],
+		[() => new Response(null, { status: 429 }), 31_000],
+	] as const) {
+		const delays: number[] = [];
+		const notifier = createSiteNotifier(config, {
+			sleep: async (ms) => void delays.push(ms),
+			fetch: (async (url: string) => (url === config.warmUrl ? response() : new Response("{}"))) as typeof fetch,
+		});
+		notifier.notify("regular", ["analytics"]);
+		notifier.warmPending("regular");
+		await notifier.drain();
+		assert.deepEqual(delays, [wait]);
+	}
 });
 
 test("a catalog pass sends the catalog domain only for modes whose content changed", () => {

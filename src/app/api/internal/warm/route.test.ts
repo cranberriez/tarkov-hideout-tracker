@@ -73,6 +73,7 @@ test("a second warm for the same mode inside the minimum interval is turned away
 	assert.equal(first.status, 200);
 	const second = await post(JSON.stringify({ mode: "pvp-season" }), "s3cret");
 	assert.equal(second.status, 429);
+	assert.ok(Number(second.headers.get("retry-after")) > 0);
 	assert.ok(((await second.json()) as { retryAfterSeconds: number }).retryAfterSeconds > 0);
 	assert.equal(
 		(await post(JSON.stringify({ mode: "pve" }), "s3cret")).status,

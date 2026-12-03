@@ -74,6 +74,11 @@ class MarketWorker {
 	/** How long superseded market observations are kept; clamped to a safe minimum and logged when it was. */
 	private readonly retention = loadRetention();
 
+	/** Requests the mode's single warm once its pending revalidations have settled. */
+	warmSite(mode: TarkovDataMode): void {
+		this.site.warmPending(mode);
+	}
+
 	/** Lets in-flight site notifications finish (including retries) before the process exits. */
 	drainNotifications(): Promise<void> {
 		// A stop has a hard deadline (Docker's grace period, then SIGKILL, which would skip releasing the state
@@ -206,7 +211,11 @@ class MarketWorker {
 					this.failing[mode] = { since: failure?.since ?? attemptAt, lastAttemptAt: attemptAt, error: message };
 					log("mode-error", { mode, error: message, retryInSeconds: MODE_ERROR_BACKOFF_MS / 1000 });
 				}
+				// One warm for the mode after all of this cycle's revalidations (catalog, push, analysis).
+				this.site.warmPending(mode);
 			}
+			// Modes this worker does not run (a catalog pass notifies all three) and modes skipped above.
+			this.site.warmPending();
 			this.keepStateDirectory();
 			const heartbeat: Omit<Heartbeat, "at"> = { modes: this.config.modes, failing: this.failing };
 			this.local.heartbeat(heartbeat);
@@ -464,7 +473,11 @@ async function main() {
 			if (!(await worker.checkDatabase())) throw new Error("PostgreSQL is unreachable; see database-unreachable above");
 			const spec = specArgument(args);
 			const request = spec ? parseRunSpec(spec, config.modes) : parseRunSpec("all:all", config.modes);
-			for (const [mode, steps] of request) await worker.tick(mode, steps);
+			for (const [mode, steps] of request) {
+				await worker.tick(mode, steps);
+				// One warm per mode, after the push and analysis revalidations of this run.
+				worker.warmSite(mode);
+			}
 		} else {
 			const onStart = process.env.MARKET_RUN_ON_START?.trim();
 			if (onStart) worker.queueRun(parseRunSpec(onStart, config.modes), "MARKET_RUN_ON_START");
