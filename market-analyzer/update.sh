@@ -13,7 +13,7 @@ revision() {
 }
 
 before=$(revision)
-compose pull --quiet market-analyzer
+out=$(compose pull --quiet market-analyzer 2>&1) || { echo "$out"; exit 1; }
 # Recreates only when the pulled image differs from the running one; SIGTERM lets a flush finish.
 out=$(compose up -d market-analyzer 2>&1) || { echo "$out"; exit 1; }
 after=$(revision)
