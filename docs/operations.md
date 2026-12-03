@@ -121,6 +121,7 @@ pnpm run test:reusable-reads
 pnpm run test:recipe-reads
 pnpm run test:sync
 pnpm run test:group-auth
+pnpm run test:revalidate
 pnpm run test:postgres
 pnpm run lint
 pnpm run build
