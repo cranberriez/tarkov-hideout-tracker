@@ -1,6 +1,21 @@
 name: Publish market analyzer
 
+# Publishes the worker image when code it builds from changes on development. The VPS pulls
+# `:development` on a timer (market-analyzer/update.sh), so a merge here deploys the worker.
 on:
+  push:
+    branches: [development]
+    paths:
+      - market-analyzer/**
+      - src/server/**
+      - src/lib/**
+      - src/types/**
+      - db-scripts/lib/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - tsconfig.json
+      - .github/workflows/publish-market-analyzer.yml
   workflow_dispatch:
 
 permissions:
@@ -12,14 +27,41 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  test:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - name: Check out development
         uses: actions/checkout@v4
         with:
-          ref: development
+          ref: ${{ github.event_name == 'push' && github.sha || 'development' }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile --ignore-scripts
+          npm ci --prefix market-analyzer --no-audit --no-fund
+
+      - name: Typecheck worker
+        run: pnpm exec tsc --noEmit -p market-analyzer
+
+      - name: Test worker
+        run: pnpm -C market-analyzer run test
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out development
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || 'development' }}
           persist-credentials: false
 
       - name: Resolve image and source revision
@@ -28,11 +70,6 @@ jobs:
         run: |
           echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/tarkov-market-analyzer" >> "$GITHUB_OUTPUT"
           echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-      - name: Set up ARM emulation
-        uses: docker/setup-qemu-action@v3
-        with:
-          platforms: arm64
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -49,7 +86,7 @@ jobs:
         with:
           context: .
           file: market-analyzer/Dockerfile
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           push: true
           tags: |
             ${{ steps.image.outputs.name }}:development
