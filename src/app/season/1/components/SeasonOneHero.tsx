@@ -8,7 +8,7 @@ import { SeasonBannerTitle, SeasonBannerTransition } from "../../components/Seas
 
 /** Season 1 page hero: live until KORD's configured end, then ended. */
 export function SeasonOneHero() {
-	const live = useCurrentSeason().id === "season-1";
+	const live = useCurrentSeason()?.id === "season-1";
 	const { bannerUrl, description, endsAt, startsOn } = SEASONS[0];
 	return (
 		<SeasonBannerTransition seasonId="season-1">

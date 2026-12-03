@@ -133,14 +133,15 @@ separate from progression backups and Settings resets.
 
 ### Companion sync
 
-[CompanionSyncController](../src/features/sync/CompanionSyncController.tsx) polls the paired Mappinator app (see [sync-model](../src/features/sync/sync-model.ts) and [actions](../src/features/sync/companion-actions.ts)) and writes quest completion only through `applyQuestCompletionChange` on the **active** profile; polling never calls `setGameMode`/`selectSeason` and never touches the user store keys. The one exception is the corner notice for a live raid starting (`loading`): its **Go to map** button, on press only, switches to the raid's profile via `switchToProfile` (never for a KORD season that is not activated) and opens that map unless it is already showing; nothing switches profile or map automatically. The `/sync` connection card shows the same action as a banner while a raid is in progress ([useRaidMapAction](../src/features/sync/useRaidMapAction.ts)). A poll that throws is shown on that card (`syncError`) and retried, never ending polling. The session-only store also keeps a short position trail (newest 20, reset when a raid starts loading) that the Maps explorer draws, plus the latest group member positions (`group`, never persisted). Live completed/failed events whose mode maps (exactly, no PVP fallback) to the active profile apply immediately with an undo record; events for another profile wait in `pending` and apply when that profile becomes active. Events recovered from history go to `review` for explicit Apply/Dismiss on `/sync`. Every quest and raid event becomes one deduped feed entry (accepted and raid events are `info`, never applied); applied entries of one change share a batch, and Undo flips the whole batch. Handled event IDs (newest 2000 per profile) make replays idempotent, and the cursor advances only after the batch is stored. Disconnect clears the connection, cursor and queues but keeps handled IDs, the feed and batches (waiting/review entries become dismissed). Undo restores the exact prior completed/failed booleans and is available only while that profile is active.
+[CompanionSyncController](../src/features/sync/CompanionSyncController.tsx) polls the paired Mappinator app (see [sync-model](../src/features/sync/sync-model.ts) and [actions](../src/features/sync/companion-actions.ts)) and writes quest completion only through `applyQuestCompletionChange` on the **active** profile; polling never calls `setGameMode`/`selectSeason` and never touches the user store keys. The one exception is the corner notice for a live raid starting (`loading`): its **Go to map** button, on press only, switches to the raid's profile via `switchToProfile` (never for a KORD season that is not activated) and opens that map unless it is already showing; nothing switches profile or map automatically. The `/sync` connection card shows the same action as a banner while a raid is in progress ([useRaidMapAction](../src/features/sync/useRaidMapAction.ts)). A poll that throws is shown on that card (`syncError`) and retried, never ending polling. The session-only store also keeps a short position trail (newest 20, reset when a raid starts loading) that the Maps explorer draws, plus the latest group member positions (`group`, never persisted). Live completed/failed events whose mode maps (exactly, no PVP fallback) to the active profile apply immediately with an undo record; events for another profile wait in `pending` and apply when that profile becomes active. Events recovered from history go to `review` for explicit Apply/Dismiss on `/sync`. Every quest and raid event becomes one deduped feed entry (accepted and raid events are `info`, never applied); applied entries of one change share a batch, and Undo flips the whole batch. Seasonal events are routed to a season by event time (`getScheduledSeason` at the event's timestamp), so events stamped in the gap between seasons count as unknown mode. Handled event IDs (newest 2000 per profile) make replays idempotent, and the cursor advances only after the batch is stored. Disconnect clears the connection, cursor and queues but keeps handled IDs, the feed and batches (waiting/review entries become dismissed). Undo restores the exact prior completed/failed booleans and is available only while that profile is active.
 
 ### Seasonal activation and history
 
-[seasons.ts](../src/lib/cfg/seasons.ts) owns stable IDs, names, colors, end dates
-and seasonal crafting rules. The end date controls availability only: crossing
-it never activates a character or clears progress. The registry order determines
-the next season. A null end date means there is no scheduled end.
+[seasons.ts](../src/lib/cfg/seasons.ts) owns stable IDs, names, colors, season
+dates and seasonal crafting rules. Availability begins at the configured start
+and ends at the configured end. An unknown start leaves the season unavailable
+even when the previous season has ended. Date changes never activate a character
+or clear progress.
 
 The v26 user-store migration assigns the existing KORD character to `season-1`,
 retaining every profile field and the legacy conversion snapshot. Activation
@@ -150,10 +151,10 @@ it. Selection and all normal progress actions synchronize the active projection
 and the matching seasonal profile. Storage failure during activation restores
 the previous in-memory state and reports the error.
 
-The three primary choices are PVE, PVP and the currently available season.
+The primary choices are PVE, PVP and a seasonal character while a season is available.
 **View past** replaces them with saved seasonal characters; **View current**
 returns to the primary list. Past characters stay editable. A banner on an old
-seasonal character offers Activate or Switch to the current season. Availability
+seasonal character offers Activate or Switch while a season is available. Availability
 refreshes on focus and periodically while the page remains open.
 
 Season 2 is named **UNTAR** (title "Season 2 UNTAR Control") with a deep blue
@@ -202,7 +203,8 @@ profile and the URL in step without overwriting progress:
   the active profile follows it through `setGameMode`, the same save/load switch as
   the profile menu. A KORD URL with no seasonal character switches nothing; a banner
   offers to start the current season's character (explicit `activateSeason`) or to
-  view the active mode's page instead.
+  view the active mode's page instead. In the gap between seasons no season is current,
+  so the banner has no activate button and only offers the active mode's page.
 - **The active profile changes while the URL stays** (profile menu, setup, quest
   import, another tab's storage event): the page navigates to the same path in the
   new mode. Callers that switch and navigate themselves (the raid notice's map

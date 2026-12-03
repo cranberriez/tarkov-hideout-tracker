@@ -1,4 +1,4 @@
-import { getCurrentSeason, type SeasonId } from "@/lib/cfg/seasons";
+import { getScheduledSeason, type SeasonId } from "@/lib/cfg/seasons";
 import type { GameMode } from "@/lib/game-mode";
 import { useCompanionSyncStore } from "@/lib/stores/useCompanionSyncStore";
 import { useUserStore } from "@/lib/stores/useUserStore";
@@ -62,10 +62,10 @@ function applyToActiveProfile(profile: ProfileKey, items: readonly PendingQuestE
 
 function processSyncResponse(response: SyncResponse): void {
 	const store = syncStore();
-	const currentSeasonId = getCurrentSeason().id;
-	const routed = routeEvents(response.events, { handled: store.handled, currentSeasonId });
+	const seasonIdAt = (timestamp: string) => getScheduledSeason(Date.parse(timestamp))?.id ?? null;
+	const routed = routeEvents(response.events, { handled: store.handled, seasonIdAt });
 	const entries = buildFeedEntries(response.events, {
-		currentSeasonId,
+		seasonIdAt,
 		receivedAt: new Date().toISOString(),
 		knownIds: new Set(store.feed.map((entry) => entry.id)),
 		handled: store.handled,

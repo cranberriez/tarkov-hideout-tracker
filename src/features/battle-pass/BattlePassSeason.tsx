@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useContext, useMemo, type ReactNode, type CSSProperties } from "react";
 import { useUserStore } from "@/lib/stores/useUserStore";
-import { getSeason, SEASONS, type SeasonId } from "@/lib/cfg/seasons";
+import { FIRST_SEASON_ID, getSeason, SEASONS, type SeasonId } from "@/lib/cfg/seasons";
 import { useCurrentSeason } from "@/features/seasons/useCurrentSeason";
 import { getBattlePassData, type BattlePassData } from "@/lib/battle-pass-seasons";
 import { useStoredProfitValue } from "@/features/profit-pages/useStoredProfitValue";
@@ -45,7 +45,7 @@ export function BattlePassSeason({
 	const mode = useUserStore((state) => state.gameMode);
 	const selected = useUserStore((state) => state.selectedSeasonId);
 	const current = useCurrentSeason();
-	const resolved = seasonId ?? (mode === "KORD" ? selected : current.id);
+	const resolved = seasonId ?? (mode === "KORD" ? selected : (current?.id ?? FIRST_SEASON_ID));
 	const { data, save } = useSeasonSave(resolved);
 	const season = getSeason(resolved);
 	return (

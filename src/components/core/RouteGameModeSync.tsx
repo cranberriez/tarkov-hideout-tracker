@@ -7,13 +7,15 @@ import { Layers } from "lucide-react";
 import { switchModeHref } from "@/lib/entity-routes";
 import { GAME_MODE_CONFIG, type GameMode } from "@/lib/game-mode";
 import { getCurrentSeason } from "@/lib/cfg/seasons";
+import { useCurrentSeason } from "@/features/seasons/useCurrentSeason";
 import { useUserStoreHydrated } from "@/lib/query/game-data";
 import { useUserStore } from "@/lib/stores/useUserStore";
 
 /** KORD can only become active once a seasonal character exists; activation stays an explicit action. */
 function canFollowRoute(mode: GameMode, state: ReturnType<typeof useUserStore.getState>) {
 	if (mode !== "KORD") return true;
-	return !!(state.seasonalProfiles[getCurrentSeason().id] ?? state.seasonalProfiles[state.selectedSeasonId]);
+	const current = getCurrentSeason();
+	return !!((current && state.seasonalProfiles[current.id]) ?? state.seasonalProfiles[state.selectedSeasonId]);
 }
 
 /** Set by callers that switch profile and navigate themselves, so the sync does not navigate a second time. */
@@ -40,6 +42,7 @@ export function RouteGameModeSync({ mode }: { mode: GameMode }) {
 	const router = useRouter();
 	const pathname = usePathname();
 	const canFollow = useUserStore((state) => canFollowRoute(mode, state));
+	const season = useCurrentSeason();
 	const previous = useRef<{ route: GameMode; store: GameMode } | null>(null);
 
 	useEffect(() => {
@@ -64,15 +67,14 @@ export function RouteGameModeSync({ mode }: { mode: GameMode }) {
 	}, [hydrated, mode, storeMode, router, pathname]);
 
 	if (!hydrated || storeMode === mode || canFollow) return null;
-	const season = getCurrentSeason();
 	return (
 		<aside aria-label="Game mode" className="border-b border-brand/25 bg-brand/10">
 			<div className="container mx-auto flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6">
 				<div className="flex items-start gap-2 text-sm text-foreground sm:items-center">
 					<Layers aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand sm:mt-0" />
 					<p className="leading-5">
-						<span className="font-semibold">This page shows {GAME_MODE_CONFIG[mode].label} data.</span> You
-						don&apos;t have a {season.name} character yet.
+						<span className="font-semibold">This page shows {GAME_MODE_CONFIG[mode].label} data.</span>{" "}
+						{season ? `You don't have a ${season.name} character yet.` : "PvP Season is between seasons."}
 					</p>
 				</div>
 				<div className="ml-6 flex shrink-0 items-center gap-2 sm:ml-0">
@@ -82,13 +84,15 @@ export function RouteGameModeSync({ mode }: { mode: GameMode }) {
 					>
 						View {GAME_MODE_CONFIG[storeMode].label} instead
 					</Link>
-					<button
-						type="button"
-						onClick={() => useUserStore.getState().activateSeason()}
-						className="rounded bg-brand px-2.5 py-1 text-xs font-semibold text-inverse transition-colors hover:bg-brand-hover"
-					>
-						Start {season.name} character
-					</button>
+					{season && (
+						<button
+							type="button"
+							onClick={() => useUserStore.getState().activateSeason(season.id)}
+							className="rounded bg-brand px-2.5 py-1 text-xs font-semibold text-inverse transition-colors hover:bg-brand-hover"
+						>
+							Start {season.name} character
+						</button>
+					)}
 				</div>
 			</div>
 		</aside>

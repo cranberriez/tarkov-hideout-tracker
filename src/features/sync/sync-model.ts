@@ -32,10 +32,10 @@ export interface QuestChangeArgs {
 }
 
 /** Exact match only: unknown modes must never fall back to PVP. */
-export function profileForMode(mode: string | null | undefined, currentSeasonId: string): ProfileKey | null {
+export function profileForMode(mode: string | null | undefined, currentSeasonId: string | null): ProfileKey | null {
 	if (mode === "regular") return "PVP";
 	if (mode === "pve") return "PVE";
-	if (mode === "pvp-season") return `KORD:${currentSeasonId}`;
+	if (mode === "pvp-season" && currentSeasonId) return `KORD:${currentSeasonId}`;
 	return null;
 }
 
@@ -55,7 +55,7 @@ export interface RoutedEvents {
 
 export function routeEvents(
 	events: readonly CompanionEvent[],
-	options: { handled: Record<ProfileKey, readonly string[]>; currentSeasonId: string },
+	options: { handled: Record<ProfileKey, readonly string[]>; seasonIdAt: (timestamp: string) => string | null },
 ): RoutedEvents {
 	const result: RoutedEvents = { live: {}, review: {}, unknownMode: 0 };
 	const seen = new Set<string>();
@@ -63,7 +63,7 @@ export function routeEvents(
 	for (const event of events) {
 		if (event.kind !== "quest") continue;
 		if (event.action !== "completed" && event.action !== "failed") continue;
-		const profile = profileForMode(event.mode, options.currentSeasonId);
+		const profile = profileForMode(event.mode, options.seasonIdAt(event.at));
 		if (!profile) {
 			result.unknownMode += 1;
 			continue;
@@ -192,7 +192,7 @@ export function dataModeForProfile(profile: ProfileKey): TarkovJsonGameMode {
 export function buildFeedEntries(
 	events: readonly CompanionEvent[],
 	options: {
-		currentSeasonId: string;
+		seasonIdAt: (timestamp: string) => string | null;
 		receivedAt: string;
 		knownIds: ReadonlySet<string>;
 		handled: Record<ProfileKey, readonly string[]>;
@@ -211,7 +211,7 @@ export function buildFeedEntries(
 		)
 			continue;
 		if (options.knownIds.has(event.id) || seen.has(event.id)) continue;
-		const profile = profileForMode(event.mode, options.currentSeasonId);
+		const profile = profileForMode(event.mode, options.seasonIdAt(event.at));
 		const base = { id: event.id, at: event.at, receivedAt: options.receivedAt, profile, recovered: event.recovered };
 		if (event.kind === "raid") {
 			seen.add(event.id);

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { SEASON_TWO_LINKS } from "../season-links";
 import { RemoteImage } from "./RemoteImage";
 import { SeasonBannerTitle, SeasonBannerTransition } from "./SeasonBanner";
+import { SeasonLaunchDate } from "./SeasonLaunchDate";
 
 const calendarDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 
@@ -17,9 +18,12 @@ export function SeasonList() {
 
 	return (
 		<ul className="space-y-6">
+			{!currentSeason && (
+				<li className="text-sm text-muted-foreground">PvP Season is unavailable between seasons.</li>
+			)}
 			{[...SEASONS].reverse().map((season) => {
 				const isKord = season.id === "season-1";
-				const active = isKord && currentSeason.id === season.id;
+				const active = currentSeason?.id === season.id;
 				const quickLinks = season.id === "season-2" ? SEASON_TWO_LINKS : null;
 				const href = seasonPath(season.id);
 
@@ -50,16 +54,16 @@ export function SeasonList() {
 									</span>
 									<SeasonBannerTitle seasonId={season.id} as="h2" id={`${season.id}-card-title`} />
 									<p className="text-sm">{season.description}</p>
-									<p className={cn("whitespace-nowrap text-sm", isKord ? "text-kord-ink/70" : "text-untar-ink/70")}>
+									<p className={cn("text-sm", isKord ? "text-kord-ink/70" : "text-untar-ink/70")}>
 										{isKord ? (
-											<time dateTime={season.startsOn}>{calendarDate.format(new Date(season.startsOn))}</time>
-										) : (
 											<>
-												~<LocalDateTime timestamp={season.estimatedStartsAt} dateOnly />
+												<time dateTime={season.startsOn}>{calendarDate.format(new Date(season.startsOn))}</time>
+												{" – "}
+												<LocalDateTime timestamp={season.endsAt} dateOnly />
 											</>
+										) : (
+											<SeasonLaunchDate season={season} dateOnly />
 										)}
-										{" – "}
-										{season.endsAt === null ? "TBD" : <LocalDateTime timestamp={season.endsAt} dateOnly />}
 									</p>
 									{!quickLinks && (
 										<span

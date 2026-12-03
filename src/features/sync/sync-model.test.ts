@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getScheduledSeason } from "../../lib/cfg/seasons";
 import type { CompanionEvent } from "./companion-contract";
 import {
 	activeProfileKey,
@@ -40,9 +41,24 @@ test("profileForMode maps exactly and never falls back to PVP", () => {
 	assert.equal(profileForMode("regular", "season-1"), "PVP");
 	assert.equal(profileForMode("pve", "season-1"), "PVE");
 	assert.equal(profileForMode("pvp-season", "season-2"), "KORD:season-2");
+	assert.equal(profileForMode("pvp-season", null), null);
+	assert.equal(profileForMode("regular", null), "PVP");
 	for (const mode of [null, undefined, "", "PVE", "pvp", "kord", "other"]) {
 		assert.equal(profileForMode(mode, "season-1"), null);
 	}
+});
+
+test("sync routes recovered seasonal progress by event date across the gap", () => {
+	const routed = routeEvents(
+		[
+			{ ...quest("old", "q1", "completed", "pvp-season", true), at: "2026-12-07T08:59:59Z" },
+			{ ...quest("gap", "q2", "completed", "pvp-season"), at: "2026-12-07T09:00:00Z" },
+		],
+		{ handled: {}, seasonIdAt: (timestamp) => getScheduledSeason(Date.parse(timestamp))?.id ?? null },
+	);
+	assert.deepEqual(routed.review["KORD:season-1"].map(({ id }) => id), ["old"]);
+	assert.deepEqual(routed.live, {});
+	assert.equal(routed.unknownMode, 1);
 });
 
 test("activeProfileKey uses the selected season for KORD", () => {
@@ -63,7 +79,7 @@ test("routeEvents skips handled ids, splits recovered, counts unknown modes, ign
 		quest("g", "q7", "completed", "pvp-season"),
 		{ kind: "raid", seq: ++seq, id: "r", at: "", recovered: false, mode: "pve", phase: "ended", map: null },
 	];
-	const routed = routeEvents(events, { handled: { PVE: ["b"] }, currentSeasonId: "season-1" });
+	const routed = routeEvents(events, { handled: { PVE: ["b"] }, seasonIdAt: () => "season-1" });
 	assert.deepEqual(
 		routed.live.PVE?.map((e) => e.id),
 		["a"],
@@ -118,7 +134,7 @@ test("addHandled keeps the newest 2000 and dedupes", () => {
 });
 
 const feedOptions = (overrides: Partial<Parameters<typeof buildFeedEntries>[1]> = {}) => ({
-	currentSeasonId: "season-1",
+	seasonIdAt: () => "season-1",
 	receivedAt: "2026-01-01T00:00:10Z",
 	knownIds: new Set<string>(),
 	handled: {},

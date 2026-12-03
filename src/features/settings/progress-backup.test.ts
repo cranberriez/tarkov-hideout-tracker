@@ -1,6 +1,6 @@
 import "./progress-backup-test-storage";
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import { createJSONStorage } from "zustand/middleware";
 import { useUserStore, USER_STORE_STORAGE_KEY } from "../../lib/stores/useUserStore";
 import { useKappaStore, KAPPA_STORE_STORAGE_KEY } from "../../lib/stores/useKappaStore";
@@ -43,7 +43,18 @@ function setup() {
 	};
 }
 
-test("stale first activation reuses a character saved by another tab and explicit reset deletes archives", () => {
+function enableSecondSeason(t: TestContext) {
+	const key = "NEXT_PUBLIC_SEASON_OVERRIDE";
+	const saved = process.env[key];
+	t.after(() => {
+		if (saved === undefined) delete process.env[key];
+		else process.env[key] = saved;
+	});
+	process.env[key] = "season-2";
+}
+
+test("stale first activation reuses a character saved by another tab and explicit reset deletes archives", (t) => {
+	enableSecondSeason(t);
 	const { storage } = setup();
 	useUserStore.persist.setOptions({ storage: createJSONStorage(() => createUserStateStorage(storage)) });
 	useUserStore.getState().setGameMode("KORD");
@@ -246,7 +257,7 @@ test("rolls back all writes and in-memory progression if any owner fails to save
 	}
 });
 
-test("season activation preserves archives, manually selects characters, and round-trips season backups", async () => {
+test("season activation preserves archives, manually selects characters, and round-trips season backups", async (t) => {
 	const { storage } = setup();
 	const before = Date.UTC(2026, 11, 7);
 	const after = Date.UTC(2026, 11, 8);
@@ -254,7 +265,10 @@ test("season activation preserves archives, manually selects characters, and rou
 	useUserStore.getState().setPlayerLevel(44);
 	useUserStore.getState().addItemCounts("old-item", 12, 3);
 	assert.throws(() => useUserStore.getState().activateSeason("season-2", before));
+	assert.throws(() => useUserStore.getState().activateSeason("season-2", after), /not currently available/);
+	assert.throws(() => useUserStore.getState().activateSeason(undefined, after), /not currently available/);
 	assert.equal(useUserStore.getState().selectedSeasonId, "season-1");
+	enableSecondSeason(t);
 	useUserStore.getState().activateSeason("season-2", after);
 	assert.equal(useUserStore.getState().playerLevel, 1);
 	assert.equal(useUserStore.getState().seasonalProfiles["season-1"].playerLevel, 44);
@@ -290,7 +304,8 @@ test("season activation preserves archives, manually selects characters, and rou
 	assert.equal(useKappaStore.getState().completedItemsByMode["KORD:season-2"]!["second-kappa"], true);
 });
 
-test("v25 KORD migration retains progress and activation rolls back storage failures", async () => {
+test("v25 KORD migration retains progress and activation rolls back storage failures", async (t) => {
+	enableSecondSeason(t);
 	const { storage, failOnce } = setup();
 	useUserStore.getState().setGameMode("KORD");
 	useUserStore.getState().setPlayerLevel(39);
@@ -327,4 +342,18 @@ test("v19 through v25 migrate existing KORD inventory into season1 without creat
 		assert.equal(state.seasonalProfiles["season-1"].completedRequirements["stable-requirement"], true);
 		assert.equal(state.seasonalProfiles["season-2"], undefined);
 	}
+});
+
+test("setup creates the current season's character and refuses KORD in the gap", async (t) => {
+	setup();
+	const inGap = Date.UTC(2026, 11, 8);
+	const draft = { gameMode: "KORD" as const, gameEdition: "Edge of Darkness" as never, editionBonusesAppliedFor: null, stationLevels: {} };
+	assert.throws(() => useUserStore.getState().completeSetup(draft, inGap), /not currently available/);
+	assert.equal(useUserStore.getState().seasonalProfiles["season-2"], undefined);
+	enableSecondSeason(t);
+	useUserStore.getState().completeSetup(draft, inGap);
+	const state = useUserStore.getState();
+	assert.equal(state.selectedSeasonId, "season-2");
+	assert.equal(state.seasonalProfiles["season-2"].hasCompletedSetup, true);
+	assert.equal(state.seasonalProfiles["season-1"].hasCompletedSetup, false);
 });

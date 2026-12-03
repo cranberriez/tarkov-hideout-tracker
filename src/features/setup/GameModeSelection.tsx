@@ -1,8 +1,8 @@
 "use client";
 
-import { GAME_MODES, useUserStore, type GameMode } from "@/lib/stores/useUserStore";
-
-import { getSeason } from "@/lib/cfg/seasons";
+import { useEffect } from "react";
+import { GAME_MODES, type GameMode } from "@/lib/stores/useUserStore";
+import { useCurrentSeason } from "@/features/seasons/useCurrentSeason";
 
 interface GameModeSelectionProps {
 	selected: GameMode;
@@ -11,7 +11,12 @@ interface GameModeSelectionProps {
 }
 
 export function GameModeSelection({ selected, onSelect }: GameModeSelectionProps) {
-	const seasonId = useUserStore((state) => state.selectedSeasonId);
+	const season = useCurrentSeason();
+
+	// KORD is only offered while a season is available; never leave it selected in the gap.
+	useEffect(() => {
+		if (!season && selected === "KORD") onSelect("PVP");
+	}, [season, selected, onSelect]);
 
 	return (
 		<div className="flex flex-col gap-4">
@@ -22,7 +27,7 @@ export function GameModeSelection({ selected, onSelect }: GameModeSelectionProps
 			</div>
 
 			<div className="flex flex-col sm:flex-row gap-3">
-				{GAME_MODES.map((mode) => {
+				{GAME_MODES.filter((mode) => mode !== "KORD" || season).map((mode) => {
 					const isSelected = selected === mode;
 
 					return (
@@ -43,7 +48,7 @@ export function GameModeSelection({ selected, onSelect }: GameModeSelectionProps
 
                             `}
 						>
-							{mode === "KORD" ? getSeason(seasonId).name : mode}
+							{mode === "KORD" && season ? season.name : mode}
 						</button>
 					);
 				})}
