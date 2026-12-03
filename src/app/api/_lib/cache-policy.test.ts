@@ -83,11 +83,30 @@ test("partial, error and invalid outcomes are never shared-cached unless an entr
 	}
 });
 
-test("station recipes and unpriced profit share the page-data lifetime with background revalidation", () => {
-	for (const id of ["page-data/station:recipes", "page-data/profit:unpriced"] as const) {
-		assert.equal(cacheControl(id, "complete"), "public, max-age=300, s-maxage=3600, stale-while-revalidate=3600");
-		assert.equal(cacheControl(id, "partial"), "no-store");
-		assert.equal(cacheControl(id, "error"), "no-store");
+test("every complete answer is shared-cached, or its entry says why not", () => {
+	// Surfaces a new or changed route that leaves a cacheable answer as a function run on every request.
+	const uncached = (Object.entries(ROUTE_CACHE_POLICY) as [keyof typeof ROUTE_CACHE_POLICY, { uncachedBecause?: string }][])
+		.filter(([id]) => !/^public\b/.test(cacheControl(id, "complete")))
+		.filter(([, entry]) => !entry.uncachedBecause || entry.uncachedBecause.length < 10)
+		.map(([id]) => id);
+	assert.deepEqual(uncached, []);
+	// And the reverse: a stated reason on a publicly cached entry is stale.
+	for (const [id, entry] of Object.entries(ROUTE_CACHE_POLICY) as [keyof typeof ROUTE_CACHE_POLICY, { uncachedBecause?: string }][]) {
+		if (entry.uncachedBecause) assert.doesNotMatch(cacheControl(id, "complete"), /^public\b/, `${id} is cached but says why not`);
+	}
+});
+
+test("catalog-keyed page data refreshes in the background instead of blocking after the CDN hour", () => {
+	// Page data whose only volatile input is trader offers (prices load separately) changes rarely, so the
+	// first request after the hour should get the cached copy while the CDN refreshes it.
+	const catalogKeyed = (Object.entries(ROUTE_CACHE_POLICY) as [keyof typeof ROUTE_CACHE_POLICY, { domains: readonly string[] }][])
+		.filter(([id]) => id.startsWith("page-data/"))
+		.filter(([, entry]) => entry.domains.every((domain) => domain === "catalog" || domain === "offers"));
+	assert.ok(catalogKeyed.length >= 8);
+	for (const [id] of catalogKeyed) {
+		assert.match(cacheControl(id, "complete"), /s-maxage=3600, stale-while-revalidate=3600$/, id);
+		assert.equal(cacheControl(id, "partial"), "no-store", id);
+		assert.equal(cacheControl(id, "error"), "no-store", id);
 	}
 	assert.equal(cacheControl("page-data/profit:priced", "complete"), "public, max-age=300, s-maxage=300");
 });

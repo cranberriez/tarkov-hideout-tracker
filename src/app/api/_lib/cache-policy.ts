@@ -79,6 +79,11 @@ type RoutePolicy = {
 	domains: readonly Domain[];
 	/** Also pin the CDN-specific headers to the same value (the CDN then ignores Cache-Control). */
 	pinCdn?: boolean;
+	/**
+	 * Required when a complete answer is not publicly cacheable: why it must stay out of shared caches.
+	 * The architecture test fails on an entry that leaves its complete answer uncached without one.
+	 */
+	uncachedBecause?: string;
 } & Partial<Record<CacheOutcome, Preset>>;
 
 function policy(entry: RoutePolicy): RoutePolicy {
@@ -90,12 +95,12 @@ export const ROUTE_CACHE_POLICY = {
 	"page-data/hideout": policy({
 		reason: "Catalog payload with trader offers; the CDN hour bounds how long a worker update goes unseen.",
 		domains: ["catalog", "offers"],
-		complete: "publicCdnHour",
+		complete: "publicCdnHourRevalidate",
 	}),
 	"page-data/station": policy({
 		reason: "Station levels and requirements: catalog-keyed with embedded offers, so the CDN hour bounds staleness.",
 		domains: ["catalog", "offers"],
-		complete: "publicCdnHour",
+		complete: "publicCdnHourRevalidate",
 	}),
 	"page-data/station:recipes": policy({
 		reason:
@@ -106,22 +111,22 @@ export const ROUTE_CACHE_POLICY = {
 	"page-data/items": policy({
 		reason: "Item checklist: catalog-keyed with embedded offers; prices load separately.",
 		domains: ["catalog", "offers"],
-		complete: "publicCdnHour",
+		complete: "publicCdnHourRevalidate",
 	}),
 	"page-data/kappa": policy({
 		reason: "Kappa checklist: catalog-keyed with embedded offers; prices load separately.",
 		domains: ["catalog", "offers"],
-		complete: "publicCdnHour",
+		complete: "publicCdnHourRevalidate",
 	}),
 	"page-data/quests": policy({
 		reason: "Quest index: catalog-keyed, no prices or offers.",
 		domains: ["catalog"],
-		complete: "publicCdnHour",
+		complete: "publicCdnHourRevalidate",
 	}),
 	"page-data/uploader": policy({
 		reason: "Station requirements and compact quests: catalog-keyed, no prices or offers. Errors never reach the CDN.",
 		domains: ["catalog"],
-		complete: "publicCdnHour",
+		complete: "publicCdnHourRevalidate",
 	}),
 	"page-data/profit:unpriced": policy({
 		reason:
@@ -147,7 +152,7 @@ export const ROUTE_CACHE_POLICY = {
 	"page-data/games/trader-alibi": policy({
 		reason: "Catalog and trader offers only; the CDN hour bounds how long a worker update goes unseen.",
 		domains: ["catalog", "offers"],
-		complete: "publicCdnHour",
+		complete: "publicCdnHourRevalidate",
 	}),
 
 	// --- Item routes ---
@@ -188,6 +193,7 @@ export const ROUTE_CACHE_POLICY = {
 		reason: "Free-text query: an unbounded key space and cheap per call, so no shared cache.",
 		domains: ["catalog"],
 		complete: "privateNoStore",
+		uncachedBecause: "free-text queries are an unbounded key space; each call is a cheap indexed read",
 	}),
 
 	// --- Quests, search, status, conversion ---
@@ -243,11 +249,13 @@ export const ROUTE_CACHE_POLICY = {
 		reason: "Link-preview HTML behind a User-Agent rewrite of a public URL: browser only, a shared entry would reach people.",
 		domains: ["none"],
 		complete: "privateBrowserHour",
+		uncachedBecause: "the response is chosen by User-Agent behind a public URL; a shared copy would reach people",
 	}),
 	"proxy/legacy-redirect": policy({
 		reason: "Redirect target depends on the mode cookie, so neither browsers nor the CDN may keep it.",
 		domains: ["player"],
 		complete: "privateNoStore",
+		uncachedBecause: "the redirect depends on the visitor's mode cookie",
 	}),
 
 	// --- Private and worker-only ---
@@ -255,6 +263,7 @@ export const ROUTE_CACHE_POLICY = {
 		reason: "Access-key gated group sign-in; never publicly cached.",
 		domains: ["player"],
 		complete: "privateNoStore",
+		uncachedBecause: "group credentials and player data",
 		invalid: "privateNoStore",
 		error: "privateNoStore",
 		notFound: "privateNoStore",
@@ -262,10 +271,12 @@ export const ROUTE_CACHE_POLICY = {
 	"internal/revalidate": policy({
 		reason: "Worker-called invalidation; every reply is no-store.",
 		domains: ["none"],
+		uncachedBecause: "an authenticated worker command, not a read",
 	}),
 	"internal/warm": policy({
 		reason: "Worker-called cache warm; every reply is no-store.",
 		domains: ["none"],
+		uncachedBecause: "an authenticated worker command, not a read",
 	}),
 } as const satisfies Record<string, RoutePolicy>;
 

@@ -193,11 +193,11 @@ for the browser. The bounded `/api/page-data/*` routes capture the current datab
 revision internally and support whole-payload refetches. Both profit lists and
 Craft Planner share one `recipes-crafts-barters` cache entry. Complete unpriced
 API responses are publicly cached for 300 seconds in browsers and 3600 seconds
-on the CDN, with mode isolated in the URL. The station recipes view
-(`/api/page-data/station?view=recipes`) and unpriced profit data add one hour of
-`stale-while-revalidate`: their catalog inputs are version-keyed and trader offers
-are the only volatile input, so a repeat view should be a CDN hit, not a function
-run. Compatibility profit requests that
+on the CDN, with mode isolated in the URL. Catalog-keyed page data (hideout, station,
+station recipes, items, kappa, quests, uploader, trader-alibi and unpriced profit) adds one
+hour of `stale-while-revalidate`: catalog inputs are version-keyed and trader offers are
+the only volatile input, so the first request after the hour gets the cached copy while the
+CDN refreshes it. Compatibility profit requests that
 include prices use 300 seconds for both. Partial responses and HTTP errors use
 `no-store`. Every response's headers come from the [route cache policy](#route-cache-policy). Initial server-page HTML/RSC payloads are separate ISR responses per URL mode
 (see [architecture](architecture.md#mode-scoped-routes)); they prefetch the same
@@ -447,7 +447,7 @@ parameter parsing, database error responses, and the
 | [search](../src/app/api/items/search/route.ts)                                                                                                                   | Mode and `q` up to 80 characters, normalized for matching; 10 results by default or 50 with `limit=50`; `private, no-store`                                                       |
 | [status](../src/app/api/data/status/route.ts)                                                                                                                    | Mode/release identity, hideout/item/quest/craft/barter release freshness, and independent mutable-price change/check timestamps; browser 30s, CDN 60s                             |
 | [legacy-profile conversion](../src/app/api/conversion/legacy-profile/route.ts), [completed-items conversion](../src/app/api/conversion/completed-items/route.ts) | Bounded conversion support through [shared-api-data](../src/server/db/shared-api-data.ts); complete: browser 300s, CDN 3600s; errors: no-store                                    |
-| [page data](../src/app/api/page-data/)                                                                                                                           | Mode-specific Hideout, Items, Quests, Kappa, Market, and shared Profit payloads; complete unpriced: browser 300s, CDN 3600s (station recipes and unpriced profit also `stale-while-revalidate=3600`); priced profit: 300s/300s; partial/error: `no-store` |
+| [page data](../src/app/api/page-data/)                                                                                                                           | Mode-specific Hideout, Items, Quests, Kappa, Market, and shared Profit payloads; complete unpriced: browser 300s, CDN 3600s (catalog-keyed page data also `stale-while-revalidate=3600`); priced profit: 300s/300s; partial/error: `no-store` |
 | [map APIs](../src/app/api/maps/)                                                                                                                                 | Per-map marker data for the maps explorer; see [maps](maps.md)                                                                                    |
 
 Complete item-view responses use the same browser 300s / CDN 3600s policy as page data, which embeds the same hourly-refreshed trader offers; the item-detail queries expose their
@@ -501,7 +501,8 @@ are never publicly cached.
 
 [cache-policy.test.ts](../src/app/api/_lib/cache-policy.test.ts) (run by `test:architecture`) fails on a
 route handler that does not use the registry, a raw `Cache-Control` / `s-maxage` string anywhere else in
-`src`, a registry entry nothing uses, and an ID that is not registered.
+`src`, a registry entry nothing uses, an ID that is not registered, a complete answer left uncached without an
+`uncachedBecause` reason, and catalog-keyed page data without background revalidation.
 
 ## Prices, history, and freshness
 
