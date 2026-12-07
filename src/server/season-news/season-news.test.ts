@@ -227,11 +227,15 @@ test(
 				(await import("drizzle-orm")).eq(postgresSchema.seasonNewsEntries.id, "broken"),
 			);
 
-			const ids = async (env: Record<string, string>) =>
-				(await read.readVisibleEntries("season-2-news", db, env)).map((item) => item.id);
+			const ids = async (env: Record<string, string>, selected?: readonly string[]) =>
+				(await read.readVisibleEntries("season-2-news", db, env, selected)).map((item) => item.id);
 			assert.deepEqual(await ids({ NODE_ENV: "production" }), ["preview-two"]);
 			assert.deepEqual(await ids({ NODE_ENV: "development", VERCEL: "1" }), ["preview-two"]);
 			assert.deepEqual((await ids({ NODE_ENV: "development" })).sort(), ["preview-one", "preview-two"]);
+			assert.deepEqual(await ids({ NODE_ENV: "development" }, ["preview-one", "draft-one"]), ["preview-one"]);
+			assert.deepEqual(await ids({ NODE_ENV: "production" }, ["preview-one"]), []);
+			assert.deepEqual(await ids({ NODE_ENV: "production" }, ["preview-one", "preview-two"]), ["preview-two"]);
+			assert.deepEqual(await ids({ NODE_ENV: "development" }, []), []);
 
 			// A published entry is locked against agent edits.
 			const locked = await api.patchEntryRequest(request("/", "PATCH", AGENT, { body: newsBody }), "preview-two", ctx);

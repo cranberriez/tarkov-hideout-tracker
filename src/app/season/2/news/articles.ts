@@ -57,9 +57,10 @@ export const SEASON_TWO_NEWS: SeasonNewsArticle[] = [
 		title: "#untarcontrol",
 		sources: [nikita("2128142641980178730")],
 		media: [
-			image(
+			clip(
+				"UNTAR Control teaser",
+				"https://video.twimg.com/amplify_video/2128142591447236609/vid/avc1/1280x720/M_2NXVzSTEX1pcVE.mp4?tag=29",
 				"https://pbs.twimg.com/amplify_video_thumb/2128142591447236609/img/3-3nrsLEQVOjZiac.jpg",
-				"UNTAR Control teaser still",
 			),
 		],
 	},
@@ -153,12 +154,12 @@ export const SEASON_TWO_NEWS: SeasonNewsArticle[] = [
 		media: [
 			clip(
 				"Developer short 1",
-				nikita("2123688248513900725").href,
+				"https://video.twimg.com/amplify_video/2123687847601283072/vid/avc1/720x1280/ihe0WI7BjDlh7sJk.mp4?tag=29",
 				"https://pbs.twimg.com/amplify_video_thumb/2123687847601283072/img/xK4bpAqR3GIzlJDG.jpg",
 			),
 			clip(
 				"Developer short 2",
-				nikita("2123861004492931454").href,
+				"https://video.twimg.com/amplify_video/2123860686983815168/vid/avc1/720x1280/hLmRwOx5MxXqVxka.mp4?tag=29",
 				"https://pbs.twimg.com/amplify_video_thumb/2123860686983815168/img/56mvVFHqfSd-nR8x.jpg",
 			),
 		],
@@ -266,7 +267,7 @@ export const SEASON_TWO_NEWS: SeasonNewsArticle[] = [
 		media: [
 			clip(
 				"End of the Line work-in-progress teaser",
-				tarkov("2052797826996859035").href,
+				"https://video.twimg.com/amplify_video/2052797594615607300/vid/avc1/1280x720/amVbWI2DfSzhoqk6.mp4?tag=27",
 				"https://pbs.twimg.com/amplify_video_thumb/2052797594615607300/img/DHUERSppsSbM4ZbU.jpg",
 			),
 		],

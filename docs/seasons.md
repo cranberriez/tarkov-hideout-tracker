@@ -14,6 +14,10 @@ and seasonal [profile activation](user-state.md#seasonal-activation-and-history)
 | `/season/2/news` | [Season 2 news](../src/app/season/2/news/page.tsx): official announcements and developer previews with source links, static plus stored entries ([data layer](data-layer.md)) |
 | `/season/preview/end-of-the-line` | [End of the Line preview](../src/app/season/preview/end-of-the-line/page.tsx) from [preview data](../src/app/season/preview/end-of-the-line/end-of-the-line-page.json) |
 
+The [End of the Line news links](../src/app/season/end-of-the-line-links.ts) point to dated
+archive updates and select newer posts by ID. Newer posts use the same news entry and
+visibility status on both pages.
+
 The [season layout](../src/app/season/layout.tsx) supplies its own lightweight navbar, and
 [HideOnSeasonPages](../src/components/core/HideOnSeasonPages.tsx) skips tracker navigation,
 the seasonal banner, game-mode sync, setup and global modals under `/season`. The mobile menu

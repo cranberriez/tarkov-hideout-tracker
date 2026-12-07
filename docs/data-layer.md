@@ -26,8 +26,10 @@ Season news and preview entries live in `season_news_entries`
 (`season-2-news` or `preview:<slug>`), `status` (`draft | preview | published | hidden`) and a `body`
 that the per-feed [schemas](../src/server/season-news/schemas.ts) validate on every write. The schemas
 mirror the shapes the existing renderers take, and URLs are allowlisted by host (images
-`pbs.twimg.com`, direct video `video.twimg.com`, sources `x.com`, `twitter.com`, `t.me`), so a stored
-entry renders through the unchanged components. The table is not mode-scoped. Rules:
+`pbs.twimg.com`, direct video `video.twimg.com`, sources `x.com`, `twitter.com`, `t.me`).
+For inline playback, put the direct CDN MP4 URL in the video item's `href` and keep the original
+social post in `sources` for attribution. The [news page](../src/app/season/2/news/page.tsx)
+omits referrers because the video CDN rejects localhost referrers. The table is not mode-scoped. Rules:
 
 - Only a local development server (`NODE_ENV=development` and no `VERCEL`,
   [access.ts](../src/server/season-news/access.ts)) can author or show unpublished entries. The

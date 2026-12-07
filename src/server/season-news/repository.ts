@@ -64,10 +64,11 @@ export async function readFeedEntries(
 	db: PostgresDatabase,
 	feed: string,
 	statuses: readonly NewsStatus[],
+	ids?: readonly string[],
 ): Promise<NewsEntryRow[]> {
 	return db
 		.select()
 		.from(seasonNewsEntries)
-		.where(and(eq(seasonNewsEntries.feed, feed), inArray(seasonNewsEntries.status, [...statuses])))
+		.where(and(eq(seasonNewsEntries.feed, feed), inArray(seasonNewsEntries.status, statuses), ids && inArray(seasonNewsEntries.id, ids)))
 		.orderBy(desc(seasonNewsEntries.date), asc(seasonNewsEntries.id));
 }
