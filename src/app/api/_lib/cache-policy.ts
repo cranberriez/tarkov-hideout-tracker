@@ -273,6 +273,16 @@ export const ROUTE_CACHE_POLICY = {
 		domains: ["none"],
 		uncachedBecause: "an authenticated worker command, not a read",
 	}),
+	"season-news": policy({
+		reason: "Local-only authoring API for season news entries; a deployed site answers 404.",
+		domains: ["none"],
+		uncachedBecause: "an authenticated authoring command on a local development server, not a public read",
+	}),
+	"season-news/status": policy({
+		reason: "Local-only admin status change for a season news entry; a deployed site answers 404.",
+		domains: ["none"],
+		uncachedBecause: "an authenticated admin command on a local development server, not a public read",
+	}),
 	"internal/warm": policy({
 		reason: "Worker-called cache warm; every reply is no-store.",
 		domains: ["none"],

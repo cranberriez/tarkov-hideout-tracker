@@ -13,7 +13,8 @@ const stubDir = mkdtempSync(path.join(tmpdir(), "revalidate-route-stub-"));
 const stubPath = path.join(stubDir, "next-cache.mjs");
 writeFileSync(
 	stubPath,
-	"export function revalidateTag(tag, profile) { globalThis.__revalidateCalls.push([tag, profile]); }\n",
+	"export function revalidateTag(tag, profile) { globalThis.__revalidateCalls.push([tag, profile]); }\n" +
+		"export function revalidatePath(path) { globalThis.__revalidateCalls.push([`path:${path}`]); }\n",
 );
 
 const require = createRequire(import.meta.url);
@@ -143,4 +144,24 @@ test("any push evicts only the named mode's read-model memos", async (t) => {
 	await post({ mode: "pve", domains: ["prices"] }, "s3cret");
 	await Promise.all([read("pve"), read("pve", "status-prices"), read("regular")]);
 	assert.deepEqual(fills, ["market:pve", "status-prices:pve", "market:regular", "market:pve", "status-prices:pve"]);
+});
+
+test("the season-news scope refreshes the news tag and pages without a mode", async (t) => {
+	const previous = process.env.REVALIDATE_SECRET;
+	process.env.REVALIDATE_SECRET = "s3cret";
+	g.__revalidateCalls = [];
+	t.after(() => {
+		if (previous === undefined) delete process.env.REVALIDATE_SECRET;
+		else process.env.REVALIDATE_SECRET = previous;
+		delete g.__revalidateCalls;
+	});
+	assert.equal((await post({ scope: "season-news" })).status, 401, "still needs the secret");
+	assert.deepEqual(g.__revalidateCalls, []);
+	assert.equal((await post({ scope: "season-news" }, "s3cret")).status, 200);
+	assert.deepEqual(g.__revalidateCalls, [
+		["season-news", { expire: 0 }],
+		["path:/season/2/news"],
+		["path:/season/preview/end-of-the-line"],
+	]);
+	assert.equal((await post({ scope: "everything" }, "s3cret")).status, 400);
 });

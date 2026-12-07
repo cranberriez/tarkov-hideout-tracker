@@ -68,7 +68,7 @@ test("every entry states its reason and data domains", () => {
 
 test("private, player and worker routes never get a public policy", () => {
 	const outcomes = ["complete", "partial", "empty", "notFound", "invalid", "conflict", "unauthorized", "bulk", "error"] as const;
-	for (const id of ["group/auth", "proxy/legacy-redirect", "internal/revalidate", "internal/warm"] as const) {
+	for (const id of ["group/auth", "proxy/legacy-redirect", "internal/revalidate", "internal/warm", "season-news", "season-news/status"] as const) {
 		for (const outcome of outcomes) assert.doesNotMatch(cacheControl(id, outcome), /public|max-age=[1-9]/, `${id} ${outcome}`);
 	}
 	assert.equal(cacheControl("internal/warm", "complete"), "no-store");

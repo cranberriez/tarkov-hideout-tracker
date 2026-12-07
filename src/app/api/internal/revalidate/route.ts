@@ -1,4 +1,4 @@
-import { revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { isTarkovJsonGameMode, type TarkovJsonGameMode } from "@/lib/game-mode";
 import {
 	cacheTag,
@@ -10,6 +10,7 @@ import {
 } from "@/server/db/cache-tags";
 import { evictMemoizedReads } from "@/server/db/read-cache";
 import { cacheHeaders } from "@/app/api/_lib/cache-policy";
+import { SEASON_NEWS_PATHS, SEASON_NEWS_TAG } from "@/server/season-news/tags";
 import { internalReply, rejectUnauthorizedInternalCall } from "@/server/internal-auth";
 
 /**
@@ -23,6 +24,15 @@ const MAX_BODY_BYTES = 4096;
 
 const headers = cacheHeaders("internal/revalidate", "complete");
 const reply = (status: number, body: unknown) => internalReply(status, body, headers);
+
+/** `{ "scope": "season-news" }`: the news pages' tag, sent after an entry is published or hidden. Not mode-scoped. */
+function isSeasonNewsScope(text: string): boolean {
+	try {
+		return (JSON.parse(text) as { scope?: unknown } | null)?.scope === "season-news";
+	} catch {
+		return false;
+	}
+}
 
 function parseBody(text: string): { mode: TarkovJsonGameMode; domains: CacheDomain[] } | null {
 	let body: unknown;
@@ -44,6 +54,12 @@ export async function POST(request: Request) {
 	if (rejected) return rejected;
 
 	const text = await request.text();
+	if (text.length <= MAX_BODY_BYTES && isSeasonNewsScope(text)) {
+		// The tag marks the cached read; the paths cover a page prerendered while that read had failed.
+		revalidateTag(SEASON_NEWS_TAG, { expire: 0 });
+		for (const path of SEASON_NEWS_PATHS) revalidatePath(path);
+		return reply(200, { revalidated: [SEASON_NEWS_TAG] });
+	}
 	const parsed = text.length <= MAX_BODY_BYTES ? parseBody(text) : null;
 	if (!parsed) return reply(400, { error: "invalid-body" });
 	const { mode, domains } = parsed;

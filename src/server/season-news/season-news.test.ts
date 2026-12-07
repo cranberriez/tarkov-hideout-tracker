@@ -1,0 +1,213 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { createJiti } from "jiti";
+
+const require = createRequire(import.meta.url);
+const stubDir = mkdtempSync(path.join(tmpdir(), "season-news-stub-"));
+const stubPath = path.join(stubDir, "next-cache.mjs");
+writeFileSync(stubPath, "export const unstable_cache = (fn) => fn;\n");
+const jiti = createJiti(import.meta.url, {
+	alias: {
+		"@": path.join(process.cwd(), "src"),
+		"server-only": path.join(path.dirname(require.resolve("server-only")), "empty.js"),
+		"next/cache": stubPath,
+	},
+});
+const api = await jiti.import<typeof import("./api")>("./api.ts");
+const access = await jiti.import<typeof import("./access")>("./access.ts");
+const schemas = await jiti.import<typeof import("./schemas")>("./schemas.ts");
+const read = await jiti.import<typeof import("./read")>("./read.ts");
+const repository = await jiti.import<typeof import("./repository")>("./repository.ts");
+const probe = await jiti.import<typeof import("./probe-image")>("./probe-image.ts");
+const { postgresSchema } = await jiti.import<typeof import("../postgres/schema")>("../postgres/schema.ts");
+const { postgresFixture } = require("../../../db-scripts/lib/test-postgres.mjs") as {
+	postgresFixture: () => Promise<{ pool: import("pg").Pool; close: () => Promise<void> }>;
+};
+
+const AGENT = "agent-token-for-tests";
+const ADMIN = "admin-token-for-tests";
+const devEnv = { NODE_ENV: "development", NEWS_AGENT_TOKEN: AGENT, NEWS_ADMIN_TOKEN: ADMIN };
+const respond = (status: number, body: unknown) => Response.json(body, { status });
+const noDb = () => {
+	throw new Error("the database must not be reached");
+};
+const request = (url: string, method: string, token: string | null, body?: unknown) =>
+	new Request(`http://localhost${url}`, {
+		method,
+		headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), "content-type": "application/json" },
+		body: body === undefined ? undefined : JSON.stringify(body),
+	});
+
+const newsBody = {
+	title: "FAMAS preview",
+	sources: [{ label: "Nikita on X", href: "https://x.com/nikgeneburn/status/1" }],
+	media: [
+		{
+			kind: "image",
+			src: "https://pbs.twimg.com/media/abc?format=jpg&name=large",
+			thumbnail: "https://pbs.twimg.com/media/abc?format=jpg&name=small",
+			label: "FAMAS preview",
+		},
+	],
+};
+const entry = { id: "famas-preview", feed: "season-2-news", date: "2026-11-27", body: newsBody };
+
+test.after(() => rmSync(stubDir, { recursive: true, force: true }));
+
+test("the news routes answer 404 on Vercel or outside development, even with a valid token", async () => {
+	for (const env of [
+		{ ...devEnv, VERCEL: "1" },
+		{ ...devEnv, NODE_ENV: "production" },
+		{ ...devEnv, NODE_ENV: "test" },
+	]) {
+		const ctx = { db: noDb, respond, env };
+		assert.equal((await api.listEntriesRequest(request("/api/season-news", "GET", AGENT), ctx)).status, 404);
+		assert.equal((await api.createEntryRequest(request("/api/season-news", "POST", AGENT, entry), ctx)).status, 404);
+		assert.equal((await api.setStatusRequest(request("/x", "POST", ADMIN, { status: "published" }), "a", ctx)).status, 404);
+	}
+});
+
+test("the agent token cannot publish or hide; missing tokens are 503, wrong ones 401", async () => {
+	const ctx = { db: noDb, respond, env: devEnv };
+	// Admin path with the agent token.
+	assert.equal((await api.setStatusRequest(request("/x", "POST", AGENT, { status: "published" }), "a", ctx)).status, 401);
+	assert.equal((await api.setStatusRequest(request("/x", "POST", null, { status: "published" }), "a", ctx)).status, 401);
+	// Agent path cannot set a public status: rejected by validation before any write.
+	for (const status of ["published", "hidden"]) {
+		assert.equal((await api.createEntryRequest(request("/api/season-news", "POST", AGENT, { ...entry, status }), ctx)).status, 400);
+	}
+	const patch = await api.patchEntryRequest(request("/api/season-news/a", "PATCH", AGENT, { status: "published" }), "a", ctx);
+	assert.equal(patch.status, 400);
+	// Admin token on the agent path is also refused.
+	assert.equal((await api.listEntriesRequest(request("/api/season-news", "GET", ADMIN), ctx)).status, 401);
+	// Unset token: the feature is off. Equal tokens: refused so the agent token cannot publish.
+	assert.equal((await api.listEntriesRequest(request("/", "GET", AGENT), { db: noDb, respond, env: { NODE_ENV: "development" } })).status, 503);
+	const same = { NODE_ENV: "development", NEWS_AGENT_TOKEN: AGENT, NEWS_ADMIN_TOKEN: AGENT };
+	assert.equal((await api.setStatusRequest(request("/x", "POST", AGENT, { status: "published" }), "a", { db: noDb, respond, env: same })).status, 503);
+});
+
+test("the guard is development-only and not Vercel", () => {
+	assert.equal(access.isNewsAuthoringEnabled({ NODE_ENV: "development" }), true);
+	assert.equal(access.isNewsAuthoringEnabled({ NODE_ENV: "development", VERCEL: "1" }), false);
+	assert.equal(access.isNewsAuthoringEnabled({ NODE_ENV: "production" }), false);
+	assert.deepEqual(read.visibleStatuses({ NODE_ENV: "production" }), ["published"]);
+	assert.deepEqual(read.visibleStatuses({ NODE_ENV: "development", VERCEL: "1" }), ["published"]);
+	assert.deepEqual(read.visibleStatuses({ NODE_ENV: "development" }), ["published", "preview"]);
+});
+
+test("off-allowlist media and source URLs are rejected", async () => {
+	const ctx = { db: noDb, respond, env: devEnv };
+	const bad = (patch: Record<string, unknown>) => ({ ...entry, body: { ...newsBody, ...patch } });
+	for (const body of [
+		bad({ media: [{ ...newsBody.media[0], src: "https://evil.example/a.jpg" }] }),
+		bad({ media: [{ ...newsBody.media[0], src: "http://pbs.twimg.com/media/abc" }] }),
+		bad({ media: [{ ...newsBody.media[0], thumbnail: "https://pbs.twimg.com.evil.example/a.jpg" }] }),
+		bad({ media: [{ ...newsBody.media[0], src: "https://user:pw@pbs.twimg.com/a.jpg" }] }),
+		bad({ sources: [{ label: "x", href: "https://example.com/post" }] }),
+		bad({ media: [{ kind: "video", href: "https://example.com/v.mp4", thumbnail: newsBody.media[0].thumbnail, label: "v" }] }),
+	]) {
+		const response = await api.createEntryRequest(request("/api/season-news", "POST", AGENT, body), ctx);
+		assert.equal(response.status, 400, JSON.stringify(body).slice(0, 120));
+		assert.ok(((await response.json()) as { issues: unknown[] }).issues.length > 0);
+	}
+	assert.equal(schemas.seasonNewsBodySchema.safeParse(newsBody).success, true);
+	assert.equal(
+		schemas.seasonMediaSchema.safeParse({ kind: "video", href: "https://video.twimg.com/ext_tw_video/1/vid/a.mp4", thumbnail: newsBody.media[0].thumbnail, label: "v" }).success,
+		true,
+	);
+});
+
+test("image sizes are read from JPEG, PNG and WebP headers", () => {
+	const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 0, 0, 0x09, 0x18, 0, 0, 0x05, 0x19]);
+	assert.deepEqual(probe.imageDimensions(png), { width: 2328, height: 1305 });
+	const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 11, 8, 0x05, 0x19, 0x09, 0x18, 3, 0, 0, 0]);
+	assert.deepEqual(probe.imageDimensions(jpeg), { width: 2328, height: 1305 });
+	assert.equal(probe.imageDimensions(Uint8Array.from([1, 2, 3, 4])), null);
+});
+
+test("a preview image without a size is measured by the probe; one that cannot be measured is reported", async () => {
+	const group = (url: string) => ({
+		...{ id: "p", feed: "preview:end-of-the-line", date: "2026-12-01" },
+		body: { title: "T", source: { url: "https://x.com/a/status/1", publisher: "N" }, images: [{ url, sourceUrl: "https://x.com/a/status/1" }] },
+	});
+	const stored: unknown[] = [];
+	const db = () => {
+		throw new Error("stop after validation");
+	};
+	const ctx = { db, respond, env: devEnv, probe: async () => ({ width: 100, height: 50 }) };
+	await api.createEntryRequest(request("/", "POST", AGENT, group("https://pbs.twimg.com/media/a.jpg")), ctx).then((r) => stored.push(r.status));
+	assert.deepEqual(stored, [500], "validation and probing passed and the write was attempted");
+	const unreadable = await api.createEntryRequest(request("/", "POST", AGENT, group("https://pbs.twimg.com/media/a.jpg")), { ...ctx, probe: async () => null });
+	assert.equal(unreadable.status, 400);
+});
+
+test("a database failure leaves the page with its static entries", async (t) => {
+	const previous = { ...process.env };
+	t.after(() => {
+		for (const key of ["NODE_ENV", "DATABASE_URL", "NEWS_DATABASE_URL", "VERCEL"]) {
+			if (previous[key] === undefined) delete process.env[key];
+			else process.env[key] = previous[key];
+		}
+	});
+	(process.env as Record<string, string>).NODE_ENV = "production";
+	delete process.env.VERCEL;
+	delete process.env.NEWS_DATABASE_URL;
+	process.env.DATABASE_URL = "postgresql://u:p@127.0.0.1:1/none";
+	const errors: unknown[] = [];
+	const original = console.error;
+	console.error = (...args: unknown[]) => void errors.push(args);
+	try {
+		assert.deepEqual(await read.readFeedOrEmpty("season-2-news"), []);
+	} finally {
+		console.error = original;
+	}
+	assert.equal(errors.length, 1, "logged once");
+	const merged = read.mergeEntries([{ id: "b", date: "2026-12-01" }, { id: "a", date: "2026-11-01" }], []);
+	assert.deepEqual(merged.map((item) => item.id), ["b", "a"]);
+	const withStored = read.mergeEntries([{ id: "a", date: "2026-11-01" }], [{ id: "a", date: "2026-12-09" }, { id: "n", date: "2026-12-09" }]);
+	assert.deepEqual(withStored.map((item) => item.id), ["n", "a"], "a stored id never replaces a static one");
+});
+
+test(
+	"stored entries: only published outside development, preview in development, skipped when invalid",
+	{ skip: !process.env.TEST_DATABASE_URL },
+	async () => {
+		const fixture = await postgresFixture();
+		const db = drizzle(fixture.pool, { schema: postgresSchema });
+		try {
+			const ctx = { db: () => db, respond, env: devEnv, notify: async () => "disabled" as const };
+			const create = (id: string, status: string) =>
+				api.createEntryRequest(request("/", "POST", AGENT, { ...entry, id, status }), ctx);
+			assert.equal((await create("draft-one", "draft")).status, 201);
+			assert.equal((await create("preview-one", "preview")).status, 201);
+			assert.equal((await create("preview-two", "preview")).status, 201);
+			assert.equal((await create("preview-two", "preview")).status, 409, "an existing id is edited, not duplicated");
+			assert.equal(
+				(await api.setStatusRequest(request("/", "POST", ADMIN, { status: "published" }), "preview-two", ctx)).status,
+				200,
+			);
+			await repository.insertEntry(db, { id: "broken", feed: "season-2-news", date: "2026-11-01", status: "preview", body: { title: 1 }, createdBy: "test" });
+			await db.update(postgresSchema.seasonNewsEntries).set({ status: "published" }).where(
+				(await import("drizzle-orm")).eq(postgresSchema.seasonNewsEntries.id, "broken"),
+			);
+
+			const ids = async (env: Record<string, string>) =>
+				(await read.readVisibleEntries("season-2-news", db, env)).map((item) => item.id);
+			assert.deepEqual(await ids({ NODE_ENV: "production" }), ["preview-two"]);
+			assert.deepEqual(await ids({ NODE_ENV: "development", VERCEL: "1" }), ["preview-two"]);
+			assert.deepEqual((await ids({ NODE_ENV: "development" })).sort(), ["preview-one", "preview-two"]);
+
+			// A published entry is locked against agent edits.
+			const locked = await api.patchEntryRequest(request("/", "PATCH", AGENT, { body: newsBody }), "preview-two", ctx);
+			assert.equal(locked.status, 409);
+			assert.equal((await api.patchEntryRequest(request("/", "PATCH", AGENT, { date: "2026-11-28" }), "preview-one", ctx)).status, 200);
+		} finally {
+			await fixture.close();
+		}
+	},
+);

@@ -2,6 +2,7 @@ import {
 	bigint,
 	boolean,
 	check,
+	date,
 	foreignKey,
 	index,
 	integer,
@@ -428,7 +429,29 @@ export const feedback = pgTable(
 	],
 );
 
+export const seasonNewsEntries = pgTable(
+	"season_news_entries",
+	{
+		id: text("id").primaryKey(),
+		feed: text("feed").notNull(),
+		date: date("date", { mode: "string" }).notNull(),
+		status: text("status", { enum: ["draft", "preview", "published", "hidden"] })
+			.notNull()
+			.default("draft"),
+		body: jsonb("body").$type<unknown>().notNull(),
+		createdBy: text("created_by").notNull().default("agent"),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+		publishedAt: timestamp("published_at", { withTimezone: true }),
+	},
+	(table) => [
+		check("season_news_entries_status_check", sql`${table.status} IN ('draft', 'preview', 'published', 'hidden')`),
+		index("season_news_entries_feed_status_date_idx").on(table.feed, table.status, table.date),
+	],
+);
+
 export const postgresSchema = {
+	seasonNewsEntries,
 	feedback,
 	items,
 	itemModes,

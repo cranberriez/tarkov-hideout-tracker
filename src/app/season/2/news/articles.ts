@@ -13,6 +13,8 @@ export type SeasonNewsArticle = {
 	quote?: string;
 	media?: SeasonMedia[];
 	albums?: SeasonMediaGroup[];
+	/** Set on stored entries that are not published yet (shown on a local development server only). */
+	preview?: boolean;
 };
 
 const nikita = (id: string, label = "Nikita on X") => ({ label, href: `https://x.com/nikgeneburn/status/${id}` });

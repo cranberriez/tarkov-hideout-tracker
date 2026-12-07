@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { ArrowUpRight, Play } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { mergeEntries, readFeedOrEmpty } from "@/server/season-news/read";
+import type { PreviewGroupBody } from "@/server/season-news/schemas";
 import { seasonTwoAnnouncement } from "../../2/announcement";
 import { SeasonMediaGallery } from "../../components/SeasonMediaGallery";
 import { EndOfLineGallery, type PreviewPhoto } from "./EndOfLineGallery";
@@ -7,21 +10,25 @@ import preview from "./end-of-the-line-page.json";
 import { PreviewQuestionAndAnswer } from "./PreviewQuestionAndAnswer";
 
 const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
-const dates = [...new Set([...preview.timeline, ...preview.groups, ...preview.videos].map(({ date }) => date))].sort(
-	(first, second) => second.localeCompare(first),
-);
-const screenshotGroups = preview.groups.map((group) => ({
-	...group,
-	photos: group.images.map((image, index): PreviewPhoto => ({
-		src: image.url,
-		thumbnail: image.url.replace(/name=orig$/, "name=small"),
-		label: image.title ?? `Screenshot ${index + 1}`,
-		date: group.date,
-		dateLabel: dateFormat.format(new Date(group.date)),
-		credit: { href: image.sourceUrl, description: "description" in image ? image.description : undefined },
-	})),
-}));
-const allPhotos = screenshotGroups.flatMap((group) => group.photos);
+const PREVIEW_FEED = "preview:end-of-the-line";
+
+/** A screenshot group: an item of `end-of-the-line-page.json` or a stored `preview:end-of-the-line` entry. */
+type PreviewGroup = PreviewGroupBody & { id: string; date: string; preview?: boolean };
+type ScreenshotGroup = ReturnType<typeof withPhotos>[number];
+
+function withPhotos(groups: PreviewGroup[]) {
+	return groups.map((group) => ({
+		...group,
+		photos: group.images.map((image, index): PreviewPhoto => ({
+			src: image.url,
+			thumbnail: image.url.replace(/name=orig$/, "name=small"),
+			label: image.title ?? `Screenshot ${index + 1}`,
+			date: group.date,
+			dateLabel: dateFormat.format(new Date(group.date)),
+			credit: { href: image.sourceUrl, description: image.description },
+		})),
+	}));
+}
 
 export const metadata: Metadata = {
 	title: `${preview.title} Preview`,
@@ -29,7 +36,18 @@ export const metadata: Metadata = {
 	alternates: { canonical: "/season/preview/end-of-the-line" },
 };
 
-export default function Page() {
+/** Stored entries are read through the tagged cache; publishing refreshes it, the hour covers a lost call. */
+export const revalidate = 3600;
+
+export default async function Page() {
+	const stored = (await readFeedOrEmpty<PreviewGroupBody>(PREVIEW_FEED)).map(
+		({ id, date, preview, body }): PreviewGroup => ({ ...body, id, date, preview }),
+	);
+	const screenshotGroups = withPhotos(mergeEntries<PreviewGroup>(preview.groups, stored));
+	const allPhotos = screenshotGroups.flatMap((group) => group.photos);
+	const dates = [...new Set([...preview.timeline, ...screenshotGroups, ...preview.videos].map(({ date }) => date))].sort(
+		(first, second) => second.localeCompare(first),
+	);
 	return (
 		<main className="container mx-auto space-y-6 px-4 py-6 sm:px-6">
 			<header className="space-y-3 bg-linear-to-r from-[#352c1e] to-[#241f18] p-5 text-[#e3d1aa] sm:p-8">
@@ -41,7 +59,7 @@ export default function Page() {
 			<EndOfLineGallery photos={allPhotos} />
 			<section aria-label="Dated updates" className="space-y-5">
 				{dates.map((date) => (
-					<DatedPreview key={date} date={date} />
+					<DatedPreview key={date} date={date} screenshotGroups={screenshotGroups} />
 				))}
 			</section>
 			<section aria-labelledby="preview-references" className="space-y-3">
@@ -58,7 +76,7 @@ function PreviewDate({ date }: { date: string }) {
 	return <time dateTime={date}>{dateFormat.format(new Date(date))}</time>;
 }
 
-function DatedPreview({ date }: { date: string }) {
+function DatedPreview({ date, screenshotGroups }: { date: string; screenshotGroups: ScreenshotGroup[] }) {
 	const updates = preview.timeline.filter((entry) => entry.date === date);
 	const groups = screenshotGroups.filter((group) => group.date === date);
 	const videos = preview.videos.filter((video) => video.date === date);
@@ -98,9 +116,12 @@ function DatedPreview({ date }: { date: string }) {
 				<div className={groups.length > 1 ? "grid gap-5 lg:grid-cols-2" : undefined}>
 					{groups.map((group) => (
 						<section key={group.id} aria-labelledby={group.id} className="min-w-0 space-y-2">
-							<h3 id={group.id} className="text-sm font-semibold">
-								{group.title}
-							</h3>
+							<div className="flex items-center gap-2">
+								<h3 id={group.id} className="text-sm font-semibold">
+									{group.title}
+								</h3>
+								{group.preview && <Badge tone="warning">Preview</Badge>}
+							</div>
 							{group.description && <p className="text-xs text-muted-foreground">{group.description}</p>}
 							<SeasonMediaGallery wide media={group.photos.map((photo) => ({ ...photo, kind: "image" }))} />
 						</section>
