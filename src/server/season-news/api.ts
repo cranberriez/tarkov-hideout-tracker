@@ -22,10 +22,13 @@ export type NewsApiContext = {
 	db: () => PostgresDatabase;
 	respond: (status: number, body: unknown) => Response;
 	env?: Record<string, string | undefined>;
+	/** Ids of the hand-written entries of a feed; create refuses them because a stored copy would never show. */
+	staticEntryIds?: (feed: string) => string[];
 	probe?: typeof probeImageSize;
 	notify?: typeof notifySiteOfNewsChange;
 };
 
+const AGENT_EDITABLE: NewsStatus[] = ["draft", "preview"];
 const MAX_BODY_BYTES = 256 * 1024;
 
 const view = (row: NewsEntryRow) => ({
@@ -120,6 +123,7 @@ export function createEntryRequest(request: Request, ctx: NewsApiContext): Promi
 		const parsed = createEntrySchema.safeParse(json.value);
 		if (!parsed.success) return ctx.respond(400, { error: "invalid-entry", issues: describeIssues(parsed.error) });
 		const { id, feed, date, status, body } = parsed.data;
+		if (ctx.staticEntryIds?.(feed).includes(id)) return ctx.respond(409, { error: "id-matches-static-entry" });
 		const prepared = await prepareBody(feed, body, ctx.probe ?? probeImageSize);
 		if (!prepared.ok) return ctx.respond(400, { error: "invalid-entry", issues: prepared.issues.map((issue) => ({ ...issue, path: `body.${issue.path}` })) });
 		const row = await insertEntry(ctx.db(), { id, feed, date, status, body: prepared.body, createdBy: "agent" });
@@ -146,8 +150,9 @@ export function patchEntryRequest(request: Request, id: string, ctx: NewsApiCont
 			changes.body = prepared.body;
 		}
 		if (Object.keys(changes).length === 0) return ctx.respond(400, { error: "empty-patch" });
-		const row = await updateEntry(ctx.db(), id, changes);
-		return row ? ctx.respond(200, { entry: view(row) }) : ctx.respond(404, { error: "not-found" });
+		// The status predicate rides in the UPDATE: an entry published after the read above is not touched.
+		const row = await updateEntry(ctx.db(), id, changes, AGENT_EDITABLE);
+		return row ? ctx.respond(200, { entry: view(row) }) : ctx.respond(409, { error: "entry-locked" });
 	});
 }
 

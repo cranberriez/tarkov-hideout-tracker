@@ -24,12 +24,12 @@ function hostUrl(hosts: readonly string[], what: string) {
 			(value) => {
 				try {
 					const url = new URL(value);
-					return url.protocol === "https:" && !url.username && !url.password && hosts.includes(url.hostname);
+					return url.protocol === "https:" && url.port === "" && !url.username && !url.password && hosts.includes(url.hostname);
 				} catch {
 					return false;
 				}
 			},
-			{ message: `${what} must be an https URL on ${hosts.join(", ")}` },
+			{ message: `${what} must be an https URL (default port) on ${hosts.join(", ")}` },
 		);
 }
 
@@ -58,7 +58,7 @@ export const seasonNewsBodySchema = z.strictObject({
 	quote: text(8000).optional(),
 	media: z.array(seasonMediaSchema).max(40).optional(),
 	albums: z
-		.array(z.strictObject({ label: text(200), media: z.array(seasonMediaSchema).max(40) }))
+		.array(z.strictObject({ label: text(200), media: z.array(seasonMediaSchema).min(1).max(40) }))
 		.max(10)
 		.optional(),
 });

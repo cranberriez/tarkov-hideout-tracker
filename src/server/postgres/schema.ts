@@ -445,6 +445,7 @@ export const seasonNewsEntries = pgTable(
 		publishedAt: timestamp("published_at", { withTimezone: true }),
 	},
 	(table) => [
+		check("season_news_entries_feed_check", sql`${table.feed} ~ '^(season-2-news|preview:[a-z0-9-]+)$'`),
 		check("season_news_entries_status_check", sql`${table.status} IN ('draft', 'preview', 'published', 'hidden')`),
 		index("season_news_entries_feed_status_date_idx").on(table.feed, table.status, table.date),
 	],

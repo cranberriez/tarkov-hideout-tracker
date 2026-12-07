@@ -1,7 +1,6 @@
 import "server-only";
 
 import { unstable_cache } from "next/cache";
-import { tagDrivenRevalidateSeconds } from "@/server/db/cache-tags";
 import type { PostgresDatabase } from "@/server/postgres/connection";
 import { isNewsAuthoringEnabled } from "./access";
 import { getNewsDb } from "./connection";
@@ -41,7 +40,8 @@ export async function readVisibleEntries<Body>(
 const cachedPublished = (feed: string) =>
 	unstable_cache(() => readVisibleEntries<unknown>(feed, getNewsDb(), { NODE_ENV: "production" }), [SEASON_NEWS_TAG, feed], {
 		tags: [SEASON_NEWS_TAG],
-		revalidate: tagDrivenRevalidateSeconds(),
+		// Explicit hour (not the 24 h tag-driven lifetime): a missed notify catches up within the hour.
+		revalidate: 3600,
 	});
 
 /**

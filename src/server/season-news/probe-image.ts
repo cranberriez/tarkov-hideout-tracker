@@ -62,21 +62,21 @@ export async function probeImageSize(url: string): Promise<{ width: number; heig
 	try {
 		const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) });
 		if (!response.ok || !response.body) return null;
-		const chunks: Uint8Array[] = [];
+		// One growing buffer (doubling), so parsing after each chunk never re-joins everything read so far.
+		let buffer = new Uint8Array(64 * 1024);
 		let total = 0;
 		const reader = response.body.getReader();
 		while (total < MAX_PROBE_BYTES) {
 			const { done, value } = await reader.read();
 			if (done) break;
-			chunks.push(value);
-			total += value.length;
-			const joined = new Uint8Array(total);
-			let at = 0;
-			for (const chunk of chunks) {
-				joined.set(chunk, at);
-				at += chunk.length;
+			while (total + value.length > buffer.length) {
+				const grown = new Uint8Array(buffer.length * 2);
+				grown.set(buffer.subarray(0, total));
+				buffer = grown;
 			}
-			const size = imageDimensions(joined);
+			buffer.set(value, total);
+			total += value.length;
+			const size = imageDimensions(buffer.subarray(0, total));
 			if (size && size.width > 0 && size.height > 0) {
 				await reader.cancel();
 				return size;

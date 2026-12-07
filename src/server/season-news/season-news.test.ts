@@ -109,6 +109,8 @@ test("off-allowlist media and source URLs are rejected", async () => {
 		bad({ media: [{ ...newsBody.media[0], thumbnail: "https://pbs.twimg.com.evil.example/a.jpg" }] }),
 		bad({ media: [{ ...newsBody.media[0], src: "https://user:pw@pbs.twimg.com/a.jpg" }] }),
 		bad({ sources: [{ label: "x", href: "https://example.com/post" }] }),
+		bad({ media: [{ ...newsBody.media[0], src: "https://pbs.twimg.com:8443/media/abc" }] }),
+		bad({ albums: [{ label: "Empty", media: [] }] }),
 		bad({ media: [{ kind: "video", href: "https://example.com/v.mp4", thumbnail: newsBody.media[0].thumbnail, label: "v" }] }),
 	]) {
 		const response = await api.createEntryRequest(request("/api/season-news", "POST", AGENT, body), ctx);
@@ -127,7 +129,35 @@ test("image sizes are read from JPEG, PNG and WebP headers", () => {
 	assert.deepEqual(probe.imageDimensions(png), { width: 2328, height: 1305 });
 	const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 11, 8, 0x05, 0x19, 0x09, 0x18, 3, 0, 0, 0]);
 	assert.deepEqual(probe.imageDimensions(jpeg), { width: 2328, height: 1305 });
+	const riff = (kind: string, fill: (view: DataView) => void) => {
+		const bytes = new Uint8Array(40);
+		bytes.set([..."RIFF"].map((c) => c.charCodeAt(0)), 0);
+		bytes.set([..."WEBP"].map((c) => c.charCodeAt(0)), 8);
+		bytes.set([...kind].map((c) => c.charCodeAt(0)), 12);
+		fill(new DataView(bytes.buffer));
+		return bytes;
+	};
+	// VP8X stores width-1 and height-1 as 24-bit little-endian values.
+	const vp8x = riff("VP8X", (view) => {
+		view.setUint32(24, 2327, true);
+		view.setUint32(26, 1304 << 8, true);
+	});
+	assert.deepEqual(probe.imageDimensions(vp8x), { width: 2328, height: 1305 });
+	const vp8 = riff("VP8 ", (view) => {
+		view.setUint16(26, 640, true);
+		view.setUint16(28, 480, true);
+	});
+	assert.deepEqual(probe.imageDimensions(vp8), { width: 640, height: 480 });
+	const gif = Uint8Array.from([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x40, 0x01, 0xf0, 0, 0, 0]);
+	assert.deepEqual(probe.imageDimensions(gif), { width: 320, height: 240 });
 	assert.equal(probe.imageDimensions(Uint8Array.from([1, 2, 3, 4])), null);
+});
+
+test("create refuses an id that matches a static entry", async () => {
+	const ctx = { db: noDb, respond, env: devEnv, staticEntryIds: () => ["famas-preview"] };
+	const response = await api.createEntryRequest(request("/api/season-news", "POST", AGENT, entry), ctx);
+	assert.equal(response.status, 409);
+	assert.equal(((await response.json()) as { error: string }).error, "id-matches-static-entry");
 });
 
 test("a preview image without a size is measured by the probe; one that cannot be measured is reported", async () => {
@@ -206,6 +236,13 @@ test(
 			const locked = await api.patchEntryRequest(request("/", "PATCH", AGENT, { body: newsBody }), "preview-two", ctx);
 			assert.equal(locked.status, 409);
 			assert.equal((await api.patchEntryRequest(request("/", "PATCH", AGENT, { date: "2026-11-28" }), "preview-one", ctx)).status, 200);
+
+			// Race: the entry is published after the agent's status read but before its UPDATE. The
+			// predicate in the UPDATE matches nothing, so the live entry is untouched.
+			const raced = await repository.updateEntry(db, "preview-two", { status: "draft" }, ["draft", "preview"]);
+			assert.equal(raced, null);
+			assert.equal((await repository.getEntry(db, "preview-two"))?.status, "published");
+			assert.equal((await repository.updateEntry(db, "preview-one", { status: "draft" }, ["draft", "preview"]))?.status, "draft");
 		} finally {
 			await fixture.close();
 		}

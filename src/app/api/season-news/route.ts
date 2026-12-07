@@ -1,5 +1,6 @@
 import { cacheHeaders } from "@/app/api/_lib/cache-policy";
 import { createEntryRequest, listEntriesRequest, type NewsApiContext } from "@/server/season-news/api";
+import { staticEntryIds } from "./static-ids";
 import { getNewsDb } from "@/server/season-news/connection";
 
 /**
@@ -9,7 +10,7 @@ import { getNewsDb } from "@/server/season-news/connection";
 export const dynamic = "force-dynamic";
 
 const headers = cacheHeaders("season-news", "complete");
-const ctx: NewsApiContext = { db: getNewsDb, respond: (status, body) => Response.json(body, { status, headers }) };
+const ctx: NewsApiContext = { db: getNewsDb, staticEntryIds, respond: (status, body) => Response.json(body, { status, headers }) };
 
 export const GET = (request: Request) => listEntriesRequest(request, ctx);
 export const POST = (request: Request) => createEntryRequest(request, ctx);
