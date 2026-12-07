@@ -18,6 +18,8 @@ counters and aggregate `created_at`/`updated_at` timestamps. The server-only
 chosen counter using the shared pool; concurrent submissions cannot lose increments.
 Success is returned only after the write completes; database failures use the existing
 48-hour cookie retry. No identities, modes, profiles or individual votes are stored.
+Cookies provide browser-level suppression, not exactly-once delivery: clearing cookies,
+simultaneous requests or a lost response after a committed write can produce repeats.
 
 Season news and preview entries live in `season_news_entries`
 ([migration 0008](../db-scripts/migrations/0008_season_news_entries.sql)): `feed`
@@ -39,9 +41,12 @@ entry renders through the unchanged components. The table is not mode-scoped. Ru
   `season-news` tag, and a failed read or missing table logs and falls back to the static entries.
 - After a status change the local server posts `{ "scope": "season-news" }` to `SITE_REVALIDATE_URL` with
   `REVALIDATE_SECRET`; the [revalidate route](../src/app/api/internal/revalidate/route.ts) drops the tag and
-  the two pages' paths. Without both variables the pages catch up at their one-hour `revalidate`.
-Cookies provide browser-level suppression, not exactly-once delivery: clearing cookies,
-simultaneous requests or a lost response after a committed write can produce repeats.
+  the two pages' paths. Without both variables the pages catch up at their one-hour `revalidate`; the cached
+  read has its own one-hour lifetime, independent of `REVALIDATE_SECRET`.
+- Writes by the agent carry a status predicate (`draft`/`preview`) in the UPDATE itself, so an entry
+  published between the check and the write is never edited (409). A new id that matches a static entry is
+  refused (409).
+
 
 `GAME_MODE_CONFIG` in [game-mode.ts](../src/lib/game-mode.ts) is the single
 source for per-mode mappings (PVP to regular, PVE to pve, KORD to pvp-season),
