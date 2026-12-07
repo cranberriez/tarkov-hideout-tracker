@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { mergeEntries, readFeedOrEmpty } from "@/server/season-news/read";
 import { NEWS_FEED_NEWS, type SeasonNewsBody } from "@/server/season-news/schemas";
+import { NewsEntryControls } from "../../components/NewsEntryControls";
 import { SeasonMediaGallery, SeasonMediaGroups } from "../../components/SeasonMediaGallery";
 import { SEASON_TWO_NEWS, type SeasonNewsArticle } from "./articles";
 
@@ -22,7 +23,7 @@ export const revalidate = 3600;
 
 export default async function Page() {
 	const stored = (await readFeedOrEmpty<SeasonNewsBody>(NEWS_FEED_NEWS)).map(
-		({ id, date, preview, body }): SeasonNewsArticle => ({ id, date, preview, ...body }),
+		({ id, date, preview, status, body }): SeasonNewsArticle => ({ id, date, preview, status, ...body }),
 	);
 	const articles = mergeEntries(SEASON_TWO_NEWS, stored);
 	return (
@@ -65,6 +66,7 @@ function NewsArticle({ article }: { article: SeasonNewsArticle }) {
 							{publishedDate.format(new Date(date))}
 						</time>
 						{preview && <Badge tone="warning">Preview</Badge>}
+						{article.status && <NewsEntryControls id={id} status={article.status} />}
 					</div>
 					<h2 id={`${id}-title`} className="text-lg font-semibold leading-snug">
 						{title}

@@ -1,3 +1,4 @@
+import type { NewsStatus } from "@/server/season-news/schemas";
 import { SEASONS } from "@/lib/cfg/seasons";
 import type { SeasonMedia, SeasonMediaGroup } from "../../components/SeasonMediaGallery";
 import { seasonTwoAnnouncement } from "../announcement";
@@ -15,6 +16,8 @@ export type SeasonNewsArticle = {
 	albums?: SeasonMediaGroup[];
 	/** Set on stored entries that are not published yet (shown on a local development server only). */
 	preview?: boolean;
+	/** Set on stored entries only; static entries have none. */
+	status?: NewsStatus;
 };
 
 const nikita = (id: string, label = "Nikita on X") => ({ label, href: `https://x.com/nikgeneburn/status/${id}` });

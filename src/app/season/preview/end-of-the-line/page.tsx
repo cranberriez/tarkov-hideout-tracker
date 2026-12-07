@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { ArrowUpRight, Play } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { mergeEntries, readFeedOrEmpty } from "@/server/season-news/read";
-import type { PreviewGroupBody } from "@/server/season-news/schemas";
+import type { NewsStatus, PreviewGroupBody } from "@/server/season-news/schemas";
 import { seasonTwoAnnouncement } from "../../2/announcement";
+import { NewsEntryControls } from "../../components/NewsEntryControls";
 import { SeasonMediaGallery } from "../../components/SeasonMediaGallery";
 import { EndOfLineGallery, type PreviewPhoto } from "./EndOfLineGallery";
 import preview from "./end-of-the-line-page.json";
@@ -13,7 +14,7 @@ const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZ
 const PREVIEW_FEED = "preview:end-of-the-line";
 
 /** A screenshot group: an item of `end-of-the-line-page.json` or a stored `preview:end-of-the-line` entry. */
-type PreviewGroup = PreviewGroupBody & { id: string; date: string; preview?: boolean };
+type PreviewGroup = PreviewGroupBody & { id: string; date: string; preview?: boolean; status?: NewsStatus };
 type ScreenshotGroup = ReturnType<typeof withPhotos>[number];
 
 function withPhotos(groups: PreviewGroup[]) {
@@ -41,7 +42,7 @@ export const revalidate = 3600;
 
 export default async function Page() {
 	const stored = (await readFeedOrEmpty<PreviewGroupBody>(PREVIEW_FEED)).map(
-		({ id, date, preview, body }): PreviewGroup => ({ ...body, id, date, preview }),
+		({ id, date, preview, status, body }): PreviewGroup => ({ ...body, id, date, preview, status }),
 	);
 	const screenshotGroups = withPhotos(mergeEntries<PreviewGroup>(preview.groups, stored));
 	const allPhotos = screenshotGroups.flatMap((group) => group.photos);
@@ -121,6 +122,7 @@ function DatedPreview({ date, screenshotGroups }: { date: string; screenshotGrou
 									{group.title}
 								</h3>
 								{group.preview && <Badge tone="warning">Preview</Badge>}
+								{group.status && <NewsEntryControls id={group.id} status={group.status} />}
 							</div>
 							{group.description && <p className="text-xs text-muted-foreground">{group.description}</p>}
 							<SeasonMediaGallery wide media={group.photos.map((photo) => ({ ...photo, kind: "image" }))} />

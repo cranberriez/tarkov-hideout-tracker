@@ -8,7 +8,7 @@ import { SEASON_NEWS_TAG } from "./tags";
 import { readFeedEntries } from "./repository";
 import { bodySchemaForFeed, type NewsStatus, type PreviewGroupBody, type SeasonNewsBody } from "./schemas";
 
-export type FeedEntry<Body> = { id: string; date: string; preview: boolean; body: Body };
+export type FeedEntry<Body> = { id: string; date: string; preview: boolean; status: NewsStatus; body: Body };
 
 /** Production shows `published` only; a local development server also shows `preview`. */
 export function visibleStatuses(env: Record<string, string | undefined> = process.env): NewsStatus[] {
@@ -32,7 +32,7 @@ export async function readVisibleEntries<Body>(
 			console.error(`[season-news] skipped entry ${row.id}: body no longer matches the ${feed} schema`);
 			continue;
 		}
-		entries.push({ id: row.id, date: row.date, preview: row.status !== "published", body: body.data as Body });
+		entries.push({ id: row.id, date: row.date, preview: row.status !== "published", status: row.status, body: body.data as Body });
 	}
 	return entries;
 }

@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { PostgresDatabase } from "@/server/postgres/connection";
-import { rejectNewsRequest } from "./access";
+import { isNewsAuthoringEnabled, rejectNewsRequest } from "./access";
 import { notifySiteOfNewsChange } from "./notify-site";
 import { probeImageSize } from "./probe-image";
 import { deleteEntry, getEntry, insertEntry, listEntries, updateEntry, type NewsEntryRow } from "./repository";
@@ -169,6 +169,32 @@ export function setStatusRequest(request: Request, id: string, ctx: NewsApiConte
 		const notified = await (ctx.notify ?? notifySiteOfNewsChange)(ctx.env);
 		return ctx.respond(200, { entry: view(row), siteRevalidate: notified });
 	});
+}
+
+export type LocalStatusResult = { ok: true; siteRevalidate: "notified" | "disabled" | "failed" } | { ok: false; error: string };
+
+/**
+ * The status change behind the local Publish/Hide buttons: the same update and site notification as
+ * `setStatusRequest`, but gated by the dev-only predicate instead of the admin token because it is only
+ * reachable from a server action on a local development server.
+ */
+export async function setStatusLocally(
+	id: unknown,
+	status: unknown,
+	ctx: Pick<NewsApiContext, "db" | "env" | "notify">,
+): Promise<LocalStatusResult> {
+	if (!isNewsAuthoringEnabled(ctx.env)) return { ok: false, error: "not-available" };
+	if (typeof id !== "string" || !id || id.length > 200) return { ok: false, error: "invalid-id" };
+	const parsed = adminStatusSchema.safeParse({ status });
+	if (!parsed.success) return { ok: false, error: "invalid-status" };
+	try {
+		const row = await updateEntry(ctx.db(), id, { status: parsed.data.status });
+		if (!row) return { ok: false, error: "not-found" };
+		return { ok: true, siteRevalidate: await (ctx.notify ?? notifySiteOfNewsChange)(ctx.env) };
+	} catch (error) {
+		console.error(`[season-news] local status change failed: ${error instanceof Error ? error.message : String(error)}`);
+		return { ok: false, error: "database-unavailable" };
+	}
 }
 
 /** Local-only cleanup for the admin: removes a row outright. */

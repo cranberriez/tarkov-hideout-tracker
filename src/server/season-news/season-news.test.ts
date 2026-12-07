@@ -21,6 +21,7 @@ const jiti = createJiti(import.meta.url, {
 const api = await jiti.import<typeof import("./api")>("./api.ts");
 const access = await jiti.import<typeof import("./access")>("./access.ts");
 const schemas = await jiti.import<typeof import("./schemas")>("./schemas.ts");
+const actions = await jiti.import<typeof import("../../app/season/components/news-actions")>("../../app/season/components/news-actions.ts");
 const read = await jiti.import<typeof import("./read")>("./read.ts");
 const repository = await jiti.import<typeof import("./repository")>("./repository.ts");
 const probe = await jiti.import<typeof import("./probe-image")>("./probe-image.ts");
@@ -248,3 +249,19 @@ test(
 		}
 	},
 );
+
+test("the local status action and its core refuse outside local development", async () => {
+	const refused = { ok: false, error: "not-available" };
+	for (const env of [{ NODE_ENV: "production" }, { NODE_ENV: "development", VERCEL: "1" }]) {
+		assert.deepEqual(await api.setStatusLocally("any", "published", { db: noDb, env }), refused);
+	}
+	const previous = process.env.NODE_ENV;
+	const env = process.env as Record<string, string | undefined>;
+	env.NODE_ENV = "production";
+	try {
+		assert.deepEqual(await actions.setEntryStatusAction("any", "published"), refused, "the action itself never reaches the database");
+	} finally {
+		env.NODE_ENV = previous;
+	}
+	assert.deepEqual(await api.setStatusLocally("any", "bogus", { db: noDb, env: { NODE_ENV: "development" } }), { ok: false, error: "invalid-status" });
+});
