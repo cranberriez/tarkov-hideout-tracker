@@ -18,6 +18,28 @@ counters and aggregate `created_at`/`updated_at` timestamps. The server-only
 chosen counter using the shared pool; concurrent submissions cannot lose increments.
 Success is returned only after the write completes; database failures use the existing
 48-hour cookie retry. No identities, modes, profiles or individual votes are stored.
+
+Season news and preview entries live in `season_news_entries`
+([migration 0008](../db-scripts/migrations/0008_season_news_entries.sql)): `feed`
+(`season-2-news` or `preview:<slug>`), `status` (`draft | preview | published | hidden`) and a `body`
+that the per-feed [schemas](../src/server/season-news/schemas.ts) validate on every write. The schemas
+mirror the shapes the existing renderers take, and URLs are allowlisted by host (images
+`pbs.twimg.com`, direct video `video.twimg.com`, sources `x.com`, `twitter.com`, `t.me`), so a stored
+entry renders through the unchanged components. The table is not mode-scoped. Rules:
+
+- Only a local development server (`NODE_ENV=development` and no `VERCEL`,
+  [access.ts](../src/server/season-news/access.ts)) can author or show unpublished entries. The
+  [routes](../src/app/api/season-news/route.ts) answer 404 anywhere else, then check the bearer token in
+  constant time. `NEWS_AGENT_TOKEN` creates and edits `draft`/`preview` entries; only
+  `NEWS_ADMIN_TOKEN` (or `pnpm run news:publish`) sets `published` or `hidden`. Equal tokens disable the
+  routes.
+- The [repository](../src/server/season-news/repository.ts) uses `NEWS_DATABASE_URL` when set, else the shared
+  pool; pages merge stored entries into their static ones and never let a stored id replace a static one.
+  [read.ts](../src/server/season-news/read.ts) reads `published` only outside development, cached under the
+  `season-news` tag, and a failed read or missing table logs and falls back to the static entries.
+- After a status change the local server posts `{ "scope": "season-news" }` to `SITE_REVALIDATE_URL` with
+  `REVALIDATE_SECRET`; the [revalidate route](../src/app/api/internal/revalidate/route.ts) drops the tag and
+  the two pages' paths. Without both variables the pages catch up at their one-hour `revalidate`.
 Cookies provide browser-level suppression, not exactly-once delivery: clearing cookies,
 simultaneous requests or a lost response after a committed write can produce repeats.
 

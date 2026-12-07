@@ -8,6 +8,7 @@ Runtime and routine commands use PostgreSQL domain tables. See
 | Command                                                   | Responsibility                                                                  |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | pnpm run db:migrate                                       | Apply checked-in SQL migrations explicitly                                      |
+| pnpm run news:publish <id> [status]                       | Publish (or set another status on) a season news entry in `NEWS_DATABASE_URL`/`DATABASE_URL`, then notify the site |
 | pnpm run db:update                                        | Fetch all modes, normalize/validate, compose details, atomically upsert catalog |
 | pnpm run db:update --dry-run                              | Validate upstream input and report without writes                               |
 | pnpm run db:prices:refresh --modes regular,pve,pvp-season | Independently refresh reference prices/offers and flea observations             |
