@@ -44,10 +44,10 @@ lets earlier deployments read the same posts during rollout. Rules:
   pool; pages merge stored entries into their static ones and never let a stored id replace a static one.
   [read.ts](../src/server/season-news/read.ts) reads `published` only outside development, cached under the
   `season-news` tag, and a failed read or missing table logs and falls back to the static entries.
-- After a status or local gallery flag change the local server posts `{ "scope": "season-news" }` to `SITE_REVALIDATE_URL` with
-  `REVALIDATE_SECRET`; the [revalidate route](../src/app/api/internal/revalidate/route.ts) drops the tag and
-  the two pages' paths. Without both variables the pages catch up at their one-hour `revalidate`; the cached
-  read has its own one-hour lifetime, independent of `REVALIDATE_SECRET`.
+- After a status or local gallery flag change the [news notifier](../src/server/season-news/revalidate-news.mjs)
+  posts `{ "scope": "season-news" }` independently to each configured site using `REVALIDATE_SECRET`.
+  The [revalidate route](../src/app/api/internal/revalidate/route.ts) drops the tag and both page paths.
+  Sites that miss a notification fall back to hourly revalidation.
 - Writes by the agent carry a status predicate (`draft`/`preview`) in the UPDATE itself, so an entry
   published between the check and the write is never edited (409). A new id that matches a static entry is
   refused (409).

@@ -23,6 +23,7 @@ const access = await jiti.import<typeof import("./access")>("./access.ts");
 const schemas = await jiti.import<typeof import("./schemas")>("./schemas.ts");
 const actions = await jiti.import<typeof import("../../app/season/components/news-actions")>("../../app/season/components/news-actions.ts");
 const read = await jiti.import<typeof import("./read")>("./read.ts");
+const { notifySiteOfNewsChange } = await jiti.import<typeof import("./notify-site")>("./notify-site.ts");
 const repository = await jiti.import<typeof import("./repository")>("./repository.ts");
 const probe = await jiti.import<typeof import("./probe-image")>("./probe-image.ts");
 const { postgresSchema } = await jiti.import<typeof import("../postgres/schema")>("../postgres/schema.ts");
@@ -59,6 +60,48 @@ const newsBody = {
 const entry = { id: "famas-preview", feed: "season-2-news", date: "2026-11-27", body: newsBody };
 
 test.after(() => rmSync(stubDir, { recursive: true, force: true }));
+
+test("news refresh uses only the configured sites and sends the same scope to each distinct URL", async () => {
+	const primary = "https://example.org/api/internal/revalidate";
+	const alternate = "https://staging.example.net/api/internal/revalidate";
+	const third = "https://dev.example.org/api/internal/revalidate";
+	const env = { SITE_REVALIDATE_URL: primary, NEWS_EXTRA_REVALIDATE_URLS: ` ${alternate}, ,${third},${alternate},`, REVALIDATE_SECRET: "secret" };
+	const calls: string[] = [];
+	const send: typeof fetch = async (url, init) => {
+		calls.push(String(url));
+		assert.equal(init?.method, "POST");
+		assert.equal(init?.redirect, "error");
+		assert.equal(new Headers(init?.headers).get("x-revalidate-secret"), "secret");
+		assert.equal(init?.body, JSON.stringify({ scope: "season-news" }));
+		return new Response();
+	};
+	assert.equal(await notifySiteOfNewsChange({ ...env, REVALIDATE_SECRET: "" }, send), "disabled");
+	assert.equal(await notifySiteOfNewsChange({ REVALIDATE_SECRET: "secret" }, send), "disabled");
+	assert.deepEqual(calls, []);
+	assert.equal(await notifySiteOfNewsChange(env, send), "notified");
+	assert.deepEqual(calls.splice(0), [primary, alternate, third]);
+	assert.equal(await notifySiteOfNewsChange({ ...env, NEWS_EXTRA_REVALIDATE_URLS: " " + primary }, send), "notified");
+	assert.deepEqual(calls.splice(0), [primary]);
+	assert.equal(await notifySiteOfNewsChange({ ...env, NEWS_EXTRA_REVALIDATE_URLS: undefined }, send), "notified");
+	assert.deepEqual(calls.splice(0), [primary]);
+	assert.equal(await notifySiteOfNewsChange({ ...env, SITE_REVALIDATE_URL: "" }, send), "notified");
+	assert.deepEqual(calls, [alternate, third]);
+});
+
+test("one failed news refresh still attempts the other site and reports failure", async () => {
+	const env = { SITE_REVALIDATE_URL: "https://one.test", NEWS_EXTRA_REVALIDATE_URLS: "https://two.test", REVALIDATE_SECRET: "secret" };
+	for (const broken of [env.SITE_REVALIDATE_URL, env.NEWS_EXTRA_REVALIDATE_URLS]) {
+		const calls: string[] = [];
+		const result = await notifySiteOfNewsChange(env, async (url) => {
+			calls.push(String(url));
+			if (url !== broken) return new Response();
+			if (broken === env.SITE_REVALIDATE_URL) throw new Error("offline");
+			return new Response(null, { status: 503 });
+		});
+		assert.deepEqual(calls, [env.SITE_REVALIDATE_URL, env.NEWS_EXTRA_REVALIDATE_URLS]);
+		assert.equal(result, "failed");
+	}
+});
 
 test("the news routes answer 404 on Vercel or outside development, even with a valid token", async () => {
 	for (const env of [

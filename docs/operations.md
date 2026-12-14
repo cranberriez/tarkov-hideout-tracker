@@ -23,6 +23,7 @@ PostgreSQL.
 | MARKET_OBSERVATION_RETENTION_DAYS | Worker only, opt-in: days of superseded market observations to keep (30 recommended, minimum 14). Unset: the purge is disabled (`observations-purge-disabled` at start-up). Set it only in an environment whose database you mean to purge; each purge logs `observations-purge target=<host> retentionDays=N` first |
 | TARKOV_JSON_REQUEST_TIMEOUT_MS | Existing provider per-attempt timeout override          |
 | NEWS_AGENT_TOKEN, NEWS_ADMIN_TOKEN | Bearer tokens for the local-only season news API (agent: draft/preview entries; admin: publish/hide). Unset or equal: the routes return 503. Every news route returns 404 on a deployed site |
+| NEWS_EXTRA_REVALIDATE_URLS     | Optional comma-separated list of additional full `/api/internal/revalidate` URLs for news authoring and `news:publish` only. Use trusted deployments that share `REVALIDATE_SECRET`. |
 | NEWS_DATABASE_URL              | Optional: database the news routes, pages and `news:publish` use instead of `DATABASE_URL`. Set to production only while working on news; leave unset otherwise |
 | SEASON_PREVIEWS_DISABLED       | Only `true` turns off season link-preview images and build embeds; needs a redeploy |
 
@@ -357,8 +358,9 @@ Entries are created on a local `pnpm run dev` with `Authorization: Bearer $NEWS_
 `GET|POST /api/season-news` (filters `feed`, `status`), `GET|PATCH /api/season-news/<id>`. Writes are
 `draft` or `preview`; `preview` entries show with a Preview badge on the local pages. jacobv publishes
 with `POST /api/season-news/<id>/status` (`{"status":"published"}`, admin token) or
-`pnpm run news:publish <id>`, which also asks production to refresh when `SITE_REVALIDATE_URL` and
-`REVALIDATE_SECRET` are set. Production reads `published` only. Apply migrations through 0010 before deploying news reads.
+`pnpm run news:publish <id>`. With `REVALIDATE_SECRET` set, both paths refresh `SITE_REVALIDATE_URL`
+and all distinct URLs in `NEWS_EXTRA_REVALIDATE_URLS` in parallel. Use final URLs because redirects are rejected.
+Production reads `published` only. Apply migrations through 0010 before deploying news reads.
 Set `endOfTheLine: true` alongside `feed: "season-2-news"` on creation or PATCH the flag on an
 unpublished entry. The local news controls can also change the flag on published posts.
 
