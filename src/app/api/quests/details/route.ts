@@ -3,18 +3,18 @@ import { SHOW_REMOVED_QUESTS } from "@/features/quests/quest-feature-flags";
 import { DEV_QUEST_FIXTURES, DEV_QUEST_QUERY } from "@/features/quests/dev-quest-fixture";
 import { isDev } from "@/lib/is-dev";
 import { getQuestDetailsData } from "@/server/queries/getQuestDetailsData";
-import { CacheControl } from "@/app/api/_lib/cache-control";
+import { cacheHeaders } from "@/app/api/_lib/cache-policy";
 import { readModeParam } from "@/app/api/_lib/mode-params";
 
 const MAX_QUEST_IDS = 50;
 const MAX_QUEST_ID_LENGTH = 128;
 
 function badRequest(error: string) {
-	return NextResponse.json({ error }, { status: 400, headers: { "Cache-Control": CacheControl.noStore } });
+	return NextResponse.json({ error }, { status: 400, headers: cacheHeaders("quests/details", "invalid") });
 }
 
 export async function GET(request: NextRequest) {
-	const modeParam = readModeParam(request);
+	const modeParam = readModeParam(request, "quests/details");
 	if (!modeParam.ok) return modeParam.response;
 	const rawIds = request.nextUrl.searchParams.get("ids");
 	if (!rawIds) return badRequest("At least one quest ID is required");
@@ -35,14 +35,13 @@ export async function GET(request: NextRequest) {
 			data.errors.items === null &&
 			data.unresolvedQuestIds.length === 0 &&
 			data.unresolvedItemIds.length === 0;
-		return NextResponse.json(data, {
-			headers: { "Cache-Control": ids.length === 1 && complete ? CacheControl.publicCdnHour : CacheControl.noStore },
-		});
+		const outcome = !complete ? "partial" : ids.length === 1 ? "complete" : "bulk";
+		return NextResponse.json(data, { headers: cacheHeaders("quests/details", outcome) });
 	} catch (error) {
 		console.error("Quest details could not be loaded", error);
 		return NextResponse.json(
 			{ error: "Quest details could not be loaded" },
-			{ status: 503, headers: { "Cache-Control": CacheControl.noStore } },
+			{ status: 503, headers: cacheHeaders("quests/details", "error") },
 		);
 	}
 }

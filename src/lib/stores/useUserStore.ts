@@ -296,7 +296,7 @@ interface UserState {
 	activateSeason: (seasonId?: SeasonId, now?: number) => void;
 	selectSeason: (seasonId: SeasonId) => void;
 	importSeasonalProgress: (profiles: Record<string, import("../player-progress").PlayerProgress>) => void;
-	completeSetup: (setup: CompletedSetup) => void;
+	completeSetup: (setup: CompletedSetup, now?: number) => void;
 	setSetupOpen: (isOpen: boolean) => void;
 	setPlayerLevel: (level: number) => void;
 	setPrestigeLevel: (level: number) => void;
@@ -853,9 +853,12 @@ export const useUserStore = create<UserState>()(
 						const profiles = { ...state.profiles, KORD: seasonalProfiles[state.selectedSeasonId] };
 						return { seasonalProfiles, profiles, ...profiles[state.gameMode] };
 					}),
-				activateSeason: (seasonId = getCurrentSeason().id, now = Date.now()) => {
-					getSeason(seasonId);
-					if (getCurrentSeason(now).id !== seasonId) throw new Error("This season is not currently available.");
+				activateSeason: (seasonId, now = Date.now()) => {
+					const current = getCurrentSeason(now);
+					if (!current || (seasonId && current.id !== seasonId)) {
+						throw new Error("This season is not currently available.");
+					}
+					const { id } = current;
 					const before = get();
 					try {
 						// A tab may activate before receiving another tab's storage event.
@@ -867,13 +870,13 @@ export const useUserStore = create<UserState>()(
 								: undefined;
 						rawSet((state) => {
 							const seasonalProfiles = { ...state.seasonalProfiles, ...savedProfiles };
-							const profile = seasonalProfiles[seasonId] ?? createDefaultPlayerProfile();
+							const profile = seasonalProfiles[id] ?? createDefaultPlayerProfile();
 							return {
 								...profile,
 								gameMode: "KORD",
-								selectedSeasonId: seasonId,
+								selectedSeasonId: id,
 								profiles: { ...state.profiles, KORD: profile },
-								seasonalProfiles: { ...seasonalProfiles, [seasonId]: profile },
+								seasonalProfiles: { ...seasonalProfiles, [id]: profile },
 							};
 						});
 					} catch (error) {
@@ -898,9 +901,9 @@ export const useUserStore = create<UserState>()(
 				},
 				setGameMode: (mode) =>
 					rawSet((state) => {
-						const available = getCurrentSeason().id;
+						const available = getCurrentSeason()?.id;
 						const selectedSeasonId =
-							mode === "KORD" && state.seasonalProfiles[available] ? available : state.selectedSeasonId;
+							mode === "KORD" && available && state.seasonalProfiles[available] ? available : state.selectedSeasonId;
 						const profile = mode === "KORD" ? state.seasonalProfiles[selectedSeasonId] : state.profiles[mode];
 						if (typeof document !== "undefined") document.cookie = serializeActiveGameModeCookie(mode);
 						return {
@@ -911,10 +914,14 @@ export const useUserStore = create<UserState>()(
 						};
 					}),
 
-				completeSetup: ({ gameMode, ...setup }) =>
+				completeSetup: ({ gameMode, ...setup }, now = Date.now()) => {
+					// KORD always means the season that is available now, never a stale selection.
+					const seasonId = gameMode === "KORD" ? getCurrentSeason(now)?.id : undefined;
+					if (gameMode === "KORD" && !seasonId) throw new Error("This season is not currently available.");
 					rawSet((state) => {
 						const profile = {
-							...(state.profiles[gameMode] ?? createDefaultPlayerProfile()),
+							...((seasonId ? state.seasonalProfiles[seasonId] : state.profiles[gameMode]) ??
+								createDefaultPlayerProfile()),
 							...setup,
 							hasCompletedSetup: true,
 						};
@@ -924,13 +931,14 @@ export const useUserStore = create<UserState>()(
 						return {
 							...profile,
 							profiles: { ...state.profiles, [gameMode]: profile },
-							...(gameMode === "KORD"
-								? { seasonalProfiles: { ...state.seasonalProfiles, [state.selectedSeasonId]: profile } }
+							...(seasonId
+								? { seasonalProfiles: { ...state.seasonalProfiles, [seasonId]: profile }, selectedSeasonId: seasonId }
 								: {}),
 							gameMode,
 							isSetupOpen: false,
 						};
-					}),
+					});
+				},
 				setSetupOpen: (isOpen) => set({ isSetupOpen: isOpen }),
 
 				initializeDefaults: (stations) => {

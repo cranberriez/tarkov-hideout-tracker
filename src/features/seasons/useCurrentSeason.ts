@@ -5,9 +5,9 @@ import { FIRST_SEASON_ID, getCurrentSeason, getSeason, type SeasonId } from "@/l
 
 /** Availability only. Crossing a date never creates or changes a saved character. */
 export function useCurrentSeason() {
-	const [id, setId] = useState<SeasonId>(FIRST_SEASON_ID);
+	const [id, setId] = useState<SeasonId | null>(FIRST_SEASON_ID);
 	useEffect(() => {
-		const sync = () => setId(getCurrentSeason().id);
+		const sync = () => setId(getCurrentSeason()?.id ?? null);
 		sync();
 		const timer = setInterval(sync, 30_000);
 		window.addEventListener("focus", sync);
@@ -18,5 +18,5 @@ export function useCurrentSeason() {
 			document.removeEventListener("visibilitychange", sync);
 		};
 	}, []);
-	return getSeason(id);
+	return id === null ? null : getSeason(id);
 }

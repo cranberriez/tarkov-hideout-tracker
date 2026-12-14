@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import { ExternalLink } from "lucide-react";
-import { getCurrentSeason } from "@/lib/cfg/seasons";
+import { useCurrentSeason } from "@/features/seasons/useCurrentSeason";
 import { Badge } from "@/components/ui/badge";
 import { useCompanionSyncStore, type PairingProgress } from "@/lib/stores/useCompanionSyncStore";
 import { cn } from "@/lib/utils";
@@ -78,7 +78,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 /** In a raid right now: the raid's map and profile, with the one button that switches profile and opens the map. */
 function RaidBanner({ raid }: { raid: CurrentRaid }) {
-	const profile = profileForMode(raid.mode, getCurrentSeason().id);
+	const current = useCurrentSeason();
+	const profile = profileForMode(raid.mode, current?.id ?? null);
 	const map = raid.map ? { raw: raid.map.raw, normalizedName: raid.map.normalized_name } : null;
 	const action = useRaidMapAction(profile, map);
 	return (

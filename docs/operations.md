@@ -18,10 +18,12 @@ PostgreSQL.
 | APINATOR_KEY, APINATOR_SECRET, APINATOR_CLUSTER | Apinator app that signs Mappinator group channels (`/api/group/auth`); unset returns 503 |
 | APINATOR_GROUP_ACCESS_KEY      | Optional shared key the desktop app sends (`X-Group-Key`); empty leaves group auth open |
 | REVALIDATE_SECRET              | Shared secret for `/api/internal/revalidate` and `/api/internal/warm` (site and worker); unset: the route returns 503, the worker skips the call, and the site keeps the old short cache lifetimes (300 s prices and offers, 2 h catalog version) instead of 24 h |
-| SITE_REVALIDATE_URL            | Full URL of the site's revalidate route (`https://<site>/api/internal/revalidate`); the warm route is derived from it (`.../revalidate` becomes `.../warm`). Read by the worker and by `db:update`, `db:prices:refresh` and `db:discovery:import` when set in their environment. Not set on the site |
+| SITE_REVALIDATE_URL            | Full URL of the site's revalidate route (`https://<site>/api/internal/revalidate`); the warm route is derived from it (`.../revalidate` becomes `.../warm`). Read by the worker and by `db:update`, `db:prices:refresh` and `db:discovery:import` when set in their environment. Not set on the deployed site; the local dev server also reads it to notify production after a season news status change |
 | WARM_MIN_INTERVAL_MS           | Optional: minimum milliseconds between warm calls for one mode on one instance (default 30000; 0 disables the brake) |
 | MARKET_OBSERVATION_RETENTION_DAYS | Worker only, opt-in: days of superseded market observations to keep (30 recommended, minimum 14). Unset: the purge is disabled (`observations-purge-disabled` at start-up). Set it only in an environment whose database you mean to purge; each purge logs `observations-purge target=<host> retentionDays=N` first |
 | TARKOV_JSON_REQUEST_TIMEOUT_MS | Existing provider per-attempt timeout override          |
+| NEWS_AGENT_TOKEN, NEWS_ADMIN_TOKEN | Bearer tokens for the local-only season news API (agent: draft/preview entries; admin: publish/hide). Unset or equal: the routes return 503. Every news route returns 404 on a deployed site |
+| NEWS_DATABASE_URL              | Optional: database the news routes, pages and `news:publish` use instead of `DATABASE_URL`. Set to production only while working on news; leave unset otherwise |
 | SEASON_PREVIEWS_DISABLED       | Only `true` turns off season link-preview images and build embeds; needs a redeploy |
 
 Companion sync is always available under `pnpm run dev`. In production, set
@@ -122,6 +124,7 @@ pnpm run test:recipe-reads
 pnpm run test:sync
 pnpm run test:group-auth
 pnpm run test:revalidate
+pnpm run test:season-news
 pnpm run test:postgres
 pnpm run lint
 pnpm run build
@@ -347,6 +350,16 @@ Additional focused coverage:
 ```bash
 node --test --import jiti/register src/lib/utils/flea-price.test.ts src/lib/utils/price-history.test.ts src/server/services/priceHistory.test.ts src/server/db/price-data.test.ts src/features/items/item-detail/ItemDetailMarket.test.ts
 ```
+
+### Season news authoring
+
+Entries are created on a local `pnpm run dev` with `Authorization: Bearer $NEWS_AGENT_TOKEN`:
+`GET|POST /api/season-news` (filters `feed`, `status`), `GET|PATCH /api/season-news/<id>`. Writes are
+`draft` or `preview`; `preview` entries show with a Preview badge on the local pages. jacobv publishes
+with `POST /api/season-news/<id>/status` (`{"status":"published"}`, admin token) or
+`pnpm run news:publish <id>`, which also asks production to refresh when `SITE_REVALIDATE_URL` and
+`REVALIDATE_SECRET` are set. Production reads `published` only. Deploy migration 0008 before the code
+that reads it; until then the pages log and show their static entries.
 
 ## Diagnostics and content maintenance
 

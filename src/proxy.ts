@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { cacheHeaders } from "@/app/api/_lib/cache-policy";
 import { modeHref, questPath } from "@/lib/entity-routes";
 import { ACTIVE_GAME_MODE_COOKIE, DEFAULT_GAME_MODE, parseGameMode } from "@/lib/game-mode";
 import { LEGACY_QUEST_QUERY_PARAM } from "@/features/quests/quest-routes";
@@ -24,7 +25,8 @@ export function proxy(request: NextRequest) {
 	}
 	url.pathname = modeHref(mode, path);
 	const response = NextResponse.redirect(url, saved ? 307 : 308);
-	response.headers.set("Cache-Control", "private, no-store");
+	for (const [name, value] of Object.entries(cacheHeaders("proxy/legacy-redirect", "complete")))
+		response.headers.set(name, value);
 	return response;
 }
 

@@ -1,5 +1,6 @@
 import { isTarkovJsonGameMode } from "@/lib/game-mode";
-import { internalReply as reply, rejectUnauthorizedInternalCall } from "@/server/internal-auth";
+import { cacheHeaders } from "@/app/api/_lib/cache-policy";
+import { internalReply, rejectUnauthorizedInternalCall } from "@/server/internal-auth";
 
 /**
  * Worker-called cache warm-up. The worker posts `{ mode }` after a successful revalidate call; this reads
@@ -12,6 +13,9 @@ export const maxDuration = 60;
 const MAX_BODY_BYTES = 1024;
 const DEFAULT_MIN_INTERVAL_MS = 30_000;
 
+const headers = cacheHeaders("internal/warm", "complete");
+const reply = (status: number, body: unknown) => internalReply(status, body, headers);
+
 /** Last start per mode on this instance; a best-effort brake on a looping or leaked-secret caller. */
 const lastWarmStartedAt = new Map<string, number>();
 
@@ -23,7 +27,7 @@ function minIntervalMs(): number {
 }
 
 export async function POST(request: Request) {
-	const rejected = rejectUnauthorizedInternalCall(request);
+	const rejected = rejectUnauthorizedInternalCall(request, headers);
 	if (rejected) return rejected;
 
 	const text = await request.text();

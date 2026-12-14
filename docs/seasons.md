@@ -11,8 +11,12 @@ and seasonal [profile activation](user-state.md#seasonal-activation-and-history)
 | `/season` | [Overview](../src/app/season/page.tsx): banners, dates, status and detail links |
 | `/season/1` | [Season 1](../src/app/season/1/page.tsx) with the [modifier list](../src/features/seasons/modifiers/season-1.ts) |
 | `/season/2` | [Season 2](../src/app/season/2/page.tsx) with [previews by source](../src/app/season/2/preview-gallery.ts) and the [modifier list](../src/features/seasons/modifiers/season-2.ts) |
-| `/season/2/news` | [Season 2 news](../src/app/season/2/news/page.tsx): official announcements and developer previews with source links |
+| `/season/2/news` | [Season 2 news](../src/app/season/2/news/page.tsx): official announcements and developer previews with source links, static plus stored entries ([data layer](data-layer.md)) |
 | `/season/preview/end-of-the-line` | [End of the Line preview](../src/app/season/preview/end-of-the-line/page.tsx) from [preview data](../src/app/season/preview/end-of-the-line/end-of-the-line-page.json) |
+
+The [End of the Line news links](../src/app/season/end-of-the-line-links.ts) point to dated
+archive updates and select newer posts by ID. Newer posts use the same news entry and
+visibility status on both pages.
 
 The [season layout](../src/app/season/layout.tsx) supplies its own lightweight navbar, and
 [HideOnSeasonPages](../src/components/core/HideOnSeasonPages.tsx) skips tracker navigation,

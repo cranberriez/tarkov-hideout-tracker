@@ -3,16 +3,19 @@ import { isValidItemSearchQuery, searchItems } from "@/server/queries/searchItem
 import { itemDatabaseErrorResponse } from "@/app/api/_lib/route-errors";
 import { readModeParam } from "@/app/api/_lib/mode-params";
 import { ITEM_SEARCH_PAGE_RESULT_LIMIT, ITEM_SEARCH_QUICK_RESULT_LIMIT } from "@/types/contracts";
-import { CacheControl } from "@/app/api/_lib/cache-control";
+import { cacheHeaders } from "@/app/api/_lib/cache-policy";
 
 export async function GET(request: NextRequest) {
-	const modeParam = readModeParam(request);
+	const modeParam = readModeParam(request, "items/search");
 	if (!modeParam.ok) return modeParam.response;
 	const requestedMode = modeParam.mode;
 
 	const query = request.nextUrl.searchParams.get("q") ?? "";
 	if (!isValidItemSearchQuery(query)) {
-		return NextResponse.json({ error: "Search query must be between 1 and 80 characters" }, { status: 400 });
+		return NextResponse.json(
+			{ error: "Search query must be between 1 and 80 characters" },
+			{ status: 400, headers: cacheHeaders("items/search", "invalid") },
+		);
 	}
 
 	const requestedLimit = Number(request.nextUrl.searchParams.get("limit"));
@@ -22,9 +25,9 @@ export async function GET(request: NextRequest) {
 	try {
 		const payload = await searchItems(query, requestedMode, resultLimit);
 		return NextResponse.json(payload, {
-			headers: { "Cache-Control": CacheControl.privateNoStore },
+			headers: cacheHeaders("items/search", "complete"),
 		});
 	} catch (error) {
-		return itemDatabaseErrorResponse(error, "Item search is temporarily unavailable");
+		return itemDatabaseErrorResponse("items/search", error, "Item search is temporarily unavailable");
 	}
 }

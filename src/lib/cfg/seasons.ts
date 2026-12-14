@@ -8,6 +8,7 @@ export function seasonPath(id: SeasonId) {
 	return `${SEASONS_PATH}/${id.slice("season-".length)}`;
 }
 
+const KORD_STARTS_AT = Date.UTC(2026, 7, 3);
 // December 7, 2026 at 01:00 America/Los_Angeles (PST, UTC−8).
 const KORD_ENDS_AT = Date.UTC(2026, 11, 7, 9);
 
@@ -19,7 +20,8 @@ export const SEASONS = [
 		description: "Take on the Black Division.",
 		color: PROFILE_BASE_COLORS.KORD,
 		bannerUrl: "https://pbs.twimg.com/media/HK187nMaEAAnX_0?format=jpg&name=medium",
-		startsOn: "2026-08-03",
+		startsOn: new Date(KORD_STARTS_AT).toISOString().slice(0, 10),
+		startsAt: KORD_STARTS_AT,
 		endsAt: KORD_ENDS_AT,
 		forceEliteCrafting: true,
 	},
@@ -30,7 +32,8 @@ export const SEASONS = [
 		description: "Investigate Tarkov’s UN mission.",
 		color: SEASON_2_COLOR,
 		bannerUrl: "https://pbs.twimg.com/media/HW6v7zGacAAosFO?format=jpg&name=large",
-		estimatedStartsAt: KORD_ENDS_AT + 6 * 60 * 60 * 1000,
+		startsAt: null,
+		launchWindow: "Late December 2026",
 		endsAt: null,
 		forceEliteCrafting: false,
 	},
@@ -51,9 +54,37 @@ function seasonOverride(): SeasonId | null {
 	const id = process.env.NEXT_PUBLIC_SEASON_OVERRIDE;
 	return SEASONS.some((season) => season.id === id) ? (id as SeasonId) : null;
 }
-/** Availability follows the previous season's end; this never activates a character. */
+/** A season needs a scheduled start to become available. */
+export function getScheduledSeason<T extends { startsAt: number | null; endsAt: number | null } = (typeof SEASONS)[number]>(
+	now: number,
+	seasons: readonly T[] = SEASONS as unknown as readonly T[],
+): T | null {
+	return (
+		seasons.find(({ startsAt, endsAt }) => startsAt !== null && now >= startsAt && (endsAt === null || now < endsAt)) ??
+		null
+	);
+}
+
+/**
+ * The season a timestamped seasonal event belongs to. Inside a season's window it is that season.
+ * In the gap after a season ends, or when the timestamp is unreadable (judged at `now`), it is the
+ * latest season that has started, flagged `inSeason: false` so callers can send it to review.
+ */
+export function getEventSeason<T extends { startsAt: number | null; endsAt: number | null } = (typeof SEASONS)[number]>(
+	at: number,
+	now = Date.now(),
+	seasons: readonly T[] = SEASONS as unknown as readonly T[],
+): { season: T; inSeason: boolean } | null {
+	const readable = Number.isFinite(at);
+	const scheduled = readable ? getScheduledSeason(at, seasons) : null;
+	if (scheduled) return { season: scheduled, inSeason: true };
+	const time = readable ? at : now;
+	const latest = seasons.findLast(({ startsAt }) => startsAt !== null && startsAt <= time);
+	return latest ? { season: latest, inSeason: false } : null;
+}
+
 export function getCurrentSeason(now = Date.now()) {
 	const override = seasonOverride();
 	if (override) return getSeason(override);
-	return SEASONS.find((season) => season.endsAt === null || now <= season.endsAt) ?? SEASONS[SEASONS.length - 1];
+	return getScheduledSeason(now);
 }

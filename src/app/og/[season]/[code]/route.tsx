@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import sharp from "sharp";
+import { cacheHeaders } from "@/app/api/_lib/cache-policy";
 import { BuildPreviewCard, GenericPreviewCard, type PreviewModifier } from "@/features/seasons/BuildPreviewCard";
 import { SEASON_MODIFIERS } from "@/features/seasons/modifiers";
 import { builderTotals, canonicalBuild, decodeBuild } from "@/features/seasons/modifiers/builder";
@@ -24,12 +25,7 @@ import {
  * once per deployment. Non-canonical or invalid codes redirect without rendering, so junk URLs
  * cost only a tiny invocation and share the canonical image's cache entry.
  */
-const IMMUTABLE = "public, max-age=31536000, immutable";
-const CACHE_HEADERS = {
-	"Cache-Control": IMMUTABLE,
-	"CDN-Cache-Control": IMMUTABLE,
-	"Vercel-CDN-Cache-Control": IMMUTABLE,
-};
+const CACHE_HEADERS = cacheHeaders("og/season-preview", "complete");
 const ICON_SIZE = 192;
 
 /** Icon path → PNG data URI. Icons are bundled WebP (traced via next.config); converted once per instance. */
@@ -56,7 +52,7 @@ async function cachedImage(image: ImageResponse) {
 		return new Response(body, { headers: { "Content-Type": "image/png", ...CACHE_HEADERS } });
 	} catch (error) {
 		console.error("Season preview image failed to render", error);
-		return new Response("Preview unavailable", { status: 500, headers: { "Cache-Control": "no-store" } });
+		return new Response("Preview unavailable", { status: 500, headers: cacheHeaders("og/season-preview", "error") });
 	}
 }
 
@@ -69,7 +65,8 @@ function redirect(request: Request, path: string) {
 
 export async function GET(request: Request, { params }: { params: Promise<{ season: string; code: string }> }) {
 	const { season, code } = await params;
-	if (!SEASON_PREVIEWS_ENABLED || !isPreviewSeason(season)) return new Response("Not found", { status: 404 });
+	if (!SEASON_PREVIEWS_ENABLED || !isPreviewSeason(season))
+		return new Response("Not found", { status: 404, headers: cacheHeaders("og/season-preview", "notFound") });
 	const set = SEASON_MODIFIERS[season];
 	const canonical = canonicalBuild(code, set.shareOrder);
 	const search = new URL(request.url).searchParams;

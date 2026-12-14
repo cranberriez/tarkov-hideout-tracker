@@ -2,16 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { getUploaderSummaryData } from "@/server/queries/getUploaderSummaryData";
 import { getCurrentPageRepository } from "@/app/api/_lib/page-data-params";
 import { readModeParam } from "@/app/api/_lib/mode-params";
-import { CacheControl } from "@/app/api/_lib/cache-control";
+import { cacheHeaders } from "@/app/api/_lib/cache-policy";
 
 export async function GET(request: NextRequest) {
-	const modeParam = readModeParam(request);
+	const modeParam = readModeParam(request, "page-data/uploader");
 	if (!modeParam.ok) return modeParam.response;
 	try {
 		return NextResponse.json(
 			await getUploaderSummaryData(modeParam.mode, await getCurrentPageRepository(modeParam.mode)),
 			{
-				headers: { "Cache-Control": CacheControl.publicCdnHour },
+				headers: cacheHeaders("page-data/uploader", "complete"),
 			},
 		);
 	} catch (error) {
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
 			{ error: "Hideout and quest requirements could not be loaded." },
 			{
 				status: 503,
-				headers: { "Cache-Control": CacheControl.noStore },
+				headers: cacheHeaders("page-data/uploader", "error"),
 			},
 		);
 	}

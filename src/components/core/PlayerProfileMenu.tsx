@@ -511,22 +511,22 @@ function ProfileList({
 
 	const [error, setError] = useState<string | null>(null);
 
-	const past = SEASONS.filter((season) => season.id !== current.id && seasonalProfiles[season.id]);
+	const past = SEASONS.filter((season) => season.id !== current?.id && seasonalProfiles[season.id]);
 
 	const choices = showPast
 		? past.map((season) => ({ mode: "KORD" as GameMode, season, profile: seasonalProfiles[season.id] }))
-		: PROFILE_ORDER.map((mode) => ({
+		: PROFILE_ORDER.filter((mode) => mode !== "KORD" || current).map((mode) => ({
 				mode,
 				season: current,
-				profile: mode === "KORD" ? seasonalProfiles[current.id] : profiles[mode],
+				profile: mode === "KORD" && current ? seasonalProfiles[current.id] : profiles[mode],
 			}));
 
-	function select(mode: GameMode, seasonId: SeasonId) {
+	function select(mode: GameMode, seasonId: SeasonId | undefined) {
 		try {
-			if (mode === "KORD") {
+			if (mode === "KORD" && seasonId) {
 				const state = useUserStore.getState();
 
-				if (seasonId === current.id) state.activateSeason(seasonId);
+				if (seasonId === current?.id) state.activateSeason(seasonId);
 				else state.selectSeason(seasonId);
 			} else onSelect(mode);
 
@@ -548,17 +548,19 @@ function ProfileList({
 				</button>
 			)}
 
-			{choices.map(({ mode, season, profile }) => {
-				const active = mode === activeMode && (mode !== "KORD" || selectedSeasonId === season.id);
+			{!showPast && !current && <p className="text-xs text-muted-foreground">PvP Season is between seasons.</p>}
 
-				const name = mode === "KORD" ? season.name : mode;
+			{choices.map(({ mode, season, profile }) => {
+				const active = mode === activeMode && (mode !== "KORD" || selectedSeasonId === season?.id);
+
+				const name = mode === "KORD" ? season?.name : mode;
 
 				return (
 					<button
-						key={mode === "KORD" ? season.id : mode}
+						key={mode === "KORD" ? season?.id : mode}
 						type="button"
-						style={profileColorStyle(mode, season.id)}
-						onClick={() => select(mode, season.id)}
+						style={profileColorStyle(mode, season?.id)}
+						onClick={() => select(mode, season?.id)}
 
 						className={cn(
 							"relative flex w-full items-center gap-3 overflow-hidden rounded border border-highlight/10 bg-shadow/25 p-3 text-left transition-colors before:pointer-events-none before:absolute before:inset-0 before:bg-[radial-gradient(circle_at_right,color-mix(in_srgb,var(--profile-color)_18%,transparent)_0%,transparent_72%)] before:opacity-0 before:transition-opacity hover:border-[color-mix(in_srgb,var(--profile-color)_30%,transparent)] hover:before:opacity-100 disabled:opacity-60",

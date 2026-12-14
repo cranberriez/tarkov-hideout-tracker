@@ -1,47 +1,84 @@
 import type { Metadata } from "next";
-import { ArrowUpRight, Play } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, ArrowUpRight, Play } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { seasonPath } from "@/lib/cfg/seasons";
+import { mergeEntries, readFeedOrEmpty, type FeedEntry } from "@/server/season-news/read";
+import { NEWS_FEED_NEWS, type NewsStatus, type PreviewGroupBody, type SeasonNewsBody } from "@/server/season-news/schemas";
 import { seasonTwoAnnouncement } from "../../2/announcement";
+import { NewsEntryControls } from "../../components/NewsEntryControls";
 import { SeasonMediaGallery } from "../../components/SeasonMediaGallery";
+import { END_OF_THE_LINE_NEWS_IDS, END_OF_THE_LINE_PATH } from "../../end-of-the-line-links";
 import { EndOfLineGallery, type PreviewPhoto } from "./EndOfLineGallery";
 import preview from "./end-of-the-line-page.json";
 import { PreviewQuestionAndAnswer } from "./PreviewQuestionAndAnswer";
 
 const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
-const dates = [...new Set([...preview.timeline, ...preview.groups, ...preview.videos].map(({ date }) => date))].sort(
-	(first, second) => second.localeCompare(first),
-);
-const screenshotGroups = preview.groups.map((group) => ({
-	...group,
-	photos: group.images.map((image, index): PreviewPhoto => ({
-		src: image.url,
-		thumbnail: image.url.replace(/name=orig$/, "name=small"),
-		label: image.title ?? `Screenshot ${index + 1}`,
-		date: group.date,
-		dateLabel: dateFormat.format(new Date(group.date)),
-		credit: { href: image.sourceUrl, description: "description" in image ? image.description : undefined },
-	})),
-}));
-const allPhotos = screenshotGroups.flatMap((group) => group.photos);
+const PREVIEW_FEED = "preview:end-of-the-line";
+
+/** A screenshot group: an item of `end-of-the-line-page.json` or a stored `preview:end-of-the-line` entry. */
+type PreviewGroup = PreviewGroupBody & { id: string; date: string; preview?: boolean; status?: NewsStatus };
+type ScreenshotGroup = ReturnType<typeof withPhotos>[number];
+
+function withPhotos(groups: PreviewGroup[]) {
+	return groups.map((group) => ({
+		...group,
+		photos: group.images.map((image, index): PreviewPhoto => ({
+			src: image.url,
+			thumbnail: image.url.replace(/name=orig$/, "name=small"),
+			label: image.title ?? `Screenshot ${index + 1}`,
+			date: group.date,
+			dateLabel: dateFormat.format(new Date(group.date)),
+			credit: { href: image.sourceUrl, description: image.description },
+		})),
+	}));
+}
 
 export const metadata: Metadata = {
 	title: `${preview.title} Preview`,
 	description: "Dated updates, screenshots, and the original sources for Escape from Tarkov’s End of the Line preview.",
-	alternates: { canonical: "/season/preview/end-of-the-line" },
+	referrer: "no-referrer",
+	alternates: { canonical: END_OF_THE_LINE_PATH },
 };
 
-export default function Page() {
+/** Stored entries are read through the tagged cache; publishing refreshes it, the hour covers a lost call. */
+export const revalidate = 3600;
+
+export default async function Page() {
+	const [storedGroups, news] = await Promise.all([
+		readFeedOrEmpty<PreviewGroupBody>(PREVIEW_FEED),
+		readFeedOrEmpty<SeasonNewsBody>(NEWS_FEED_NEWS, END_OF_THE_LINE_NEWS_IDS),
+	]);
+	const stored = storedGroups.map(
+		({ id, date, preview, status, body }): PreviewGroup => ({ ...body, id, date, preview, status }),
+	);
+	const screenshotGroups = withPhotos(mergeEntries<PreviewGroup>(preview.groups, stored));
+	const newsPhotos = news.flatMap(({ body, date }) =>
+		(body.media ?? []).flatMap((media): PreviewPhoto[] => media.kind === "image" ? [{
+			...media,
+			date,
+			dateLabel: dateFormat.format(new Date(date)),
+			credit: media.credit ?? { href: body.sources[0].href, description: body.summary },
+		}] : []),
+	);
+	const allPhotos = [...newsPhotos, ...screenshotGroups.flatMap((group) => group.photos)].sort(
+		(first, second) => second.date.localeCompare(first.date),
+	);
+	const dates = [...new Set([...preview.timeline, ...screenshotGroups, ...preview.videos, ...news].map(({ date }) => date))].sort(
+		(first, second) => second.localeCompare(first),
+	);
 	return (
 		<main className="container mx-auto space-y-6 px-4 py-6 sm:px-6">
 			<header className="space-y-3 bg-linear-to-r from-[#352c1e] to-[#241f18] p-5 text-[#e3d1aa] sm:p-8">
 				<p className="text-xs font-medium">
-					Updated <PreviewDate date={preview.asOf} />
+					Updated <PreviewDate date={dates[0] > preview.asOf ? dates[0] : preview.asOf} />
 				</p>
 				<h1 className="text-3xl font-bold sm:text-4xl">{preview.title}</h1>
 			</header>
 			<EndOfLineGallery photos={allPhotos} />
 			<section aria-label="Dated updates" className="space-y-5">
 				{dates.map((date) => (
-					<DatedPreview key={date} date={date} />
+					<DatedPreview key={date} date={date} screenshotGroups={screenshotGroups} news={news.filter((entry) => entry.date === date)} />
 				))}
 			</section>
 			<section aria-labelledby="preview-references" className="space-y-3">
@@ -58,7 +95,11 @@ function PreviewDate({ date }: { date: string }) {
 	return <time dateTime={date}>{dateFormat.format(new Date(date))}</time>;
 }
 
-function DatedPreview({ date }: { date: string }) {
+function DatedPreview({ date, screenshotGroups, news }: {
+	date: string;
+	screenshotGroups: ScreenshotGroup[];
+	news: FeedEntry<SeasonNewsBody>[];
+}) {
 	const updates = preview.timeline.filter((entry) => entry.date === date);
 	const groups = screenshotGroups.filter((group) => group.date === date);
 	const videos = preview.videos.filter((video) => video.date === date);
@@ -71,7 +112,7 @@ function DatedPreview({ date }: { date: string }) {
 	}
 
 	return (
-		<article id={`update-${date}`} className="space-y-4 rounded-lg bg-card p-4 sm:p-6">
+		<article id={`update-${date}`} className="scroll-mt-24 space-y-4 rounded-lg bg-card p-4 sm:p-6">
 			<p className="text-xs font-semibold text-muted-foreground">
 				<PreviewDate date={date} />
 			</p>
@@ -98,9 +139,13 @@ function DatedPreview({ date }: { date: string }) {
 				<div className={groups.length > 1 ? "grid gap-5 lg:grid-cols-2" : undefined}>
 					{groups.map((group) => (
 						<section key={group.id} aria-labelledby={group.id} className="min-w-0 space-y-2">
-							<h3 id={group.id} className="text-sm font-semibold">
-								{group.title}
-							</h3>
+							<div className="flex items-center gap-2">
+								<h3 id={group.id} className="text-sm font-semibold">
+									{group.title}
+								</h3>
+								{group.preview && <Badge tone="warning">Preview</Badge>}
+								{group.status && <NewsEntryControls id={group.id} status={group.status} />}
+							</div>
 							{group.description && <p className="text-xs text-muted-foreground">{group.description}</p>}
 							<SeasonMediaGallery wide media={group.photos.map((photo) => ({ ...photo, kind: "image" }))} />
 						</section>
@@ -121,7 +166,26 @@ function DatedPreview({ date }: { date: string }) {
 					<ArrowUpRight aria-hidden className="size-3 shrink-0" />
 				</a>
 			))}
-			<SourceLinks sources={[...sources.values()]} />
+			{news.map(({ id, preview, body }) => (
+				<section key={id} id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24 space-y-2">
+					<div className="flex items-center gap-2">
+						<h2 id={`${id}-title`} className="text-lg font-semibold">{body.title}</h2>
+						{preview && <Badge tone="warning">Preview</Badge>}
+					</div>
+					{body.summary && <p className="max-w-3xl text-sm text-muted-foreground">{body.summary}</p>}
+					{Boolean(body.media?.length) && body.media && <SeasonMediaGallery wide media={body.media} />}
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<SourceLinks sources={body.sources.map(({ label, href }) => ({ label, url: href }))} />
+						<Link
+							href={`${seasonPath("season-2")}/news#${id}`}
+							className="inline-flex items-center gap-1 text-xs font-medium underline underline-offset-4 hover:text-brand"
+						>
+							Season 2 news <ArrowRight aria-hidden className="size-3" />
+						</Link>
+					</div>
+				</section>
+			))}
+			{sources.size > 0 && <SourceLinks sources={[...sources.values()]} />}
 		</article>
 	);
 }
