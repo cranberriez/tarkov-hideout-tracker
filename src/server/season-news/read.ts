@@ -8,7 +8,9 @@ import { SEASON_NEWS_TAG } from "./tags";
 import { readFeedEntries } from "./repository";
 import { bodySchemaForFeed, type NewsStatus, type PreviewGroupBody, type SeasonNewsBody } from "./schemas";
 
-export type FeedEntry<Body> = { id: string; date: string; preview: boolean; status: NewsStatus; body: Body };
+export type FeedEntry<Body> = { id: string; date: string; preview: boolean; status: NewsStatus; endOfTheLine: boolean; body: Body };
+
+type FeedOptions = { endOfTheLineOnly?: boolean };
 
 /** Production shows `published` only; a local development server also shows `preview`. */
 export function visibleStatuses(env: Record<string, string | undefined> = process.env): NewsStatus[] {
@@ -23,25 +25,25 @@ export async function readVisibleEntries<Body>(
 	feed: string,
 	db: PostgresDatabase,
 	env: Record<string, string | undefined> = process.env,
-	ids?: readonly string[],
+	options: FeedOptions = {},
 ): Promise<FeedEntry<Body>[]> {
 	const schema = bodySchemaForFeed(feed);
 	const entries: FeedEntry<Body>[] = [];
-	for (const row of await readFeedEntries(db, feed, visibleStatuses(env), ids)) {
+	for (const row of await readFeedEntries(db, feed, visibleStatuses(env), options.endOfTheLineOnly)) {
 		const body = schema.safeParse(row.body);
 		if (!body.success) {
 			console.error(`[season-news] skipped entry ${row.id}: body no longer matches the ${feed} schema`);
 			continue;
 		}
-		entries.push({ id: row.id, date: row.date, preview: row.status !== "published", status: row.status, body: body.data as Body });
+		entries.push({ id: row.id, date: row.date, preview: row.status !== "published", status: row.status, endOfTheLine: row.endOfTheLine, body: body.data as Body });
 	}
 	return entries;
 }
 
-const cachedPublished = (feed: string, ids?: readonly string[]) =>
+const cachedPublished = (feed: string, options: FeedOptions = {}) =>
 	unstable_cache(
-		() => readVisibleEntries<unknown>(feed, getNewsDb(), { NODE_ENV: "production" }, ids),
-		[SEASON_NEWS_TAG, feed, ...(ids ? ["ids", ...ids] : [])],
+		() => readVisibleEntries<unknown>(feed, getNewsDb(), { NODE_ENV: "production" }, options),
+		[SEASON_NEWS_TAG, feed, options.endOfTheLineOnly ? "end-of-the-line" : "all"],
 		{
 			tags: [SEASON_NEWS_TAG],
 			// Explicit hour (not the 24 h tag-driven lifetime): a missed notify catches up within the hour.
@@ -54,10 +56,10 @@ const cachedPublished = (feed: string, ids?: readonly string[]) =>
  * stored entries, so the page shows its static ones. A local development server reads uncached so a fresh
  * `preview` entry shows on reload; elsewhere the `published` read is cached under `SEASON_NEWS_TAG`.
  */
-export async function readFeedOrEmpty<Body>(feed: string, ids?: readonly string[]): Promise<FeedEntry<Body>[]> {
+export async function readFeedOrEmpty<Body>(feed: string, options: FeedOptions = {}): Promise<FeedEntry<Body>[]> {
 	try {
-		if (isNewsAuthoringEnabled()) return await readVisibleEntries<Body>(feed, getNewsDb(), process.env, ids);
-		return (await cachedPublished(feed, ids)()) as FeedEntry<Body>[];
+		if (isNewsAuthoringEnabled()) return await readVisibleEntries<Body>(feed, getNewsDb(), process.env, options);
+		return (await cachedPublished(feed, options)()) as FeedEntry<Body>[];
 	} catch (error) {
 		console.error(`[season-news] ${feed} read failed, showing static entries: ${error instanceof Error ? error.message : String(error)}`);
 		return [];

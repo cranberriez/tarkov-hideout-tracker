@@ -439,6 +439,7 @@ export const seasonNewsEntries = pgTable(
 			.notNull()
 			.default("draft"),
 		body: jsonb("body").$type<unknown>().notNull(),
+		endOfTheLine: boolean("end_of_the_line").notNull().default(false),
 		createdBy: text("created_by").notNull().default("agent"),
 		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -446,6 +447,7 @@ export const seasonNewsEntries = pgTable(
 	},
 	(table) => [
 		check("season_news_entries_feed_check", sql`${table.feed} ~ '^(season-2-news|preview:[a-z0-9-]+)$'`),
+		check("season_news_entries_end_of_the_line_check", sql`NOT ${table.endOfTheLine} OR ${table.feed} = 'season-2-news'`),
 		check("season_news_entries_status_check", sql`${table.status} IN ('draft', 'preview', 'published', 'hidden')`),
 		index("season_news_entries_feed_status_date_idx").on(table.feed, table.status, table.date),
 	],

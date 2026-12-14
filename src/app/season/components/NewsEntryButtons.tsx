@@ -3,20 +3,20 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { setEntryStatusAction } from "./news-actions";
+import { setEntryStatusAction, setEndOfTheLineAction } from "./news-actions";
 
 type EntryStatus = "draft" | "preview" | "published" | "hidden";
 
-export function NewsEntryButtons({ id, status }: { id: string; status: EntryStatus }) {
+export function NewsEntryButtons({ id, status, endOfTheLine }: { id: string; status: EntryStatus; endOfTheLine?: boolean }) {
 	const router = useRouter();
 	const [pending, startTransition] = useTransition();
 	const [error, setError] = useState<string | null>(null);
 
-	const change = (next: EntryStatus) =>
+	const change = (next: EntryStatus | boolean) =>
 		startTransition(async () => {
 			setError(null);
 			try {
-				const result = await setEntryStatusAction(id, next);
+				const result = typeof next === "boolean" ? await setEndOfTheLineAction(id, next) : await setEntryStatusAction(id, next);
 				if (result.ok) router.refresh();
 				else setError(result.error);
 			} catch {
@@ -29,7 +29,13 @@ export function NewsEntryButtons({ id, status }: { id: string; status: EntryStat
 	if (!canPublish && !canHide) return null;
 
 	return (
-		<span className="inline-flex items-center gap-1.5">
+		<span className="inline-flex flex-wrap items-center gap-1.5">
+			{endOfTheLine !== undefined && (
+				<label className="inline-flex items-center gap-1 text-xs">
+					<input type="checkbox" checked={endOfTheLine} disabled={pending} onChange={(event) => change(event.target.checked)} />
+					End of the Line
+				</label>
+			)}
 			{canPublish && (
 				<Button size="xs" tone="success" variant="soft" disabled={pending} onClick={() => change("published")}>
 					{pending ? "Working…" : "Publish"}

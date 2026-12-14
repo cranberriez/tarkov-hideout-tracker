@@ -29,7 +29,10 @@ mirror the shapes the existing renderers take, and URLs are allowlisted by host 
 `pbs.twimg.com`, direct video `video.twimg.com`, sources `x.com`, `twitter.com`, `t.me`).
 For inline playback, put the direct CDN MP4 URL in the video item's `href` and keep the original
 social post in `sources` for attribution. The [news page](../src/app/season/2/news/page.tsx)
-omits referrers because the video CDN rejects localhost referrers. The table is not mode-scoped. Rules:
+omits referrers because the video CDN rejects localhost referrers. The table is not mode-scoped.
+[Migration 0010](../db-scripts/migrations/0010_season_news_end_of_the_line.sql) adds the top-level
+`endOfTheLine` flag (default false) for Season 2 news. Keeping it outside the strict body schema
+lets earlier deployments read the same posts during rollout. Rules:
 
 - Only a local development server (`NODE_ENV=development` and no `VERCEL`,
   [access.ts](../src/server/season-news/access.ts)) can author or show unpublished entries. The
@@ -41,10 +44,10 @@ omits referrers because the video CDN rejects localhost referrers. The table is 
   pool; pages merge stored entries into their static ones and never let a stored id replace a static one.
   [read.ts](../src/server/season-news/read.ts) reads `published` only outside development, cached under the
   `season-news` tag, and a failed read or missing table logs and falls back to the static entries.
-- After a status change the local server posts `{ "scope": "season-news" }` to `SITE_REVALIDATE_URL` with
-  `REVALIDATE_SECRET`; the [revalidate route](../src/app/api/internal/revalidate/route.ts) drops the tag and
-  the two pages' paths. Without both variables the pages catch up at their one-hour `revalidate`; the cached
-  read has its own one-hour lifetime, independent of `REVALIDATE_SECRET`.
+- After a status or local gallery flag change the [news notifier](../src/server/season-news/revalidate-news.mjs)
+  posts `{ "scope": "season-news" }` independently to each configured site using `REVALIDATE_SECRET`.
+  The [revalidate route](../src/app/api/internal/revalidate/route.ts) drops the tag and both page paths.
+  Sites that miss a notification fall back to hourly revalidation.
 - Writes by the agent carry a status predicate (`draft`/`preview`) in the UPDATE itself, so an entry
   published between the check and the write is never edited (409). A new id that matches a static entry is
   refused (409).

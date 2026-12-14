@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { PostgresDatabase } from "@/server/postgres/connection";
 import { seasonNewsEntries } from "@/server/postgres/schema";
-import type { NewsStatus } from "./schemas";
+import { NEWS_FEED_NEWS, type NewsStatus } from "./schemas";
 
 const LIST_LIMIT = 500;
 
@@ -33,7 +33,7 @@ export async function getEntry(db: PostgresDatabase, id: string): Promise<NewsEn
 /** Inserts a new entry; null when the id is taken (the agent edits instead of duplicating). */
 export async function insertEntry(
 	db: PostgresDatabase,
-	entry: { id: string; feed: string; date: string; status: "draft" | "preview"; body: unknown; createdBy: string },
+	entry: { id: string; feed: string; date: string; status: "draft" | "preview"; endOfTheLine?: boolean; body: unknown; createdBy: string },
 ): Promise<NewsEntryRow | null> {
 	const rows = await db.insert(seasonNewsEntries).values(entry).onConflictDoNothing().returning();
 	return rows[0] ?? null;
@@ -42,7 +42,7 @@ export async function insertEntry(
 export async function updateEntry(
 	db: PostgresDatabase,
 	id: string,
-	changes: { date?: string; status?: NewsStatus; body?: unknown },
+	changes: { date?: string; status?: NewsStatus; endOfTheLine?: boolean; body?: unknown },
 	/** When set, the UPDATE only matches a row currently in one of these statuses (the agent's race guard). */
 	onlyWhenStatusIn?: readonly NewsStatus[],
 ): Promise<NewsEntryRow | null> {
@@ -50,7 +50,11 @@ export async function updateEntry(
 	const rows = await db
 		.update(seasonNewsEntries)
 		.set({ ...changes, ...publishing, updatedAt: new Date() })
-		.where(and(eq(seasonNewsEntries.id, id), onlyWhenStatusIn ? inArray(seasonNewsEntries.status, [...onlyWhenStatusIn]) : undefined))
+		.where(and(
+			eq(seasonNewsEntries.id, id),
+			changes.endOfTheLine !== undefined ? eq(seasonNewsEntries.feed, NEWS_FEED_NEWS) : undefined,
+			onlyWhenStatusIn ? inArray(seasonNewsEntries.status, [...onlyWhenStatusIn]) : undefined,
+		))
 		.returning();
 	return rows[0] ?? null;
 }
@@ -64,11 +68,11 @@ export async function readFeedEntries(
 	db: PostgresDatabase,
 	feed: string,
 	statuses: readonly NewsStatus[],
-	ids?: readonly string[],
+	endOfTheLineOnly = false,
 ): Promise<NewsEntryRow[]> {
 	return db
 		.select()
 		.from(seasonNewsEntries)
-		.where(and(eq(seasonNewsEntries.feed, feed), inArray(seasonNewsEntries.status, statuses), ids && inArray(seasonNewsEntries.id, ids)))
+		.where(and(eq(seasonNewsEntries.feed, feed), inArray(seasonNewsEntries.status, statuses), endOfTheLineOnly ? eq(seasonNewsEntries.endOfTheLine, true) : undefined))
 		.orderBy(desc(seasonNewsEntries.date), asc(seasonNewsEntries.id));
 }

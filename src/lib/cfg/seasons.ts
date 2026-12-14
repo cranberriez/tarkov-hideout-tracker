@@ -3,6 +3,7 @@ import { PROFILE_BASE_COLORS, SEASON_2_COLOR } from "./profile-colors";
 export type SeasonId = "season-1" | "season-2";
 export const FIRST_SEASON_ID: SeasonId = "season-1";
 export const SEASONS_PATH = "/season";
+export const END_OF_THE_LINE_PATH = `${SEASONS_PATH}/preview/end-of-the-line`;
 
 export function seasonPath(id: SeasonId) {
 	return `${SEASONS_PATH}/${id.slice("season-".length)}`;

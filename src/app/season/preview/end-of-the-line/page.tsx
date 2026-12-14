@@ -2,13 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Play } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { seasonPath } from "@/lib/cfg/seasons";
+import { END_OF_THE_LINE_PATH, seasonPath } from "@/lib/cfg/seasons";
 import { mergeEntries, readFeedOrEmpty, type FeedEntry } from "@/server/season-news/read";
 import { NEWS_FEED_NEWS, type NewsStatus, type PreviewGroupBody, type SeasonNewsBody } from "@/server/season-news/schemas";
 import { seasonTwoAnnouncement } from "../../2/announcement";
 import { NewsEntryControls } from "../../components/NewsEntryControls";
 import { SeasonMediaGallery } from "../../components/SeasonMediaGallery";
-import { END_OF_THE_LINE_NEWS_IDS, END_OF_THE_LINE_PATH } from "../../end-of-the-line-links";
 import { EndOfLineGallery, type PreviewPhoto } from "./EndOfLineGallery";
 import preview from "./end-of-the-line-page.json";
 import { PreviewQuestionAndAnswer } from "./PreviewQuestionAndAnswer";
@@ -47,14 +46,14 @@ export const revalidate = 3600;
 export default async function Page() {
 	const [storedGroups, news] = await Promise.all([
 		readFeedOrEmpty<PreviewGroupBody>(PREVIEW_FEED),
-		readFeedOrEmpty<SeasonNewsBody>(NEWS_FEED_NEWS, END_OF_THE_LINE_NEWS_IDS),
+		readFeedOrEmpty<SeasonNewsBody>(NEWS_FEED_NEWS, { endOfTheLineOnly: true }),
 	]);
 	const stored = storedGroups.map(
 		({ id, date, preview, status, body }): PreviewGroup => ({ ...body, id, date, preview, status }),
 	);
 	const screenshotGroups = withPhotos(mergeEntries<PreviewGroup>(preview.groups, stored));
 	const newsPhotos = news.flatMap(({ body, date }) =>
-		(body.media ?? []).flatMap((media): PreviewPhoto[] => media.kind === "image" ? [{
+		[...(body.media ?? []), ...(body.albums ?? []).flatMap((album) => album.media)].flatMap((media): PreviewPhoto[] => media.kind === "image" ? [{
 			...media,
 			date,
 			dateLabel: dateFormat.format(new Date(date)),
