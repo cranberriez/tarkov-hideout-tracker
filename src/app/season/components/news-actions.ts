@@ -1,18 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { setStatusLocally, type LocalStatusResult } from "@/server/season-news/api";
+import { editEntryLocally, type LocalEntryResult } from "@/server/season-news/api";
 import { getNewsDb } from "@/server/season-news/connection";
+import { SEASON_NEWS_PATHS } from "@/server/season-news/tags";
 
-/**
- * Server action behind the local Publish/Hide buttons. Action endpoints exist in production builds, so
- * `setStatusLocally` re-checks the dev-only predicate and refuses anywhere else.
- */
-export async function setEntryStatusAction(id: string, status: string): Promise<LocalStatusResult> {
-	const result = await setStatusLocally(id, status, { db: getNewsDb });
-	if (result.ok) {
-		revalidatePath("/season/2/news");
-		revalidatePath("/season/preview/end-of-the-line");
-	}
+async function edit(id: string, change: { status: string } | { endOfTheLine: boolean }): Promise<LocalEntryResult> {
+	const result = await editEntryLocally(id, change, { db: getNewsDb });
+	if (result.ok) for (const path of SEASON_NEWS_PATHS) revalidatePath(path);
 	return result;
+}
+
+export async function setEntryStatusAction(id: string, status: string) {
+	return edit(id, { status });
+}
+
+export async function setEndOfTheLineAction(id: string, endOfTheLine: boolean) {
+	return edit(id, { endOfTheLine });
 }

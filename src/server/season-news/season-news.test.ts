@@ -227,15 +227,29 @@ test(
 				(await import("drizzle-orm")).eq(postgresSchema.seasonNewsEntries.id, "broken"),
 			);
 
-			const ids = async (env: Record<string, string>, selected?: readonly string[]) =>
-				(await read.readVisibleEntries("season-2-news", db, env, selected)).map((item) => item.id);
+			const ids = async (env: Record<string, string>, endOfTheLineOnly = false) =>
+				(await read.readVisibleEntries("season-2-news", db, env, { endOfTheLineOnly })).map((item) => item.id);
 			assert.deepEqual(await ids({ NODE_ENV: "production" }), ["preview-two"]);
 			assert.deepEqual(await ids({ NODE_ENV: "development", VERCEL: "1" }), ["preview-two"]);
 			assert.deepEqual((await ids({ NODE_ENV: "development" })).sort(), ["preview-one", "preview-two"]);
-			assert.deepEqual(await ids({ NODE_ENV: "development" }, ["preview-one", "draft-one"]), ["preview-one"]);
-			assert.deepEqual(await ids({ NODE_ENV: "production" }, ["preview-one"]), []);
-			assert.deepEqual(await ids({ NODE_ENV: "production" }, ["preview-one", "preview-two"]), ["preview-two"]);
-			assert.deepEqual(await ids({ NODE_ENV: "development" }, []), []);
+			assert.deepEqual(await ids(devEnv, true), []);
+			const flag = (endOfTheLine: boolean) =>
+				api.patchEntryRequest(request("/", "PATCH", AGENT, { endOfTheLine }), "preview-one", ctx);
+			assert.equal((await flag(true)).status, 200);
+			assert.deepEqual(await ids(devEnv, true), ["preview-one"]);
+			assert.deepEqual(await ids({ NODE_ENV: "production" }, true), []);
+			const published = await repository.getEntry(db, "preview-two");
+			assert.equal((await api.editEntryLocally("preview-two", { endOfTheLine: true }, ctx)).ok, true);
+			assert.deepEqual(await ids({ NODE_ENV: "production" }, true), ["preview-two"]);
+			assert.deepEqual((await repository.getEntry(db, "preview-two"))?.publishedAt, published?.publishedAt);
+			assert.equal((await flag(false)).status, 200);
+			assert.deepEqual(await ids(devEnv, true), ["preview-two"]);
+			assert.equal((await api.editEntryLocally("preview-two", { endOfTheLine: false }, ctx)).ok, true);
+			assert.deepEqual(await ids(devEnv, true), []);
+			const flagged = { ...entry, id: "new-map-post", status: "preview", endOfTheLine: true };
+			const created = await api.createEntryRequest(request("/", "POST", AGENT, flagged), ctx);
+			assert.equal((await created.json()).entry.endOfTheLine, true);
+			assert.deepEqual(await ids(devEnv, true), ["new-map-post"]);
 
 			// A published entry is locked against agent edits.
 			const locked = await api.patchEntryRequest(request("/", "PATCH", AGENT, { body: newsBody }), "preview-two", ctx);
@@ -254,18 +268,28 @@ test(
 	},
 );
 
-test("the local status action and its core refuse outside local development", async () => {
+test("the map flag accepts booleans only and cannot link a screenshot group", async () => {
+	const ctx = { db: noDb, respond, env: devEnv };
+	assert.equal(schemas.patchEntrySchema.safeParse({ endOfTheLine: "false" }).success, false);
+	assert.equal(schemas.createEntrySchema.parse(entry).endOfTheLine, false);
+	const group = { ...entry, feed: "preview:end-of-the-line", endOfTheLine: true };
+	assert.equal((await api.createEntryRequest(request("/", "POST", AGENT, group), ctx)).status, 400);
+	assert.deepEqual(await api.editEntryLocally("any", { endOfTheLine: 1 }, ctx), { ok: false, error: "invalid-flag" });
+});
+
+test("local news actions refuse outside local development", async () => {
 	const refused = { ok: false, error: "not-available" };
 	for (const env of [{ NODE_ENV: "production" }, { NODE_ENV: "development", VERCEL: "1" }]) {
-		assert.deepEqual(await api.setStatusLocally("any", "published", { db: noDb, env }), refused);
+		assert.deepEqual(await api.editEntryLocally("any", { status: "published" }, { db: noDb, env }), refused);
 	}
 	const previous = process.env.NODE_ENV;
 	const env = process.env as Record<string, string | undefined>;
 	env.NODE_ENV = "production";
 	try {
+		assert.deepEqual(await actions.setEndOfTheLineAction("any", true), refused);
 		assert.deepEqual(await actions.setEntryStatusAction("any", "published"), refused, "the action itself never reaches the database");
 	} finally {
 		env.NODE_ENV = previous;
 	}
-	assert.deepEqual(await api.setStatusLocally("any", "bogus", { db: noDb, env: { NODE_ENV: "development" } }), { ok: false, error: "invalid-status" });
+	assert.deepEqual(await api.editEntryLocally("any", { status: "bogus" }, { db: noDb, env: { NODE_ENV: "development" } }), { ok: false, error: "invalid-status" });
 });

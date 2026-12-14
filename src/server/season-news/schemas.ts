@@ -116,12 +116,14 @@ export const createEntrySchema = z.strictObject({
 	feed: feedSchema,
 	date: dateSchema,
 	status: z.enum(AGENT_STATUSES).default("draft"),
+	endOfTheLine: z.boolean().default(false),
 	body: z.unknown(),
 });
 
 export const patchEntrySchema = z.strictObject({
 	date: dateSchema.optional(),
 	status: z.enum(AGENT_STATUSES).optional(),
+	endOfTheLine: z.boolean().optional(),
 	body: z.unknown().optional(),
 });
 

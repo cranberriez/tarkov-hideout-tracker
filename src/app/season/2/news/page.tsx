@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { seasonPath } from "@/lib/cfg/seasons";
+import { END_OF_THE_LINE_PATH, seasonPath } from "@/lib/cfg/seasons";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { mergeEntries, readFeedOrEmpty } from "@/server/season-news/read";
 import { NEWS_FEED_NEWS, type SeasonNewsBody } from "@/server/season-news/schemas";
 import { NewsEntryControls } from "../../components/NewsEntryControls";
 import { SeasonMediaGallery, SeasonMediaGroups } from "../../components/SeasonMediaGallery";
-import { endOfTheLineUpdateHref } from "../../end-of-the-line-links";
 import { SEASON_TWO_NEWS, type SeasonNewsArticle } from "./articles";
 
 const publishedDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
@@ -27,7 +26,7 @@ export const revalidate = 3600;
 
 export default async function Page() {
 	const stored = (await readFeedOrEmpty<SeasonNewsBody>(NEWS_FEED_NEWS)).map(
-		({ id, date, preview, status, body }): SeasonNewsArticle => ({ id, date, preview, status, ...body }),
+		({ body, ...entry }): SeasonNewsArticle => ({ ...entry, ...body }),
 	);
 	const articles = mergeEntries(SEASON_TWO_NEWS, stored);
 	return (
@@ -45,7 +44,7 @@ export default async function Page() {
 function NewsArticle({ article }: { article: SeasonNewsArticle }) {
 	const { albums, date, id, media, preview, quote, sources, summary, title } = article;
 	const sideBySide = Boolean(media?.length && (quote || (summary?.length ?? 0) > SHORT_SUMMARY_LENGTH));
-	const updateHref = endOfTheLineUpdateHref(id);
+	const updateHref = article.endOfTheLine ? `${END_OF_THE_LINE_PATH}#${article.status ? id : `update-${date}`}` : undefined;
 	const gallery = media?.length ? (
 		albums ? (
 			<SeasonMediaGroups groups={[{ label: "Teaser", media }, ...albums]} wide={!sideBySide} />
@@ -66,12 +65,12 @@ function NewsArticle({ article }: { article: SeasonNewsArticle }) {
 			{sideBySide && gallery}
 			<div className="min-w-0 space-y-3">
 				<header className="space-y-1">
-					<div className="flex items-center gap-2">
+					<div className="flex flex-wrap items-center gap-2">
 						<time dateTime={date} className="text-xs text-muted-foreground">
 							{publishedDate.format(new Date(date))}
 						</time>
 						{preview && <Badge tone="warning">Preview</Badge>}
-						{article.status && <NewsEntryControls id={id} status={article.status} />}
+						{article.status && <NewsEntryControls id={id} status={article.status} endOfTheLine={article.endOfTheLine} />}
 					</div>
 					<h2 id={`${id}-title`} className="text-lg font-semibold leading-snug">
 						{title}

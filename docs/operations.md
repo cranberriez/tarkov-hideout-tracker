@@ -358,8 +358,9 @@ Entries are created on a local `pnpm run dev` with `Authorization: Bearer $NEWS_
 `draft` or `preview`; `preview` entries show with a Preview badge on the local pages. jacobv publishes
 with `POST /api/season-news/<id>/status` (`{"status":"published"}`, admin token) or
 `pnpm run news:publish <id>`, which also asks production to refresh when `SITE_REVALIDATE_URL` and
-`REVALIDATE_SECRET` are set. Production reads `published` only. Deploy migration 0008 before the code
-that reads it; until then the pages log and show their static entries.
+`REVALIDATE_SECRET` are set. Production reads `published` only. Apply migrations through 0010 before deploying news reads.
+Set `endOfTheLine: true` alongside `feed: "season-2-news"` on creation or PATCH the flag on an
+unpublished entry. The local news controls can also change the flag on published posts.
 
 ## Diagnostics and content maintenance
 

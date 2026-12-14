@@ -8,6 +8,7 @@ import { END_OF_LINE_ALBUM_IMAGES } from "./end-of-line-albums";
 export type SeasonNewsArticle = {
 	id: string;
 	date: string;
+	endOfTheLine?: boolean;
 	title: string;
 	sources: { label: string; href: string }[];
 	summary?: string;
@@ -95,6 +96,7 @@ export const SEASON_TWO_NEWS: SeasonNewsArticle[] = [
 	},
 	{
 		id: "end-of-the-line-nov-28",
+		endOfTheLine: true,
 		date: "2026-11-28",
 		title: "End of the Line: Four new screenshots",
 		sources: [nikita("2126656578418065475")],
@@ -231,6 +233,7 @@ export const SEASON_TWO_NEWS: SeasonNewsArticle[] = [
 	},
 	{
 		id: "end-of-the-line-nov-1",
+		endOfTheLine: true,
 		date: "2026-11-01",
 		title: "End of the Line: November screenshot set",
 		sources: [nikita("2116751159545454943")],
@@ -244,6 +247,7 @@ export const SEASON_TWO_NEWS: SeasonNewsArticle[] = [
 	},
 	{
 		id: "patch-1-4-roadmap",
+		endOfTheLine: true,
 		date: "2026-08-27",
 		title: "Preliminary patch 1.4 roadmap: Season 2, End of the Line, Povodyr, FAMAS and G3",
 		sources: [tarkov("2092975595214762079")],
@@ -251,12 +255,14 @@ export const SEASON_TWO_NEWS: SeasonNewsArticle[] = [
 	},
 	{
 		id: "end-of-the-line-tarkovtv",
+		endOfTheLine: true,
 		date: "2026-08-21",
 		title: "End of the Line: Full raid map with a planned solo introduction",
 		sources: [telegram("6790", "Official TarkovTV Q&A")],
 	},
 	{
 		id: "end-of-the-line-wip",
+		endOfTheLine: true,
 		date: "2026-05-08",
 		title: "End of the Line: Work-in-progress teaser and screenshot albums",
 		sources: [
@@ -274,6 +280,7 @@ export const SEASON_TWO_NEWS: SeasonNewsArticle[] = [
 	},
 	{
 		id: "end-of-the-line-first-reveal",
+		endOfTheLine: true,
 		date: "2025-12-27",
 		title: "End of the Line: First screenshot reveal",
 		sources: [tarkov("2004963544325038102"), telegram("6180", "Full album")],

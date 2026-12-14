@@ -37,6 +37,7 @@ const view = (row: NewsEntryRow) => ({
 	date: row.date,
 	status: row.status,
 	body: row.body,
+	endOfTheLine: row.endOfTheLine,
 	createdBy: row.createdBy,
 	createdAt: row.createdAt,
 	updatedAt: row.updatedAt,
@@ -122,11 +123,12 @@ export function createEntryRequest(request: Request, ctx: NewsApiContext): Promi
 		if (!json.ok) return ctx.respond(400, { error: "invalid-json" });
 		const parsed = createEntrySchema.safeParse(json.value);
 		if (!parsed.success) return ctx.respond(400, { error: "invalid-entry", issues: describeIssues(parsed.error) });
-		const { id, feed, date, status, body } = parsed.data;
+		const { id, feed, date, status, body, endOfTheLine } = parsed.data;
+		if (endOfTheLine && feed !== NEWS_FEED_NEWS) return ctx.respond(400, { error: "invalid-feed" });
 		if (ctx.staticEntryIds?.(feed).includes(id)) return ctx.respond(409, { error: "id-matches-static-entry" });
 		const prepared = await prepareBody(feed, body, ctx.probe ?? probeImageSize);
 		if (!prepared.ok) return ctx.respond(400, { error: "invalid-entry", issues: prepared.issues.map((issue) => ({ ...issue, path: `body.${issue.path}` })) });
-		const row = await insertEntry(ctx.db(), { id, feed, date, status, body: prepared.body, createdBy: "agent" });
+		const row = await insertEntry(ctx.db(), { id, feed, date, status, endOfTheLine, body: prepared.body, createdBy: "agent" });
 		return row ? ctx.respond(201, { entry: view(row) }) : ctx.respond(409, { error: "id-exists" });
 	});
 }
@@ -141,7 +143,11 @@ export function patchEntryRequest(request: Request, id: string, ctx: NewsApiCont
 		if (!existing) return ctx.respond(404, { error: "not-found" });
 		// The agent edits unpublished entries only; a published or hidden entry is jacobv's to change.
 		if (existing.status === "published" || existing.status === "hidden") return ctx.respond(409, { error: "entry-locked", status: existing.status });
-		const changes: { date?: string; status?: NewsStatus; body?: unknown } = {};
+		const changes: { date?: string; status?: NewsStatus; endOfTheLine?: boolean; body?: unknown } = {};
+		if (parsed.data.endOfTheLine !== undefined) {
+			if (existing.feed !== NEWS_FEED_NEWS) return ctx.respond(400, { error: "invalid-feed" });
+			changes.endOfTheLine = parsed.data.endOfTheLine;
+		}
 		if (parsed.data.date) changes.date = parsed.data.date;
 		if (parsed.data.status) changes.status = parsed.data.status;
 		if (parsed.data.body !== undefined) {
@@ -171,28 +177,31 @@ export function setStatusRequest(request: Request, id: string, ctx: NewsApiConte
 	});
 }
 
-export type LocalStatusResult = { ok: true; siteRevalidate: "notified" | "disabled" | "failed" } | { ok: false; error: string };
+export type LocalEntryResult = { ok: true; siteRevalidate: "notified" | "disabled" | "failed" } | { ok: false; error: string };
 
-/**
- * The status change behind the local Publish/Hide buttons: the same update and site notification as
- * `setStatusRequest`, but gated by the dev-only predicate instead of the admin token because it is only
- * reachable from a server action on a local development server.
- */
-export async function setStatusLocally(
+/** Both server actions must reject deployed requests before touching the database. */
+export async function editEntryLocally(
 	id: unknown,
-	status: unknown,
+	change: { status: unknown } | { endOfTheLine: unknown },
 	ctx: Pick<NewsApiContext, "db" | "env" | "notify">,
-): Promise<LocalStatusResult> {
+): Promise<LocalEntryResult> {
 	if (!isNewsAuthoringEnabled(ctx.env)) return { ok: false, error: "not-available" };
 	if (typeof id !== "string" || !id || id.length > 200) return { ok: false, error: "invalid-id" };
-	const parsed = adminStatusSchema.safeParse({ status });
-	if (!parsed.success) return { ok: false, error: "invalid-status" };
+	let changes: { status: NewsStatus } | { endOfTheLine: boolean };
+	if ("status" in change) {
+		const parsed = adminStatusSchema.safeParse(change);
+		if (!parsed.success) return { ok: false, error: "invalid-status" };
+		changes = parsed.data;
+	} else {
+		if (typeof change.endOfTheLine !== "boolean") return { ok: false, error: "invalid-flag" };
+		changes = { endOfTheLine: change.endOfTheLine };
+	}
 	try {
-		const row = await updateEntry(ctx.db(), id, { status: parsed.data.status });
+		const row = await updateEntry(ctx.db(), id, changes);
 		if (!row) return { ok: false, error: "not-found" };
 		return { ok: true, siteRevalidate: await (ctx.notify ?? notifySiteOfNewsChange)(ctx.env) };
 	} catch (error) {
-		console.error(`[season-news] local status change failed: ${error instanceof Error ? error.message : String(error)}`);
+		console.error(`[season-news] local edit failed: ${error instanceof Error ? error.message : String(error)}`);
 		return { ok: false, error: "database-unavailable" };
 	}
 }
