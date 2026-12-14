@@ -3,6 +3,8 @@ export const END_OF_THE_LINE_PATH = "/season/preview/end-of-the-line";
 export const END_OF_THE_LINE_NEWS_IDS: readonly string[] = [
 	"end-of-the-line-control-room-teaser",
 	"possible-end-of-the-line-layout",
+	"end-of-the-line-stairwell",
+	"end-of-the-line-container-hall",
 ];
 
 const archivedUpdateDates = new Map([
