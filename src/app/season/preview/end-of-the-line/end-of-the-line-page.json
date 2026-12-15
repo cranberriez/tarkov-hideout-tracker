@@ -108,7 +108,6 @@
         {
           "url": "https://pbs.twimg.com/media/HH0AAM6XsAYdTbh.jpg?name=orig",
           "title": "Candlelit room",
-          "description": "The candlelit room also appears in a different shot in the November 28 set.",
           "archivePath": "2026-05-08/2026-05-08-end-of-the-line-03.jpg",
           "width": 2560,
           "height": 1441,
@@ -138,7 +137,6 @@
         },
         {
           "url": "https://pbs.twimg.com/media/HH0AAM7X0AEEDFK.jpg?name=orig",
-          "description": "Published on X and Telegram",
           "archivePath": "2026-05-08/2026-05-08-end-of-the-line-07.jpg",
           "width": 2560,
           "height": 1441,
@@ -147,7 +145,6 @@
         {
           "url": "https://pbs.twimg.com/media/HH0AAM3WAAMb4QV.jpg?name=orig",
           "title": "Industrial chamber",
-          "description": "Published on X and Telegram",
           "archivePath": "2026-05-08/2026-05-08-end-of-the-line-08.jpg",
           "width": 2560,
           "height": 1440,
@@ -162,7 +159,6 @@
         },
         {
           "url": "https://pbs.twimg.com/media/HH0AAM6XcAQ36MR.jpg?name=orig",
-          "description": "Published on X and Telegram",
           "archivePath": "2026-05-08/2026-05-08-end-of-the-line-10.jpg",
           "width": 2560,
           "height": 1440,
@@ -180,8 +176,7 @@
           "publisher": "Battlestate Games",
           "title": "TarkovTV recap with three map stills"
         }
-      ],
-      "description": "Nine unique stills here. The first image in the source album repeats a December still."
+      ]
     },
     {
       "id": "end-of-the-line-2026-05-08-b",
@@ -208,7 +203,6 @@
         },
         {
           "url": "https://clan.fastly.steamstatic.com/images/45781996/a5dcc3ff8be01f109908311aa2d945f1fb7c5653.jpg",
-          "description": "Published on Steam and Telegram",
           "archivePath": "2026-05-08/2026-05-08-end-of-the-line-13.jpg",
           "width": 1920,
           "height": 1080,
@@ -237,7 +231,6 @@
         },
         {
           "url": "https://clan.fastly.steamstatic.com/images/45781996/1278706d7e1d1e1aaf4a9cb1c9061f1fc3061aba.jpg",
-          "description": "Published on Steam and Telegram",
           "archivePath": "2026-05-08/2026-05-08-end-of-the-line-17.jpg",
           "width": 1920,
           "height": 1080,
@@ -250,8 +243,7 @@
           "publisher": "Battlestate Games",
           "title": "TarkovTV recap with three map stills"
         }
-      ],
-      "description": "Seven unique stills here. The eighth image in the source album repeats a December still."
+      ]
     },
     {
       "id": "end-of-the-line-2025-12-27",
@@ -286,7 +278,6 @@
         {
           "url": "https://pbs.twimg.com/media/G9MPjZNXMAMwjZ6.jpg?name=orig",
           "title": "Underground passage",
-          "description": "Also May album 1 image 1 and May Steam image 1",
           "archivePath": "2025-12-27/2025-12-27-end-of-the-line-04.jpg",
           "width": 2560,
           "height": 1440,
@@ -309,7 +300,6 @@
         {
           "url": "https://pbs.twimg.com/media/G9MPjZNXMAAvR7a.jpg?name=orig",
           "title": "Blue-walled bunker room",
-          "description": "Also May album 2 image 8",
           "archivePath": "2025-12-27/2025-12-27-end-of-the-line-07.jpg",
           "width": 2560,
           "height": 1440,
@@ -336,8 +326,7 @@
           "publisher": "Battlestate Games",
           "title": "Complete official album (9 stills)"
         }
-      ],
-      "description": "The X post contains four of the nine stills in the official album."
+      ]
     }
   ],
   "videos": [
@@ -363,24 +352,24 @@
     {
       "url": "https://x.com/tarkov/status/2092975595214762079",
       "publisher": "Battlestate Games",
-      "title": "Preliminary roadmap: End of the Line listed under patch 1.4.0.0"
+      "title": "Preliminary patch 1.4 roadmap"
     },
     {
       "url": "https://telegra.ph/We-present-the-second-part-of-Nikita-Buyanovs-answers-to-your-questions-collected-for-the-latest-TarkovTV-episode-but-not-includ-08-21",
       "publisher": "Battlestate Games",
-      "title": "TarkovTV Q&A: a full raid location with an Icebreaker-style solo introduction"
+      "title": "TarkovTV Q&A"
     },
     {
       "url": "https://x.com/tarkov/status/2125922582121619704",
       "publisher": "Battlestate Games",
-      "title": "Season 2 timing and Battle Pass details"
+      "title": "Season 2 announcement"
     }
   ],
   "timeline": [
     {
       "date": "2026-11-28",
       "status": "Developer preview",
-      "title": "Four new screenshots link End of the Line to UNTAR Control",
+      "title": "End of the Line screenshots",
       "quote": "#Tarkov #untarcontrol End of the Line location",
       "sources": [
         {
@@ -392,7 +381,7 @@
     {
       "date": "2026-11-26",
       "status": "Season context",
-      "title": "UNTAR Control has a late-December launch window",
+      "title": "UNTAR Control announcement",
       "sources": [
         {
           "label": "Escape from Tarkov on X",
@@ -403,7 +392,7 @@
     {
       "date": "2026-11-01",
       "status": "Developer preview",
-      "title": "Nikita shares another four screenshots",
+      "title": "End of the Line screenshots",
       "quote": "End of Line new screenshots",
       "sources": [
         {
@@ -415,7 +404,7 @@
     {
       "date": "2026-08-27",
       "status": "Preliminary roadmap",
-      "title": "End of the Line and Povodyr appear on the patch 1.4.0.0 roadmap",
+      "title": "Patch 1.4 roadmap",
       "quote": "Preliminary plan for #EscapefromTarkov updates through the end of 2026.",
       "sources": [
         {
@@ -445,7 +434,7 @@
     {
       "date": "2026-05-08",
       "status": "Official preview",
-      "title": "TarkovTV shows a work-in-progress teaser and two screenshot albums",
+      "title": "TarkovTV teaser and albums",
       "quote": "End of Line\n#EscapefromTarkov",
       "sources": [
         {
@@ -473,7 +462,7 @@
     {
       "date": "2025-12-27",
       "status": "Official reveal",
-      "title": "Battlestate publishes the first verified image set",
+      "title": "End of the Line reveal",
       "quote": "End Of Line\n#EscapefromTarkov",
       "sources": [
         {
