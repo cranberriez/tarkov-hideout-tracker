@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { END_OF_THE_LINE_PATH, seasonPath } from "@/lib/cfg/seasons";
+import { END_OF_THE_LINE_PATH, SEASONS, seasonPath } from "@/lib/cfg/seasons";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { mergeEntries, readFeedOrEmpty } from "@/server/season-news/read";
 import { NEWS_FEED_NEWS, type SeasonNewsBody } from "@/server/season-news/schemas";
 import { NewsEntryControls } from "../../components/NewsEntryControls";
+import { SeasonLaunchDate } from "../../components/SeasonLaunchDate";
 import { SeasonMediaGallery, SeasonMediaGroups } from "../../components/SeasonMediaGallery";
 import { SEASON_TWO_NEWS, type SeasonNewsArticle } from "./articles";
 
@@ -32,7 +33,12 @@ export default async function Page() {
 	return (
 		<main className="season-page container mx-auto space-y-8 px-4 py-6 sm:px-6">
 			<div className="space-y-4">
-				<h1 className="text-2xl font-semibold">Season 2 news</h1>
+				<header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+					<h1 className="text-2xl font-semibold">Season 2 news</h1>
+					<p className="rounded-md bg-untar px-3 py-1.5 text-base font-semibold text-untar-surface sm:text-lg">
+						Release <SeasonLaunchDate season={SEASONS[1]} dateOnly showExactStartNote={false} />
+					</p>
+				</header>
 				{articles.map((article) => (
 					<NewsArticle key={article.id} article={article} />
 				))}
