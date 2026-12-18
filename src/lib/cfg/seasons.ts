@@ -34,7 +34,7 @@ export const SEASONS = [
 		color: SEASON_2_COLOR,
 		bannerUrl: "https://pbs.twimg.com/media/HW6v7zGacAAosFO?format=jpg&name=large",
 		startsAt: null,
-		launchWindow: "December 24, 2026",
+		launchWindow: "Around December 26, 2026",
 		endsAt: null,
 		forceEliteCrafting: false,
 	},
