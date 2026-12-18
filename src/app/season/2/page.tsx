@@ -35,7 +35,7 @@ export default function Page() {
 						</h2>
 					</div>
 					<a
-						href="https://x.com/nikgeneburn/status/2132837812680450390"
+						href="https://x.com/nikgeneburn/status/2133523998432735443"
 						className="text-sm underline underline-offset-4"
 					>
 						Announcement
