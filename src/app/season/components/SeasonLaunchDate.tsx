@@ -1,22 +1,5 @@
-import { LocalDateTime } from "@/components/ui/LocalDateTime";
+const calendarDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 
-export function SeasonLaunchDate({
-	season,
-	dateOnly,
-	showExactStartNote = true,
-}: {
-	season: { startsAt: number | null; launchWindow: string };
-	dateOnly?: boolean;
-	showExactStartNote?: boolean;
-}) {
-	if (season.startsAt === null) {
-		return (
-			<>
-				{season.launchWindow}
-				{showExactStartNote && " (exact start TBD)"}
-			</>
-		);
-	}
-
-	return <LocalDateTime timestamp={season.startsAt} dateOnly={dateOnly} />;
+export function SeasonLaunchDate({ season }: { season: { startsOn: string } }) {
+	return <time dateTime={season.startsOn}>{calendarDate.format(new Date(season.startsOn))}</time>;
 }

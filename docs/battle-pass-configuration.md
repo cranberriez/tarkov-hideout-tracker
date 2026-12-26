@@ -1,8 +1,6 @@
 # Battle Pass document configuration
 
-Status: Season 1 cost setup is implemented. Season 2 remains a test placeholder;
-validate its reward totals and type counts against live rewards before replacing
-the copied data. In Season 1 (KORD), players can rely on a reward's total cost; the expected
+In Season 1 (KORD), players can rely on a reward's total cost; the expected
 number of distinct document types can be adjusted to match their game. Its document types and quantities come from
 the player's game.
 
@@ -10,9 +8,8 @@ the player's game.
 
 [`/battle-pass`](../src/app/battle-pass/page.tsx) is unprefixed, available in every mode, and has
 no database reads or `(data)` layout dependency; it reads `?page`/`?season` from `searchParams`,
-so it renders per request. Without an explicit `?season=season-1|season-2`
-it uses the selected KORD character's season, or the available season for permanent profiles.
-Season 2 pass content is placeholder data and must stay labelled as such.
+so it renders per request. By [selection priority](../src/features/battle-pass/lib/battle-pass-page-link.ts), an explicit `?season=season-1|season-2` wins over the remembered pass, then the current season. Character switches never select a pass.
+[Pending seasons](../src/lib/battle-pass-seasons.ts) have no reward or document mapping, so the planner cannot read another season’s inventory.
 `?page=N#pass-page-N` selects the spread containing that one-based page and scrolls to it; it is
 transient and never changes preferences, completion, inventory or goals.
 

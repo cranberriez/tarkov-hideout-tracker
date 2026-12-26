@@ -10,25 +10,21 @@ import {
 	type CostSwaps,
 	type PassPage,
 } from "../features/battle-pass/lib/battle-pass-model";
-function createData(seasonId: SeasonId) {
+function createKordData() {
 	const pass = structuredClone(snapshot.battlePass);
 	const pages: PassPage[] = pass.pages.map((page) => ({
 		...page,
 		cells: page.cells.map((tile) => ({
 			...tile,
-			id: tile.id.replace("season-1", seasonId),
+
 			cost: Object.fromEntries(Object.entries(tile.cost).filter(([, count]) => typeof count === "number")),
 		})),
 	}));
 	const summary = structuredClone(locationSummary);
 	return {
-		seasonId,
-		placeholder: seasonId === "season-2",
-		notice:
-			seasonId === "season-2"
-				? "UNTAR Control placeholder: rewards, documents and locations still copy Season 1 until Season 2 data is reviewed. Progress is saved separately."
-				: null,
-		storageKey: "tarkov-battle-pass-" + seasonId + "-v1",
+		seasonId: "season-1" as SeasonId,
+		placeholder: false as const,
+		storageKey: "tarkov-battle-pass-season-1-v1",
 		pages,
 		tiles: pages.flatMap((page) => page.cells),
 		/** Snapshot costs before the player's saved document-type swaps. */
@@ -42,9 +38,7 @@ function createData(seasonId: SeasonId) {
 		documentLocationArtwork: structuredClone(documentLocationArtwork),
 		documentMarks: structuredClone(documentMarks),
 		mapOrder: [...mapOrder],
-		tileSpans: Object.fromEntries(
-			Object.entries(tileSpans).map(([id, span]) => [id.replace("season-1", seasonId), span]),
-		),
+		tileSpans: { ...tileSpans },
 		mapThumbnails: Object.fromEntries(
 			mapOrder.map((name) => {
 				const slug = name.toLowerCase().replaceAll(" ", "-");
@@ -55,12 +49,18 @@ function createData(seasonId: SeasonId) {
 		mapNames: summary.mapsByDocumentKey as Record<string, string[]>,
 	};
 }
-export type BattlePassData = ReturnType<typeof createData>;
-export const BATTLE_PASS_DATA: Record<SeasonId, BattlePassData> = {
-	"season-1": createData("season-1"),
-	"season-2": createData("season-2"),
-};
-export function getBattlePassData(seasonId: SeasonId): BattlePassData {
+export type BattlePassData = ReturnType<typeof createKordData>;
+type PendingPass = { seasonId: SeasonId; placeholder: true; storageKey: string; notice: string };
+export const BATTLE_PASS_DATA = {
+	"season-1": createKordData(),
+	"season-2": {
+		seasonId: "season-2",
+		placeholder: true,
+		storageKey: "tarkov-battle-pass-season-2-v1",
+		notice: "Rewards and document requirements will appear here once we verify them in game.",
+	},
+} satisfies Record<SeasonId, BattlePassData | PendingPass>;
+export function getBattlePassData<T extends SeasonId>(seasonId: T) {
 	return BATTLE_PASS_DATA[seasonId];
 }
 

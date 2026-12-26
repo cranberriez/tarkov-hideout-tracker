@@ -1,6 +1,9 @@
 "use client";
 import { createContext, useContext, useMemo, type ReactNode, type CSSProperties } from "react";
-import { useUserStore } from "@/lib/stores/useUserStore";
+import Link from "next/link";
+import { useUserStoreHydrated } from "@/lib/query/game-data";
+import { cn } from "@/lib/utils";
+import { resolvePassSeason } from "./lib/battle-pass-page-link";
 import { FIRST_SEASON_ID, getSeason, SEASONS, type SeasonId } from "@/lib/cfg/seasons";
 import { useCurrentSeason } from "@/features/seasons/useCurrentSeason";
 import { getBattlePassData, type BattlePassData } from "@/lib/battle-pass-seasons";
@@ -23,51 +26,65 @@ export function useBattlePassSave() {
 	if (!save) throw new Error("useBattlePassSave must be used inside BattlePassSeason");
 	return save;
 }
-/** Read the season save once; its document-type swaps apply to the data every consumer plans with. */
-function useSeasonSave(seasonId: SeasonId) {
-	const base = getBattlePassData(seasonId);
-	const [raw, write] = useStoredProfitValue(base.storageKey);
+export function BattlePassSeason({ seasonId, children }: { seasonId?: SeasonId; children: ReactNode }) {
+	const hydrated = useUserStoreHydrated();
+	const current = useCurrentSeason();
+	const [preferred, remember] = useStoredProfitValue("tarkov-battle-pass-selected-season-v1");
+	const resolved = resolvePassSeason(seasonId, preferred, current?.id ?? FIRST_SEASON_ID);
+	const data = getBattlePassData(resolved);
+	if (!seasonId && !hydrated)
+		return (
+			<p role="status" className="container mx-auto p-6">
+				Loading Battle Pass...
+			</p>
+		);
+	return (
+		<main className="container mx-auto space-y-4 px-4 pt-4 sm:px-6">
+			<nav aria-label="Battle Pass season" className="flex items-center justify-end gap-3">
+				<span className="hidden text-sm font-medium text-muted-foreground sm:inline">Battle Pass season</span>
+				<div className="inline-flex whitespace-nowrap rounded-lg bg-card p-1">
+					{SEASONS.map((entry, index) => (
+						<Link
+							key={entry.id}
+							href={`/battle-pass?season=${entry.id}`}
+							aria-current={entry.id === resolved ? "page" : undefined}
+							onNavigate={() => remember(() => entry.id)}
+							className={cn(
+								"rounded-md px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+								entry.id !== resolved
+									? "text-muted-foreground hover:text-foreground"
+									: entry.id === "season-1"
+										? "bg-kord text-kord-surface"
+										: "bg-untar text-untar-surface",
+							)}
+						>
+							S{index + 1} {entry.name}
+						</Link>
+					))}
+				</div>
+			</nav>
+			{data.placeholder ? (
+				<section className="space-y-3 rounded-lg bg-untar-surface p-6 text-untar-ink">
+					<h1 className="text-2xl font-bold">{getSeason(resolved).title} Battle Pass</h1>
+					<p>{data.notice}</p>
+				</section>
+			) : (
+				<PassPlanner key={resolved} data={data}>
+					{children}
+				</PassPlanner>
+			)}
+		</main>
+	);
+}
+
+function PassPlanner({ data, children }: { data: BattlePassData; children: ReactNode }) {
+	const [raw, write] = useStoredProfitValue(data.storageKey);
 	const stored = useMemo(() => parseProgress(raw), [raw]);
 	const save = useMemo(() => ({ stored, raw, write }), [stored, raw, write]);
-	return { data: base, save };
-}
-export function BattlePassSeason({
-	seasonId,
-	children,
-	showHeader = true,
-	showNotice = showHeader,
-}: {
-	seasonId?: SeasonId;
-	children: ReactNode;
-	showHeader?: boolean;
-	showNotice?: boolean;
-}) {
-	const mode = useUserStore((state) => state.gameMode);
-	const selected = useUserStore((state) => state.selectedSeasonId);
-	const current = useCurrentSeason();
-	const resolved = seasonId ?? (mode === "KORD" ? selected : (current?.id ?? FIRST_SEASON_ID));
-	const { data, save } = useSeasonSave(resolved);
-	const season = getSeason(resolved);
 	return (
 		<BattlePassSeasonContext value={data}>
 			<BattlePassSaveContext value={save}>
-				<div key={resolved} style={{ "--season-color": season.color } as CSSProperties}>
-					{showHeader && (
-						<div className="container mx-auto flex flex-wrap items-center gap-3 px-4 pt-4 text-sm">
-							<strong style={{ color: season.color }}>{season.title} Battle Pass</strong>
-							{SEASONS.map((entry) => (
-								<a key={entry.id} href={`/battle-pass?season=${entry.id}`} className="underline">
-									{entry.name}
-								</a>
-							))}
-							{showNotice && data.notice && <p className="text-muted-foreground">{data.notice}</p>}
-						</div>
-					)}
-					{!showHeader && showNotice && data.notice && (
-						<p className="container mx-auto px-4 pt-4 text-sm text-muted-foreground">{data.notice}</p>
-					)}
-					{children}
-				</div>
+				<div style={{ "--season-color": getSeason(data.seasonId).color } as CSSProperties}>{children}</div>
 			</BattlePassSaveContext>
 		</BattlePassSeasonContext>
 	);

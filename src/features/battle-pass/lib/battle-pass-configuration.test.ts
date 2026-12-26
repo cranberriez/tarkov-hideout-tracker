@@ -154,8 +154,8 @@ test("concurrent edits to the same reward are rejected and other seasons do not 
 	const current = JSON.stringify({ rewards: { [first.id]: [{ key: "medical", quantity: "1" }] } });
 	assert.throws(() => mergeConfiguration(current, {}, { [first.id]: entries(first) }), /another tab/);
 	const saved = parseConfiguration(mergeConfiguration(null, {}, { [first.id]: entries(first) }));
-	const second = getBattlePassData("season-2");
-	assert.equal(configuredPlan([second.tiles[0]], saved, second.documentKeys).ready, false);
+	const second = { ...first, id: "season-2-test" };
+	assert.equal(configuredPlan([second], saved, data.documentKeys).ready, false);
 	assert.deepEqual(parseConfiguration(JSON.stringify({ costSwaps: { [first.id]: { financial: "medical" } } })), {});
 	assert.deepEqual(parseConfiguration("broken"), {});
 });
@@ -238,6 +238,7 @@ test("default source toggle preserves custom costs, partial inputs, type counts 
 test("defaults configure the selected season without becoming saved custom entries", () => {
 	for (const seasonId of ["season-1", "season-2"] as const) {
 		const season = getBattlePassData(seasonId);
+		if (season.placeholder) continue;
 		const defaults = defaultConfiguration(season.tiles);
 		assert.equal(configuredPlan(season.tiles, defaults, season.documentKeys).ready, true);
 		for (const reward of season.tiles) assert.deepEqual(defaults[reward.id], entries(reward));

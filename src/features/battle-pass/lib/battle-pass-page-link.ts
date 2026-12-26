@@ -1,3 +1,9 @@
+import { SEASONS, type SeasonId } from "../../../lib/cfg/seasons";
+
+export function resolvePassSeason(link: SeasonId | undefined, preferred: string | null, fallback: SeasonId): SeasonId {
+	return link ?? SEASONS.find((season) => season.id === preferred)?.id ?? fallback;
+}
+
 /** Public page numbers are one-based; invalid links leave the default spread alone. */
 export function parseBattlePassPage(value: string | string[] | undefined, pageCount: number): number | undefined {
 	if (typeof value !== "string" || !/^[1-9]\d*$/.test(value)) return undefined;
