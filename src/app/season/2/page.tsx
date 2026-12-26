@@ -6,6 +6,7 @@ import { seasonPath } from "@/lib/cfg/seasons";
 import { SeasonChangesProvider } from "../components/SeasonChanges";
 import { MostPicked, SeasonModifiers } from "../components/SeasonModifiers";
 import { SeasonTwoTeaser } from "./components/SeasonTwoTeaser";
+import { SeasonTwoReleaseChanges } from "./components/SeasonTwoReleaseChanges";
 
 const title = "Season 2 UNTAR Control Modifiers";
 const description =
@@ -39,6 +40,7 @@ export default function Page() {
 			<SeasonChangesProvider>
 				<SeasonModifiers seasonId="season-2" />
 			</SeasonChangesProvider>
+			<SeasonTwoReleaseChanges />
 			<MostPicked seasonId="season-1" title="Most picked in Season 1" />
 		</main>
 	);

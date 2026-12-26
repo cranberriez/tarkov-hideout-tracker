@@ -1,5 +1,5 @@
 /**
- * Season 2 (UNTAR Control) modifiers, with poster effects and in-game point and exclusion updates.
+ * Season 2 (UNTAR Control) modifiers, verified against in-game modifier cards and selection restrictions.
  * Icons are cropped from the poster into public/images/season-2/modifiers/<id>.webp.
  * See ./types.ts for ID, sign and comparison rules.
  */
@@ -54,7 +54,7 @@ const POSITIVE: PersonalEntry[] = [
 		id: "introvert",
 		name: "Introvert",
 		points: -1,
-		effects: ["Skill progression speed is increased by 30% when playing solo"],
+		effects: ["Skill progression speed is increased by 30% when playing solo in raids"],
 	},
 	{
 		id: "tap-rack-roll",
@@ -80,7 +80,9 @@ const POSITIVE: PersonalEntry[] = [
 		id: "refs-builders",
 		name: "Ref's Builders",
 		points: -2,
-		effects: ["Build Hideout zones with GP coins and Lega Medals"],
+		effects: [
+			"All Hideout modules can only be built with GP coins and Lega Medals (except the Stash, which keeps its standard requirements)",
+		],
 	},
 	{
 		id: "kleptomaniac",
@@ -92,7 +94,7 @@ const POSITIVE: PersonalEntry[] = [
 		id: "friends-extract",
 		name: "Friend's Extract",
 		points: -2,
-		effects: ["One additional Scav extract is available in every PMC raid (if the location has them)"],
+		effects: ["One additional Scav extract is available in every PMC raid (If the location has them)"],
 	},
 	{
 		id: "heavyweight",
@@ -118,7 +120,7 @@ const POSITIVE: PersonalEntry[] = [
 	{
 		id: "peacekeepers-insurance",
 		name: "Peacekeeper's Insurance",
-		points: -4,
+		points: -3,
 		effects: ["Peacekeeper provides gear insurance service for Euros"],
 	},
 	{
@@ -131,7 +133,7 @@ const POSITIVE: PersonalEntry[] = [
 		id: "safecracker",
 		name: "Safecracker",
 		points: -4,
-		effects: ["Mechanical keys and keycards have a 50% chance not to lose durability when used"],
+		effects: ["Mechanical keys and keycards have a 40% chance not to lose durability when used"],
 	},
 	{
 		id: "bushborne",
@@ -143,7 +145,7 @@ const POSITIVE: PersonalEntry[] = [
 		id: "juice-time",
 		name: "Juice Time",
 		points: -1,
-		effects: ["Consuming a juice drink grants the Painkiller effect for 240 seconds"],
+		effects: ["Consuming Russian Army Pineapple Juice grants the Painkiller effect for 240 seconds"],
 	},
 	{
 		id: "sailors-nostalgia",
@@ -157,7 +159,12 @@ const POSITIVE: PersonalEntry[] = [
 		points: -6,
 		effects: ["Energy is consumed 20% slower", "Arm and leg stamina is increased by 25 points"],
 	},
-	{ id: "street-tax", name: "Street Tax", points: -2, effects: ["Once per week, some Scavs pay you for protection"] },
+	{
+		id: "street-tax",
+		name: "Street Tax",
+		points: -2,
+		effects: ["Once per week, some Scavs pay you a large amount of protection money"],
+	},
 	{
 		id: "the-tarkov-shooter",
 		name: "The Tarkov Shooter",
@@ -198,7 +205,7 @@ const NEGATIVE: PersonalEntry[] = [
 		id: "extrovert",
 		name: "Extrovert",
 		points: 1,
-		effects: ["Skill progression speed is decreased by 30% when playing solo"],
+		effects: ["Skill progression speed is decreased by 30% when playing solo in raids"],
 	},
 	{ id: "schizo", name: "Schizo", points: 2, effects: ["Your character occasionally hears phantom sounds"] },
 	{ id: "no-repairs", name: "No Repairs", points: 2, effects: ["Items cannot be repaired through traders"] },
@@ -231,7 +238,7 @@ const NEGATIVE: PersonalEntry[] = [
 	{
 		id: "deadline",
 		name: "Deadline",
-		points: 4,
+		points: 3,
 		effects: [
 			"You must reach any ending within 30 days. Failure to meet the deadline results in a wipe for the seasonal character",
 		],
