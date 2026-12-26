@@ -1,3 +1,4 @@
+import { ArrowDown } from "lucide-react";
 import { SEASONS } from "@/lib/cfg/seasons";
 import { RemoteImage } from "../../components/RemoteImage";
 import { SeasonBannerTitle, SeasonBannerTransition } from "../../components/SeasonBanner";
@@ -24,6 +25,12 @@ export function SeasonTwoTeaser() {
 						<span className="text-sm text-untar-ink/75">
 							<SeasonLaunchDate season={season} />
 						</span>
+						<a
+							href="#release-changes"
+							className="inline-flex items-center gap-1 rounded-sm bg-untar-ink/10 px-2 py-1 text-xs font-semibold hover:underline focus-visible:outline-2"
+						>
+							Modifiers updated for release <ArrowDown aria-hidden className="size-3.5" />
+						</a>
 					</div>
 					<SeasonBannerTitle seasonId="season-2" as="h1" id="untar-control-heading" />
 					<blockquote className="space-y-1 text-sm leading-6 text-untar-ink/85">

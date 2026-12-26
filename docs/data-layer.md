@@ -69,8 +69,9 @@ empty/malformed input aborts before writes. Reviewed
 [hideout overrides](../src/lib/utils/hideout-requirement-overrides.ts),
 [requirements](../src/lib/data/hideout-data.json), and
 [FiR fallbacks](../src/lib/cfg/foundInRaid.ts) remain authoritative; seasonal
-requirements remain separate. Adapter recipe exclusions and translation fallback
-rules are unchanged.
+requirements remain separate. The recipe adapter skips and logs whole `pvp-season`
+barters with zero-count inputs to avoid understating costs. Each refresh reevaluates
+the feed, and an empty barter index still aborts publication.
 
 The item adapter also maps provider `types`, each gun's `defaultPreset` and preset `containsItems`
 (item ID and count; one malformed entry omits the list) to nullable `item_modes` columns

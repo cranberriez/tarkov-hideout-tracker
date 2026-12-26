@@ -170,7 +170,7 @@ export function BattlePassPage({ initialPage }: { initialPage?: number }) {
 		scope === "goals" ? plan.unresolvedIds : [],
 	);
 	return (
-		<main className={cn("container mx-auto space-y-4 px-4 pt-6 sm:px-6", listMode ? "pb-8" : "pb-28")}>
+		<div className={cn("space-y-4", listMode ? "pb-8" : "pb-28")}>
 			<section
 				aria-label="Battle pass overview"
 				className="grid items-center gap-5 rounded-xl bg-card p-4 lg:grid-cols-2 lg:gap-8"
@@ -218,7 +218,6 @@ export function BattlePassPage({ initialPage }: { initialPage?: number }) {
 				</div>
 				<BattlePassSummary
 					endsAt={getSeason(seasonId).endsAt}
-					showSeasonTwoLink={seasonId === "season-1"}
 					goalTotal={progress.goals.length ? goalTotal : null}
 					remainingTotal={remainingTotal}
 				/>
@@ -410,6 +409,6 @@ export function BattlePassPage({ initialPage }: { initialPage?: number }) {
 					}
 				/>
 			)}
-		</main>
+		</div>
 	);
 }

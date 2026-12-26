@@ -36,7 +36,7 @@ export default async function Page() {
 				<header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 					<h1 className="text-2xl font-semibold">Season 2 news</h1>
 					<p className="rounded-md bg-untar px-3 py-1.5 text-base font-semibold text-untar-surface sm:text-lg">
-						Release <SeasonLaunchDate season={SEASONS[1]} dateOnly showExactStartNote={false} />
+						Release <SeasonLaunchDate season={SEASONS[1]} />
 					</p>
 				</header>
 				{articles.map((article) => (

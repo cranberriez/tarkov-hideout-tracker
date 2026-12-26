@@ -2,7 +2,7 @@ import { BattlePassSeason } from "@/features/battle-pass/BattlePassSeason";
 import { getBattlePassData } from "@/lib/battle-pass-seasons";
 import type { Metadata } from "next";
 import { BattlePassPage } from "@/features/battle-pass/BattlePassPage";
-import { pages } from "@/features/battle-pass/lib/battle-pass-model";
+
 import { parseBattlePassPage } from "@/features/battle-pass/lib/battle-pass-page-link";
 
 export const metadata: Metadata = {
@@ -18,9 +18,10 @@ export default async function Page({
 }) {
 	const { page, season } = await searchParams;
 	const seasonId = season === "season-1" || season === "season-2" ? season : undefined;
-	const initialPage = parseBattlePassPage(page, seasonId ? getBattlePassData(seasonId).pages.length : pages.length);
+	const data = getBattlePassData(seasonId ?? "season-1");
+	const initialPage = parseBattlePassPage(page, data.placeholder ? 0 : data.pages.length);
 	return (
-		<BattlePassSeason seasonId={seasonId} showHeader={false} showNotice>
+		<BattlePassSeason seasonId={seasonId}>
 			<BattlePassPage key={initialPage ?? "default"} initialPage={initialPage} />
 		</BattlePassSeason>
 	);

@@ -60,6 +60,9 @@ The battle-pass UI preference `optimizerEnabled` defaults to false across profil
 
 ### Battle pass progress
 
+The [pass selector](../src/features/battle-pass/BattlePassSeason.tsx) stores the last explicit choice in
+`tarkov-battle-pass-selected-season-v1` per browser. Opening a shared link does not overwrite that choice or switch characters.
+
 [useBattlePassSave](../src/features/battle-pass/BattlePassSeason.tsx) owns
 `tarkov-battle-pass-{seasonId}-v1`, an independent account-wide save for each
 season, shared across PVP/PVE/seasonal characters. Season 1 retains the exact

@@ -1,9 +1,9 @@
 import { DEFAULT_TARKOV_JSON_GAME_MODE } from "../../lib/game-mode";
-import { fetchTarkovJsonData, type TarkovJsonGameMode } from "@/server/services/tarkovJson/client";
+import { fetchTarkovJsonData, type TarkovJsonGameMode } from "./tarkovJson/client";
 import type { BarterRecord, CraftRecord, ItemAmountRef } from "@/types/recipes";
 import type { BartersPayload, CraftsPayload } from "@/types/contracts";
 import type { DataResult } from "@/types/common";
-import { isTrackedCraft } from "@/lib/price-calculation/craft-rules";
+import { isTrackedCraft } from "../../lib/price-calculation/craft-rules";
 
 interface JsonContainedItem {
 	item?: unknown;
@@ -111,10 +111,20 @@ export async function getBarterIndex(
 	gameMode: TarkovJsonGameMode = DEFAULT_TARKOV_JSON_GAME_MODE,
 ): Promise<DataResult<BartersPayload>> {
 	const raw = await fetchTarkovJsonData<JsonBarter[]>("barters", gameMode);
+	const skippedIds: string[] = [];
 	const barters = raw.flatMap((value) => {
 		const record = mapBarter(value);
-		return record ? [record] : [];
+		if (!record) return [];
+		// Dropping only the zero-count input would make the offer look cheaper.
+		if (gameMode === "pvp-season" && record.requiredItems.some((input) => input.count === 0)) {
+			skippedIds.push(record.id);
+			return [];
+		}
+		return [record];
 	});
+	if (skippedIds.length > 0) {
+		console.warn(`Skipped ${skippedIds.length} ${gameMode} barters with zero-count inputs: ${skippedIds.join(", ")}`);
+	}
 	if (barters.length === 0) {
 		throw new Error("Tarkov JSON barter mapping produced no records");
 	}

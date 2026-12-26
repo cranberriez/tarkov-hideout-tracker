@@ -33,8 +33,9 @@ export const SEASONS = [
 		description: "Investigate Tarkov’s UN mission.",
 		color: SEASON_2_COLOR,
 		bannerUrl: "https://pbs.twimg.com/media/HW6v7zGacAAosFO?format=jpg&name=large",
-		startsAt: null,
-		launchWindow: "Around December 26, 2026",
+		// Approximate availability cutoff for the tracker, not a confirmed server opening time.
+		startsAt: Date.UTC(2026, 11, 26, 14),
+		startsOn: "2026-12-26",
 		endsAt: null,
 		forceEliteCrafting: false,
 	},

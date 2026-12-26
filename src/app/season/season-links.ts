@@ -1,19 +1,13 @@
-import { Calendar, CornerRightUp, Map, Newspaper } from "lucide-react";
+import { Calendar, CornerRightUp, Ticket } from "lucide-react";
 import type { MobileNavSection } from "@/components/core/MobileNavMenu";
 import { SEASONS, seasonPath } from "@/lib/cfg/seasons";
 
 export const SEASON_TWO_LINKS = [
 	{
-		label: "Season 2 news",
-		href: `${seasonPath("season-2")}/news`,
-		icon: Newspaper,
+		label: "Season 2 Battle Pass",
+		href: "/battle-pass?season=season-2",
+		icon: Ticket,
 		className: "bg-card hover:bg-surface-raised",
-	},
-	{
-		label: "End of the Line",
-		href: "/season/preview/end-of-the-line",
-		icon: Map,
-		className: "bg-linear-to-r from-[#352c1e] to-[#241f18] text-[#e3d1aa] hover:from-[#493a26]",
 	},
 ];
 

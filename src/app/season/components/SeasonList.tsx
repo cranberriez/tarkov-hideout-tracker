@@ -11,16 +11,12 @@ import { RemoteImage } from "./RemoteImage";
 import { SeasonBannerTitle, SeasonBannerTransition } from "./SeasonBanner";
 import { SeasonLaunchDate } from "./SeasonLaunchDate";
 
-const calendarDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
-
 export function SeasonList() {
 	const currentSeason = useCurrentSeason();
 
 	return (
 		<ul className="space-y-6">
-			{!currentSeason && (
-				<li className="text-sm text-muted-foreground">PvP Season is unavailable between seasons.</li>
-			)}
+			{!currentSeason && <li className="text-sm text-muted-foreground">PvP Season is unavailable between seasons.</li>}
 			{[...SEASONS].reverse().map((season) => {
 				const isKord = season.id === "season-1";
 				const active = currentSeason?.id === season.id;
@@ -55,14 +51,12 @@ export function SeasonList() {
 									<SeasonBannerTitle seasonId={season.id} as="h2" id={`${season.id}-card-title`} />
 									<p className="text-sm">{season.description}</p>
 									<p className={cn("text-sm", isKord ? "text-kord-ink/70" : "text-untar-ink/70")}>
-										{isKord ? (
+										<SeasonLaunchDate season={season} />
+										{isKord && (
 											<>
-												<time dateTime={season.startsOn}>{calendarDate.format(new Date(season.startsOn))}</time>
 												{" – "}
 												<LocalDateTime timestamp={season.endsAt} dateOnly />
 											</>
-										) : (
-											<SeasonLaunchDate season={season} dateOnly />
 										)}
 									</p>
 									{!quickLinks && (
@@ -94,7 +88,7 @@ export function SeasonList() {
 							</Link>
 						</SeasonBannerTransition>
 						{quickLinks && (
-							<div className="grid gap-2 md:grid-cols-3">
+							<div className="grid gap-2 md:grid-cols-2">
 								<Link
 									href={href}
 									aria-label={`View ${season.title}`}

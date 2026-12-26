@@ -40,7 +40,9 @@ const nextConfig: NextConfig = {
 	async redirects() {
 		return [
 			{ source: "/seasons", destination: "/season", permanent: true },
-			{ source: "/preview/end-of-the-line", destination: "/season/preview/end-of-the-line", permanent: true },
+			{ source: "/preview/end-of-the-line", destination: "/season/2", permanent: false },
+			{ source: "/season/preview/end-of-the-line", destination: "/season/2", permanent: false },
+			{ source: "/season/2/news", destination: "/season/2", permanent: false },
 			{ source: "/season-:number(1|2)", destination: "/season/:number", permanent: true },
 		];
 	},
