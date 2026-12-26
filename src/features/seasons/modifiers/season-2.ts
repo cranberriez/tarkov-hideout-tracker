@@ -1,5 +1,5 @@
 /**
- * Season 2 (UNTAR Control) modifiers, transcribed from Battlestate's English modifier poster.
+ * Season 2 (UNTAR Control) modifiers, with poster effects and in-game point and exclusion updates.
  * Icons are cropped from the poster into public/images/season-2/modifiers/<id>.webp.
  * See ./types.ts for ID, sign and comparison rules.
  */
@@ -106,7 +106,7 @@ const POSITIVE: PersonalEntry[] = [
 	{
 		id: "cold-blooded",
 		name: "Cold-Blooded",
-		points: -4,
+		points: -2,
 		effects: ["Your in-raid body temperature is lower, making you significantly harder to see with thermal optics"],
 	},
 	{
@@ -173,7 +173,7 @@ const POSITIVE: PersonalEntry[] = [
 	},
 	{ id: "sprinter", name: "Sprinter", points: -4, effects: ["Running speed is increased by 15%"] },
 	{ id: "thrombophilia", name: "Thrombophilia", points: -6, effects: ["Bleeding chance is decreased by 100%"] },
-	{ id: "prodigy", name: "Prodigy", points: -4, effects: ["Skill progression speed is increased by 20%"] },
+	{ id: "prodigy", name: "Prodigy", points: -3, effects: ["Skill progression speed is increased by 20%"] },
 	{ id: "hypodipsia", name: "Hypodipsia", points: -2, effects: ["Hydration is consumed 50% slower"] },
 	{ id: "polyphagia", name: "Polyphagia", points: -2, effects: ["Energy is consumed 45% slower"] },
 	{
@@ -197,7 +197,7 @@ const NEGATIVE: PersonalEntry[] = [
 	{
 		id: "extrovert",
 		name: "Extrovert",
-		points: 3,
+		points: 1,
 		effects: ["Skill progression speed is decreased by 30% when playing solo"],
 	},
 	{ id: "schizo", name: "Schizo", points: 2, effects: ["Your character occasionally hears phantom sounds"] },
@@ -249,7 +249,7 @@ const NEGATIVE: PersonalEntry[] = [
 		points: 2,
 		effects: ["Limb fracture chance is increased by 50%", "Falling from heights deals 50% more damage"],
 	},
-	{ id: "exhaustion", name: "Exhaustion", points: 5, effects: ["Arm and leg stamina is reduced by 20 points"] },
+	{ id: "exhaustion", name: "Exhaustion", points: 4, effects: ["Arm and leg stamina is reduced by 20 points"] },
 	{ id: "well-that-hurt", name: "Well That Hurt!", points: 1, effects: ["All medkit uses consume 33% more resource"] },
 	{ id: "incompetent", name: "Incompetent", points: 8, effects: ["Skill progression speed is decreased by 100%"] },
 	{ id: "polydipsia", name: "Polydipsia", points: 1, effects: ["Hydration is consumed 25% faster"] },
@@ -262,7 +262,7 @@ const NEGATIVE: PersonalEntry[] = [
 	{
 		id: "personality-vacuum",
 		name: "Personality Vacuum",
-		points: 6,
+		points: 5,
 		effects: ["Charisma skill cannot be increased", "All trader items and services cost 50% more"],
 	},
 	{
@@ -319,34 +319,40 @@ const PREVIOUS_NOTES: Record<string, string> = {
 	"third-leg": "1% slower movement",
 };
 
-/**
- * Not confirmed for Season 2, so the builder only warns. `carried` copies Season 1's in-game
- * exclusions (likely to repeat); `speculative` are our guesses for new modifiers.
- */
+/** Only oneOf groups are mutually exclusive across all members. */
 const INCOMPATIBLE: IncompatibilityRule[] = [
-	...excludes("average", ["prodigy", "hercules", "the-tarkov-shooter", "incompetent"], "carried"),
-	...excludes("incompetent", ["prodigy"], "carried"),
-	...oneOf(["polyphagia", "youth", "chronic-fatigue-syndrome"], "carried"),
-	...excludes("youth", ["exhaustion"], "carried"),
-	...excludes("sprinter", ["third-leg", "marathon-runner"], "carried"),
-	...excludes("third-leg", ["personality-vacuum"], "carried"),
-	...oneOf(["lucky", "unlucky"], "carried"),
-	...oneOf(["hemophilia", "thrombophilia"], "carried"),
-	...oneOf(["polydipsia", "hypodipsia"], "carried"),
-	...oneOf(["osteoporosis", "sturdy-bones"], "carried"),
-
-	...oneOf(["introvert", "extrovert"], "speculative"),
-	// Kappa Protocol + Broken Secure Container was allowed in S1.
-	...oneOf(["enhanced-secure-container", "broken-secure-container"], "speculative"),
-	...excludes("coagulopathy", ["thrombophilia"], "speculative"),
-	// Average fixes every skill at 25 (S1 also blocked other skill starts and speed changes).
-	...excludes("average", ["tap-rack-roll", "fast-crafting", "kleptomaniac", "introvert", "extrovert"], "speculative"),
-	...excludes("incompetent", ["introvert"], "speculative"),
-	...excludes("heavyweight", ["sprinter"], "speculative"),
-	...oneOf(["refs-builders", "advanced-hideout"], "speculative"),
-	...excludes("kleptomaniac", ["three-fingered", "shaky-aim"], "speculative"),
-	...excludes("shaky-aim", ["the-tarkov-shooter"], "speculative"),
-	...excludes("zero-to-hero", ["kappa-protocol", "enhanced-secure-container"], "speculative"),
+	...oneOf(["third-leg", "heavyweight", "sprinter", "personality-vacuum"], "confirmed"),
+	...oneOf(["lucky", "unlucky"], "confirmed"),
+	...oneOf(["extrovert", "introvert", "prodigy", "average", "incompetent"], "confirmed"),
+	...oneOf(["polydipsia", "hypodipsia"], "confirmed"),
+	...oneOf(["chronic-fatigue-syndrome", "polyphagia", "youth"], "confirmed"),
+	...oneOf(["advanced-hideout", "refs-builders", "fast-crafting"], "confirmed"),
+	...oneOf(["kappa-protocol", "enhanced-secure-container"], "confirmed"),
+	...oneOf(["sturdy-bones", "osteoporosis"], "confirmed"),
+	...excludes("thrombophilia", ["hemophilia", "dr-jekyll", "coagulopathy"], "confirmed"),
+	...excludes("no-love-from-fence", ["no-scav-runs", "street-tax"], "confirmed"),
+	...excludes("exhaustion", ["youth", "marathon-runner"], "confirmed"),
+	...excludes("marathon-runner", ["sprinter"], "confirmed"),
+	...excludes(
+		"average",
+		["hercules", "fast-crafting", "the-tarkov-shooter", "kleptomaniac", "tap-rack-roll"],
+		"confirmed",
+	),
+	...excludes(
+		"zero-to-hero",
+		[
+			"average",
+			"kappa-protocol",
+			"hercules",
+			"enhanced-secure-container",
+			"fast-crafting",
+			"street-tax",
+			"the-tarkov-shooter",
+			"kleptomaniac",
+			"tap-rack-roll",
+		],
+		"confirmed",
+	),
 ];
 
 export const SEASON_2_MODIFIERS: SeasonModifierSet = {
@@ -355,7 +361,6 @@ export const SEASON_2_MODIFIERS: SeasonModifierSet = {
 		label: "Battlestate Games Season 2 modifier poster",
 		url: "https://x.com/tarkov/status/2123390196154859630",
 	},
-	note: "Modifier values may be adjusted before the start of the season for balancing purposes.",
 	// APPEND-ONLY bit order for `?b=` share links: add new IDs at the end, never reorder or remove.
 	shareOrder: [
 		"lockpicker",
@@ -415,7 +420,7 @@ export const SEASON_2_MODIFIERS: SeasonModifierSet = {
 		"third-leg",
 		"unlucky",
 	],
-	incompatibilities: { mode: "soft", rules: INCOMPATIBLE },
+	incompatibilities: { mode: "hard", rules: INCOMPATIBLE },
 	modifiers: [
 		...GLOBAL.map((entry) => ({ ...entry, kind: "global" as const, icon: icon(entry.id) })),
 		...personal("positive", POSITIVE, icon),

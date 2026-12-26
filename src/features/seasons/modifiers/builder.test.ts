@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { decodeBuild, encodeBuild } from "./builder";
+import { conflictIndex, conflictsWith, decodeBuild, encodeBuild, selectedConflictCount } from "./builder";
 import { SEASON_1_MODIFIERS } from "./season-1";
 import { SEASON_2_MODIFIERS } from "./season-2";
 
@@ -21,6 +21,37 @@ for (const set of [SEASON_1_MODIFIERS, SEASON_2_MODIFIERS]) {
 		assert.deepEqual(unknown, [], "typo or removed modifier in incompatibilities");
 	});
 }
+
+test("Season 2 blocks confirmed pairs without extending conflicts to unrelated picks", () => {
+	const config = SEASON_2_MODIFIERS.incompatibilities;
+	assert.equal(config?.mode, "hard");
+	const index = conflictIndex(config?.rules ?? []);
+	assert.equal(selectedConflictCount(new Set(SEASON_2_MODIFIERS.shareOrder), index), 48);
+	for (const [id, others] of index) {
+		for (const [other, basis] of others) {
+			assert.equal(basis, "confirmed");
+			assert.equal(index.get(other)?.get(id), basis);
+		}
+	}
+	const picks = new Set(["hercules", "street-tax", "tap-rack-roll"]);
+	assert.equal(selectedConflictCount(picks, index), 0);
+	assert.equal(conflictsWith("zero-to-hero", picks, index).length, 3);
+	assert.equal(selectedConflictCount(new Set(["extrovert", "prodigy", "introvert"]), index), 3);
+	assert.equal(
+		selectedConflictCount(
+			new Set([
+				"broken-secure-container",
+				"enhanced-secure-container",
+				"shaky-aim",
+				"kleptomaniac",
+				"three-fingered",
+				"the-tarkov-shooter",
+			]),
+			index,
+		),
+		0,
+	);
+});
 
 test("compact build codes round-trip and ignore junk", () => {
 	const order = SEASON_2_MODIFIERS.shareOrder;
