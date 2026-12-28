@@ -2,7 +2,7 @@ import type { TarkovDataRepository } from "@/server/repositories/tarkov-data/typ
 import type { TarkovDataMode } from "@/types/common";
 import type { FullQuest } from "@/types/quests";
 import type { KappaChecklistPageData } from "@/types/contracts";
-import { COLLECTOR_QUEST_ID_BY_MODE } from "../../lib/quests/collector";
+import { COLLECTOR_QUEST_ID_BY_MODE, withCollectorPosters } from "../../lib/quests/collector";
 import { getDefaultRepository } from "./query-utils";
 
 export { COLLECTOR_QUEST_ID_BY_MODE };
@@ -46,7 +46,8 @@ export async function getKappaChecklistPageData(
 		};
 	}
 
-	const collectorQuest = questsResult.value.data[collectorId] ?? null;
+	const rawCollector = questsResult.value.data[collectorId];
+	const collectorQuest = rawCollector ? withCollectorPosters(rawCollector, mode) : null;
 	const itemIds = collectorQuest ? getCollectorRequiredItemIds(collectorQuest) : [];
 	const [itemsResult, pricesResult] = await Promise.allSettled([
 		dataRepository.items.getByIds(mode, itemIds, { includeOffers: false }),

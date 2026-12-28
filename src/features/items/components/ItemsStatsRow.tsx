@@ -44,6 +44,7 @@ export function ItemsStatsRow({
 		checklistViewMode,
 		showHidden,
 		completedRequirements,
+		extraTaskCounts,
 		completedQuests,
 		failedQuests,
 		ignoredQuests,
@@ -73,6 +74,7 @@ export function ItemsStatsRow({
 			checklistViewMode: state.checklistViewMode,
 			showHidden: state.showHidden,
 			completedRequirements: state.completedRequirements,
+			extraTaskCounts: state.extraTaskCounts,
 			completedQuests: state.completedQuests,
 			failedQuests: state.failedQuests,
 			ignoredQuests: state.ignoredQuests,
@@ -99,6 +101,7 @@ export function ItemsStatsRow({
 
 	const deriveOptions = useMemo(
 		() => ({
+			extraTaskCounts,
 			completedQuests,
 			failedQuests,
 			ignoredQuests,
@@ -116,6 +119,7 @@ export function ItemsStatsRow({
 			showIgnored: itemShowIgnored,
 		}),
 		[
+			extraTaskCounts,
 			completedQuests,
 			failedQuests,
 			ignoredQuests,

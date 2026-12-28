@@ -240,7 +240,9 @@ export function ItemRow({ item, count, firCount = 0, size, isHideout = false, is
 				{/* Est Cost */}
 				{!isCurrency && (
 					<div className="bg-shadow/30 p-1.5 rounded">
-						<div className="text-[10px] text-subtle-foreground uppercase tracking-wide mb-0.5">Est. Cost</div>
+						<div className="text-[10px] text-subtle-foreground uppercase tracking-wide mb-0.5">
+							{item.marketPrice?.traderCurrency === "EUR" ? "Trader value each" : "Est. Cost"}
+						</div>
 						<div className="text-sm font-medium text-foreground leading-tight">
 							{priceState.kind === "price" ? (
 								formatFleaPriceState(priceState, { count: needs.neededNonFir })

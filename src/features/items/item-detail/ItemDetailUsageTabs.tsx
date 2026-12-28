@@ -13,6 +13,7 @@ import { getCachedPriceHistoryAvailability } from "./price-history-query";
 import type { ItemCraftRecipe, ItemTraderOffer } from "@/features/items/item-detail/item-detail-types";
 import type { ItemSummary } from "@/types/items";
 import type { GameEdition } from "@/lib/stores/useUserStore";
+import { usesEuroTraders } from "@/lib/cfg/seasons";
 import type { TarkovJsonGameMode } from "@/lib/game-mode";
 import type { ManualPriceOverrides, RecipeEvaluation } from "@/lib/price-calculation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -111,8 +112,8 @@ export function ItemDetailUsageTabs({
 	);
 	const traderCount = traderOffers.length + usedInBarters.length;
 	const craftCount = crafts.length + usedInCrafts.length;
-	const historyEnabled = showPriceHistory && hasLoadedPriceHistory !== false;
-	const analyticsEnabled = showPriceHistory;
+	const historyEnabled = !usesEuroTraders(gameMode) && showPriceHistory && hasLoadedPriceHistory !== false;
+	const analyticsEnabled = !usesEuroTraders(gameMode) && showPriceHistory;
 	const enabledTabs: UsageTab[] = [
 		"hideout",
 		"quests",

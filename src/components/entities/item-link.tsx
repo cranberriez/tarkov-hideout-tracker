@@ -141,8 +141,8 @@ function ItemPreviewCard({ item, details }: { item: PreviewItem; details?: React
 						)}
 					</PreviewFact>
 				)}
-				{!isCurrency && !fleaBanned && priceState.kind !== "missing" && (
-					<PreviewFact label="Flea estimate">
+				{!isCurrency && (priceState.kind === "trader" || (!fleaBanned && priceState.kind === "price")) && (
+					<PreviewFact label={cachedPrice?.traderCurrency === "EUR" ? "Trader value" : "Flea estimate"}>
 						<span
 							className={`inline-flex flex-wrap items-center gap-1 ${priceState.kind === "price" ? "font-mono" : "text-muted-foreground"}`}
 						>
@@ -154,23 +154,27 @@ function ItemPreviewCard({ item, details }: { item: PreviewItem; details?: React
 					</PreviewFact>
 				)}
 				{marketTiming && <MarketTimingBanner timing={marketTiming} compact />}
-				{!isCurrency && fleaBanned && bestTrader && bestTrader.priceRUB > 0 && (
-					<PreviewFact label="Trader sell">
-						<span className="inline-flex items-center gap-1">
-							<Image
-								src={traderImageUrl(bestTrader.traderId)}
-								alt=""
-								width={16}
-								height={16}
-								className="size-4 shrink-0 rounded-full object-cover"
-								unoptimized
-							/>
-							<span className="font-mono">{formatRoubles(bestTrader.priceRUB)}</span>
-						</span>
-						<span className="block text-[11px] text-muted-foreground">{traderInfo(bestTrader.traderId).name}</span>
-					</PreviewFact>
-				)}
-				{!isCurrency && fleaBanned && !bestTrader && (
+				{!isCurrency &&
+					fleaBanned &&
+					cachedPrice?.traderCurrency !== "EUR" &&
+					bestTrader &&
+					bestTrader.priceRUB > 0 && (
+						<PreviewFact label="Trader sell">
+							<span className="inline-flex items-center gap-1">
+								<Image
+									src={traderImageUrl(bestTrader.traderId)}
+									alt=""
+									width={16}
+									height={16}
+									className="size-4 shrink-0 rounded-full object-cover"
+									unoptimized
+								/>
+								<span className="font-mono">{formatRoubles(bestTrader.priceRUB)}</span>
+							</span>
+							<span className="block text-[11px] text-muted-foreground">{traderInfo(bestTrader.traderId).name}</span>
+						</PreviewFact>
+					)}
+				{!isCurrency && fleaBanned && !bestTrader && cachedPrice?.traderCurrency !== "EUR" && (
 					<PreviewFact label="Trader sell">
 						<span className="text-muted-foreground">
 							{traderPrices.states[item.id] === "pending" ? "Loading…" : "Unavailable"}

@@ -136,7 +136,9 @@ function presetContents(value: unknown): ItemPresetPart[] | undefined {
 	if (!Array.isArray(value) || !value.length) return undefined;
 	const parts: ItemPresetPart[] = [];
 	for (const entry of value) {
-		const itemId = referencedId(typeof entry === "object" && entry !== null ? (entry as { item?: unknown }).item : null);
+		const itemId = referencedId(
+			typeof entry === "object" && entry !== null ? (entry as { item?: unknown }).item : null,
+		);
 		const count = typeof entry === "object" && entry !== null ? (entry as { count?: unknown }).count : null;
 		if (!itemId || typeof count !== "number" || !Number.isInteger(count) || count <= 0) return undefined;
 		parts.push({ itemId, count });
@@ -224,7 +226,7 @@ function mapMarketPrice(item: JsonCatalogItem): CurrentPrice {
 						}
 						return {
 							traderId: offer.trader,
-							price: numberOrNullish(offer.price) ?? offer.priceRUB,
+							price: numberOrNullish(offer.price) ?? (offer.currency === "EUR" ? undefined : offer.priceRUB),
 							currency: offer.currency,
 							priceRUB: offer.priceRUB,
 						};

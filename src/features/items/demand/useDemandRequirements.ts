@@ -29,6 +29,7 @@ export function useDemandRequirements() {
 			prestigeLevel: state.prestigeLevel,
 			questFaction: state.questFaction,
 			questTraderLoyaltyLevels: state.questTraderLoyaltyLevels,
+			extraTaskCounts: state.extraTaskCounts,
 			questFenceReputation: state.questFenceReputation,
 		})),
 	);

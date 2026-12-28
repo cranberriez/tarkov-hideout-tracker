@@ -347,7 +347,12 @@ test("v19 through v25 migrate existing KORD inventory into season1 without creat
 test("setup creates the current season's character and refuses KORD in the gap", async (t) => {
 	setup();
 	const inGap = Date.UTC(2026, 11, 8);
-	const draft = { gameMode: "KORD" as const, gameEdition: "Edge of Darkness" as never, editionBonusesAppliedFor: null, stationLevels: {} };
+	const draft = {
+		gameMode: "KORD" as const,
+		gameEdition: "Edge of Darkness" as never,
+		editionBonusesAppliedFor: null,
+		stationLevels: {},
+	};
 	assert.throws(() => useUserStore.getState().completeSetup(draft, inGap), /not currently available/);
 	assert.equal(useUserStore.getState().seasonalProfiles["season-2"], undefined);
 	enableSecondSeason(t);
@@ -356,4 +361,28 @@ test("setup creates the current season's character and refuses KORD in the gap",
 	assert.equal(state.selectedSeasonId, "season-2");
 	assert.equal(state.seasonalProfiles["season-2"].hasCompletedSetup, true);
 	assert.equal(state.seasonalProfiles["season-1"].hasCompletedSetup, false);
+});
+
+test("unlisted tasks survive UNTAR backup and switching, and reset with quest progress", (t) => {
+	const { storage } = setup();
+	enableSecondSeason(t);
+	// Activation rereads legacy profiles directly from storage, bypassing hydration.
+	const saved = JSON.parse(storage.getItem(USER_STORE_STORAGE_KEY)!);
+	delete saved.state.seasonalProfiles["season-1"].extraTaskCounts;
+	storage.setItem(USER_STORE_STORAGE_KEY, JSON.stringify(saved));
+	const store = useUserStore.getState();
+	store.activateSeason("season-2", Date.UTC(2026, 11, 27));
+	const extraTaskCounts = { "6a20540cf1b67a977cc5a088": 2 };
+	store.applyProfilePatch({ extraTaskCounts });
+	store.selectSeason("season-1");
+	assert.deepEqual(useUserStore.getState().extraTaskCounts, {});
+	const backup = readProgressBackup(storage);
+	delete backup.profiles.KORD!.progress.extraTaskCounts;
+	const parsed = parseProgressBackup(JSON.stringify(backup));
+	assert.deepEqual(parsed.profiles.KORD!.progress.extraTaskCounts, {});
+	assert.deepEqual(parsed.profiles["KORD:season-2"]!.progress.extraTaskCounts, extraTaskCounts);
+	store.selectSeason("season-2");
+	assert.deepEqual(useUserStore.getState().extraTaskCounts, extraTaskCounts);
+	store.resetQuestData();
+	assert.deepEqual(useUserStore.getState().extraTaskCounts, {});
 });

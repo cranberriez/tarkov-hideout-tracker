@@ -4,6 +4,7 @@ import { Component, Suspense, type ReactNode } from "react";
 import { QueryErrorResetBoundary } from "@tanstack/react-query";
 import { DataLoadError, DataQueryRetryProvider } from "@/components/core/DataLoadError";
 import { RouteLoader } from "@/components/core/RouteLoader";
+import { usesEuroTraders } from "@/lib/cfg/seasons";
 import type { TarkovJsonGameMode } from "@/lib/game-mode";
 import { useGameDataEnabled } from "@/lib/query/game-data";
 import { MarketAnalysisPage } from "./MarketAnalysisPage";
@@ -38,6 +39,15 @@ class MarketErrorBoundary extends Component<{ onReset: () => void; children: Rea
 export function MarketQueryPage({ mode }: { mode: TarkovJsonGameMode }) {
 	const enabled = useGameDataEnabled(mode);
 	if (!enabled) return loader;
+	if (usesEuroTraders(mode))
+		return (
+			<main className="container mx-auto px-6 py-8">
+				<h1 className="text-xl font-semibold">Flea market unavailable</h1>
+				<p className="mt-2 text-muted-foreground">
+					UNTAR uses euro trader offers. Open an item to see its trader value.
+				</p>
+			</main>
+		);
 	return (
 		<QueryErrorResetBoundary>
 			{({ reset }) => (

@@ -17,6 +17,8 @@ import {
 import type { QuestWorkspaceQuest } from "@/types/quests";
 import { useUserStore } from "@/lib/stores/useUserStore";
 import { cn } from "@/lib/utils";
+import { traderInfo } from "@/lib/data/traders";
+import { getSeason } from "@/lib/cfg/seasons";
 import { IMPORT_GAME_MODES, type ImportGameMode, type QuestImportBuckets } from "@/lib/quests/quest-log-import";
 import { type ParsedQuestEvent, type QuestLogParseResult } from "@/lib/quests/quest-log-parser";
 import { buildQuestAvailabilityMap, isQuestAvailableForProfile } from "@/lib/quests/quest-availability";
@@ -48,7 +50,11 @@ export function QuestLogImportDialog({ open, onOpenChange, quests }: QuestLogImp
 
 		for (const mode of IMPORT_GAME_MODES) {
 			const profile = profiles[mode];
-			const completedCounts = buildCompletedTraderTierQuestCounts(quests, profile.completedQuests);
+			const completedCounts = buildCompletedTraderTierQuestCounts(
+				quests,
+				profile.completedQuests,
+				profile.extraTaskCounts,
+			);
 			const availableIds = new Set<string>();
 			const availabilityProfile = {
 				playerLevel: profile.playerLevel,
@@ -56,6 +62,7 @@ export function QuestLogImportDialog({ open, onOpenChange, quests }: QuestLogImp
 				faction: profile.questFaction,
 				traderLoyaltyLevels: profile.questTraderLoyaltyLevels,
 				fenceReputation: profile.questFenceReputation,
+				extraTaskCounts: profile.extraTaskCounts,
 				completedQuests: profile.completedQuests,
 			};
 
@@ -97,6 +104,12 @@ export function QuestLogImportDialog({ open, onOpenChange, quests }: QuestLogImp
 	const isSelect = !isReview && !isSuccess;
 
 	const mode = reviewMode ?? gameMode;
+	const season = getSeason(useUserStore((state) => state.selectedSeasonId));
+	const label = mode === "KORD" ? season.name : mode;
+	const unlisted =
+		mode === "KORD" && season.id === "season-2"
+			? (parsedView?.result.unresolvedGroups.filter((g) => g.type === "completed" && g.raidMode === "kord") ?? [])
+			: [];
 	const reviewRows = modeModels.find((model) => model.mode === mode)?.rows ?? [];
 	const importedRows = reviewModel?.importedRows ?? [];
 	const prerequisiteQuests = reviewModel?.prerequisiteQuests ?? [];
@@ -124,7 +137,7 @@ export function QuestLogImportDialog({ open, onOpenChange, quests }: QuestLogImp
 						<DialogHeader className="px-6 pb-2 pt-5">
 							<DialogTitle className="text-balance text-lg text-foreground">Quest Log Import</DialogTitle>
 							<DialogDescription className="text-pretty text-sm text-muted-foreground">
-								Update {mode} quest progress from EFT logs. Lightkeeper quests are not synced yet.
+								Update {label} quest progress from EFT logs. Lightkeeper quests are not synced yet.
 							</DialogDescription>
 						</DialogHeader>
 					) : (
@@ -164,7 +177,7 @@ export function QuestLogImportDialog({ open, onOpenChange, quests }: QuestLogImp
 								{hasChanges && (
 									<div className="flex flex-wrap items-center justify-between gap-3 pr-8">
 										<h2 className="text-balance text-lg font-semibold text-foreground">
-											{importedRows.length} {mode} quest{importedRows.length === 1 ? "" : "s"} will change
+											{importedRows.length} {label} quest{importedRows.length === 1 ? "" : "s"} will change
 										</h2>
 										<label className="inline-flex items-center gap-2 text-sm text-foreground">
 											<input
@@ -178,8 +191,21 @@ export function QuestLogImportDialog({ open, onOpenChange, quests }: QuestLogImp
 									</div>
 								)}
 
+								{unlisted.length > 0 && (
+									<div className="text-sm text-muted-foreground">
+										<p>
+											Unlisted completions are skipped. If they count toward a loyalty requirement, enter the total
+											under Unlisted UNTAR tasks on that quest.
+										</p>
+										{unlisted.map((group) => (
+											<div key={group.questId}>
+												{group.traderIds.map((id) => traderInfo(id).name).join(", ")} · {group.questId}
+											</div>
+										))}
+									</div>
+								)}
 								{!hasChanges ? (
-									<NothingImported message={`Your ${mode} progress already matches these logs.`} />
+									<NothingImported message={`No tracked ${label} quests need updating.`} />
 								) : (
 									<>
 										{sensitiveDecisionQuestIds.length > 0 && (
@@ -229,7 +255,7 @@ export function QuestLogImportDialog({ open, onOpenChange, quests }: QuestLogImp
 							</div>
 						)}
 
-						{isSuccess && <ImportResult summary={importSummary} mode={mode} />}
+						{isSuccess && <ImportResult summary={importSummary} mode={label} />}
 					</div>
 
 					{isReview && (
@@ -383,7 +409,7 @@ function NothingImported({ message }: { message: string }) {
 	);
 }
 
-function ImportResult({ summary, mode }: { summary: ImportSummary | null; mode: ImportGameMode }) {
+function ImportResult({ summary, mode }: { summary: ImportSummary | null; mode: string }) {
 	const importedCount = summary?.importedCount ?? 0;
 	const prerequisiteCount = summary?.prerequisiteCount ?? 0;
 	if (importedCount === 0 && prerequisiteCount === 0) {
@@ -400,7 +426,7 @@ function ImportResult({ summary, mode }: { summary: ImportSummary | null; mode: 
 						: ""}
 					.
 				</div>
-				<div className="mt-0.5 text-sm text-success/80">Your {summary?.mode ?? mode} quest progress is up to date.</div>
+				<div className="mt-0.5 text-sm text-success/80">Your {mode} quest progress is up to date.</div>
 			</div>
 		</div>
 	);
@@ -524,6 +550,7 @@ function InfoPanel({
 }
 
 function RawEventsTable({ events }: { events: ParsedQuestEvent[] }) {
+	const seasonName = getSeason(useUserStore((state) => state.selectedSeasonId)).name;
 	if (events.length === 0) return <p className="text-sm text-subtle-foreground">No quest events were parsed.</p>;
 
 	return (
@@ -545,7 +572,9 @@ function RawEventsTable({ events }: { events: ParsedQuestEvent[] }) {
 							<td className="px-2 py-2 tabular-nums text-foreground">{formatTimestamp(event.timestamp)}</td>
 							<td className="px-2 py-2 text-foreground">{event.questId}</td>
 							<td className="px-2 py-2 capitalize text-foreground">{event.type}</td>
-							<td className="px-2 py-2 uppercase text-foreground">{event.raidMode}</td>
+							<td className="px-2 py-2 uppercase text-foreground">
+								{event.raidMode === "kord" ? seasonName : event.raidMode}
+							</td>
 							<td className="px-2 py-2 tabular-nums text-foreground">{event.occurrenceCount}</td>
 							<td className="px-2 py-2 text-subtle-foreground">{event.sourceFile}</td>
 						</tr>

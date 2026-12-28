@@ -5,12 +5,27 @@ import type { FullQuest } from "@/types/quests";
 import {
 	applyQuestImportSelection,
 	buildQuestImportBuckets,
+	createQuestLogFileFingerprint,
 	filterIncompleteQuestImportRows,
 	parseQuestLogProcessedFileModes,
 	setAllQuestImportSelections,
 } from "./quest-log-import.ts";
 import type { QuestLogParseResult } from "./quest-log-parser.ts";
 import { NETWORK_PROVIDER_PART_1_ID } from "./sensitive-quest-backfill.ts";
+
+test("seen push logs are reconsidered when their application logs appear or change", () => {
+	const push = { name: "push-notifications_000.log", size: 120, lastModified: 1 };
+	const first = { name: "application_000.log", size: 55, lastModified: 2 };
+	const second = { ...first, name: "application_001.log" };
+	const fingerprint = createQuestLogFileFingerprint(push, [first]);
+	assert.equal(createQuestLogFileFingerprint(push), JSON.stringify(push));
+	assert.notEqual(fingerprint, createQuestLogFileFingerprint(push));
+	assert.notEqual(fingerprint, createQuestLogFileFingerprint(push, [{ ...first, lastModified: 3 }]));
+	assert.equal(
+		createQuestLogFileFingerprint(push, [first, second]),
+		createQuestLogFileFingerprint(push, [second, first]),
+	);
+});
 
 function makeQuest(overrides: Partial<FullQuest> & Pick<FullQuest, "id" | "name">): FullQuest {
 	return {

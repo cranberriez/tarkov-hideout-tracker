@@ -1,5 +1,6 @@
 "use client";
 
+import { useUserStore } from "@/lib/stores/useUserStore";
 import { entityLinkClassName } from "@/components/entities/entity-preview";
 import { QuestLink } from "@/components/entities/quest-link";
 import { SectionLabel } from "@/components/ui/detail-section";
@@ -50,6 +51,8 @@ export function QuestRequirements({
 	unknownOtherRequirements: QuestDetailsModel["unknownOtherRequirements"];
 	questsById: ReadonlyMap<string, QuestWorkspaceQuest>;
 }) {
+	const extraTaskCounts = useUserStore((state) => state.extraTaskCounts);
+	const untar = useUserStore((state) => state.gameMode === "KORD" && state.selectedSeasonId === "season-2");
 	return (
 		<section className="min-w-[16rem] flex-[1_1_18rem]">
 			<SectionLabel>Requirements</SectionLabel>
@@ -94,7 +97,8 @@ export function QuestRequirements({
 					);
 				})}
 				{traderTierCompletionGates.map((gate) => {
-					const completedCount = countCompletedTraderTierQuests(quests, completedQuests, gate);
+					const completedCount =
+						(extraTaskCounts?.[gate.variableId] ?? 0) + countCompletedTraderTierQuests(quests, completedQuests, gate);
 					return (
 						<RequirementRow
 							key={gate.variableId}
@@ -103,6 +107,25 @@ export function QuestRequirements({
 							title={formatTraderTierCompletionGate(gate)}
 						>
 							{completedCount}/{gate.requiredCount} {gate.trader} LL{gate.tier} tasks
+							{untar && (
+								<label className="ml-2 text-xs text-muted-foreground">
+									Unlisted UNTAR tasks{" "}
+									<input
+										type="number"
+										min={0}
+										step={1}
+										className="w-14 rounded border border-border-color bg-transparent px-1 text-foreground"
+										value={extraTaskCounts?.[gate.variableId] ?? 0}
+										onChange={(event) => {
+											const count = Number(event.target.value);
+											if (Number.isSafeInteger(count) && count >= 0)
+												useUserStore
+													.getState()
+													.applyProfilePatch({ extraTaskCounts: { ...extraTaskCounts, [gate.variableId]: count } });
+										}}
+									/>
+								</label>
+							)}
 						</RequirementRow>
 					);
 				})}

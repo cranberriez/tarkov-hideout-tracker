@@ -160,3 +160,14 @@ test("count snapshots remain scoped to their quest set and completed progress", 
 	assert.equal(getCompletedTraderTierQuestCount(kord, counter), 0);
 	assert.equal(getCompletedTraderTierQuestCount(pvp, counter), 1);
 });
+
+test("unlisted task credit only increases the specified trader tier", () => {
+	const counts = buildCompletedTraderTierQuestCounts(
+		[makeQuest("tracked")],
+		{ tracked: true },
+		{ "6a20540cf1b67a977cc5a088": 2, unknown: 8 },
+	);
+	assert.equal(getCompletedTraderTierQuestCount(counts, { trader: "Prapor", tier: 1 }), 3);
+	assert.equal(getCompletedTraderTierQuestCount(counts, { trader: "Prapor", tier: 2 }), 0);
+	assert.equal(getCompletedTraderTierQuestCount(counts, { trader: "Therapist", tier: 1 }), 0);
+});

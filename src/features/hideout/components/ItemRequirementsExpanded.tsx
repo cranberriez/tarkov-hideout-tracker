@@ -7,7 +7,7 @@ import { CircleCheckBig, Check } from "lucide-react";
 import { formatNumber } from "@/lib/utils/format-number";
 import { useUserStore } from "@/lib/stores/useUserStore";
 import { computeNeeds } from "@/lib/utils/item-needs";
-import { describeFleaPrice, formatFleaPriceState } from "@/lib/utils/market-price";
+import { describeFleaPrice, itemPriceOverlay } from "@/lib/utils/market-price";
 
 export function ExpandedItemRequirements({
 	nextLevelData,
@@ -31,7 +31,7 @@ export function ExpandedItemRequirements({
 					if (!item) return null;
 					const norm = item.normalizedName;
 					const isCurrency = norm === "roubles" || norm === "dollars" || norm === "euros";
-					const priceLabel = formatFleaPriceState(describeFleaPrice(item), { compact: true });
+					const priceLabel = itemPriceOverlay(describeFleaPrice(item));
 
 					const owned = itemCounts[req.itemId] ?? { have: 0, haveFir: 0 };
 					const globalFirRemaining = pooledFirByItem[req.itemId] ?? 0;
@@ -104,7 +104,7 @@ export function ExpandedItemRequirements({
 												{` / ${formatNumber(needs.totalRequired)}`}
 											</span>
 										)}
-										{!isCurrency && <span className="text-subtle-foreground">{priceLabel} ea</span>}
+										{!isCurrency && priceLabel && <span className="text-subtle-foreground">{priceLabel} ea</span>}
 									</div>
 								</div>
 								{req.isFir && !isCompleted && (

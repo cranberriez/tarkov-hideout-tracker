@@ -184,7 +184,7 @@ function CostItem({
 			quantityLabel={currencySymbol ? `${currencySymbol}${entry.count.toLocaleString()}` : `${entry.count}`}
 			quantityOverlay={!currencySymbol}
 			secondary={
-				!entry.isTool && plan ? (
+				!entry.isTool && plan && entry.item.marketPrice?.traderCurrency !== "EUR" ? (
 					<RecommendationBadge
 						plan={plan}
 						unstable={

@@ -539,6 +539,11 @@ route handler that does not use the registry, a raw `Cache-Control` / `s-maxage`
 
 ## Prices, history, and freshness
 
+During UNTAR, [price reads](../src/server/db/price-data.ts) suppress seasonal flea
+observations and history, including cached KORD samples. Only native EUR quotes
+can supply [trader values](../src/lib/utils/market-price.ts). A buyback is never
+a flea estimate or a purchase cost.
+
 The uploader summary and the inventory page lazily read `/api/page-data/uploader` through
 [getUploaderSummaryData](../src/server/queries/getUploaderSummaryData.ts).
 It returns mode-prepared station requirements and compact quests with availability

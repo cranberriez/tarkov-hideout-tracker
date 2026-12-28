@@ -5,6 +5,8 @@ import type { DataResult, TarkovDataMode } from "@/types/common";
 import type { ItemSummary } from "@/types/items";
 import type { CurrentPrice } from "@/types/prices";
 import type { FullQuest } from "@/types/quests";
+import { COLLECTOR_POSTERS, withCollectorPosters } from "../../lib/quests/collector";
+import { prepareQuestDataForMode } from "../../lib/quests/quest-preparation";
 import { COLLECTOR_QUEST_ID_BY_MODE, getKappaChecklistPageData } from "./getKappaChecklistPageData";
 
 const MODES: readonly TarkovDataMode[] = ["regular", "pve", "pvp-season"];
@@ -51,6 +53,33 @@ function collectorQuest(id: string): FullQuest {
 		],
 	};
 }
+
+test("Collector corrections preserve provider objectives and add only missing FIR posters", () => {
+	for (const mode of MODES) {
+		const quest = collectorQuest(COLLECTOR_QUEST_ID_BY_MODE[mode]);
+		const existing = {
+			...quest.objectives[0],
+			type: "giveItem" as const,
+			itemIds: [COLLECTOR_POSTERS[0][0]],
+			count: 1,
+			foundInRaid: true,
+		};
+		quest.objectives = [existing];
+		const corrected = withCollectorPosters(quest, mode);
+		assert.equal(quest.objectives.length, 1);
+		assert.equal(corrected.objectives[0], existing);
+		assert.equal(corrected.objectives.length, 5);
+		assert.equal(new Set(corrected.objectives.map((o) => o.id)).size, 5);
+		assert.ok(
+			corrected.objectives.every((o) => o.type === "giveItem" && "foundInRaid" in o && o.foundInRaid && o.count === 1),
+		);
+		assert.equal(withCollectorPosters(corrected, mode), corrected);
+		assert.deepEqual(
+			prepareQuestDataForMode([quest], mode).find((q) => q.id === quest.id)?.objectives,
+			corrected.objectives,
+		);
+	}
+});
 
 test("Kappa requests only the configured Collector and its give-item records in every mode", async () => {
 	for (const mode of MODES) {
@@ -114,7 +143,8 @@ test("Kappa requests only the configured Collector and its give-item records in 
 		};
 
 		const pageData = await getKappaChecklistPageData(mode, repository);
-		const expectedItemIds = ["item-b", "item-a", "missing-item"];
+		const posters = COLLECTOR_POSTERS.map(([id]) => id);
+		const expectedItemIds = ["item-b", "item-a", "missing-item", ...posters];
 
 		assert.deepEqual(calls.questByIds, [[mode, [collectorId]]]);
 		assert.deepEqual(calls.itemByIds, [[mode, expectedItemIds]]);
@@ -126,7 +156,7 @@ test("Kappa requests only the configured Collector and its give-item records in 
 		assert.equal(calls.crafts, 0);
 		assert.equal(calls.priceHistory, 0);
 		assert.equal(calls.maps, 0);
-		assert.deepEqual(pageData.unresolvedItemIds, ["missing-item"]);
+		assert.deepEqual(pageData.unresolvedItemIds, ["missing-item", ...posters]);
 		assert.deepEqual(
 			pageData.items.map((item) => [item.id, item.marketPrice?.price]),
 			[

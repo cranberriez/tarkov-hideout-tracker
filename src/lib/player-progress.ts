@@ -5,6 +5,7 @@ export const PROGRESS_KEYS = [
 	"stationLevels",
 	"completedRequirements",
 	"completedQuests",
+	"extraTaskCounts",
 	"completedQuestObjectives",
 	"failedQuests",
 	"questsWithItems",
@@ -23,5 +24,7 @@ export const PROGRESS_KEYS = [
 export type PlayerProgress = Pick<PlayerProfileState, (typeof PROGRESS_KEYS)[number]>;
 
 export function pickPlayerProgress(profile: PlayerProfileState): PlayerProgress {
-	return Object.fromEntries(PROGRESS_KEYS.map((key) => [key, profile[key]])) as PlayerProgress;
+	return Object.fromEntries(
+		PROGRESS_KEYS.map((key) => [key, key === "extraTaskCounts" ? (profile.extraTaskCounts ?? {}) : profile[key]]),
+	) as PlayerProgress;
 }

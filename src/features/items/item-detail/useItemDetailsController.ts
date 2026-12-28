@@ -33,6 +33,7 @@ const EMPTY_OWNED = { have: 0, haveFir: 0 };
 function selectItemDetailState(state: ReturnType<typeof useUserStore.getState>) {
 	return {
 		addItemCounts: state.addItemCounts,
+		extraTaskCounts: state.extraTaskCounts,
 		completedQuests: state.completedQuests,
 		completedRequirements: state.completedRequirements,
 		failedQuests: state.failedQuests,
@@ -167,6 +168,7 @@ export function useItemDetailsController({
 	const owned = store.itemCounts[selectedItemId] ?? EMPTY_OWNED;
 	const { questItemState, questAnyOfGroupState, questRewards } = useMemo(() => {
 		const questDerivationOptions = {
+			extraTaskCounts: store.extraTaskCounts,
 			completedQuests: store.completedQuests,
 			failedQuests: store.failedQuests,
 			ignoredQuests: store.ignoredQuests,
@@ -194,6 +196,7 @@ export function useItemDetailsController({
 	}, [
 		itemRelations,
 		selectedItemId,
+		store.extraTaskCounts,
 		store.completedQuests,
 		store.failedQuests,
 		store.ignoredQuests,

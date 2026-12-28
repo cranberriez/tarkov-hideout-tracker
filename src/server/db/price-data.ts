@@ -1,3 +1,5 @@
+import { usesEuroTraders } from "../../lib/cfg/seasons";
+import { euroTraderPrice } from "../../lib/utils/market-price";
 import type { DataResult, TarkovDataMode } from "@/types/common";
 import type { TraderPurchaseOffer } from "@/types/items";
 import type { CurrentPrice, PriceHistoryPoint } from "@/types/prices";
@@ -187,9 +189,10 @@ export async function getCurrentPriceData(
 ): Promise<DataResult<Record<string, CurrentPrice>>> {
 	const rows = database ? await readPriceRows(database, mode) : await cachedOrDegradedPriceRows(mode);
 	const now = Date.now();
+	const euroOnly = usesEuroTraders(mode);
 	const data: Record<string, CurrentPrice> = {};
 	for (const id of canonicalIds(itemIds)) {
-		if (Object.hasOwn(rows, id)) data[id] = currentPriceFrom(rows[id], now);
+		if (Object.hasOwn(rows, id)) data[id] = euroOnly ? euroTraderPrice(rows[id].base) : currentPriceFrom(rows[id], now);
 	}
 	const updatedAt = Object.values(data).reduce((latest, price) => Math.max(latest, price.updatedAt ?? 0), 0);
 	// Zero is the explicit unknown sentinel here. Do not fabricate a fresh time
@@ -202,6 +205,7 @@ export async function getStoredPriceHistoryData(
 	itemId: string,
 	database: PostgresDatabase = getPostgresDb(),
 ): Promise<DataResult<PriceHistoryPoint[]>> {
+	if (usesEuroTraders(mode)) return { data: [], updatedAt: 0 };
 	const [row] = await database
 		.select({ recentPoints: itemPrices.recentPoints })
 		.from(itemPrices)
@@ -220,9 +224,10 @@ export async function getAllTraderOffers(
 		.select({ itemId: itemPrices.itemId, offers: itemPrices.traderPurchaseOffers })
 		.from(itemPrices)
 		.where(eq(itemPrices.mode, mode));
+	const euroOnly = usesEuroTraders(mode);
 	return Object.fromEntries(
 		rows.flatMap((row) => {
-			const offers = asOffers(row.offers);
+			const offers = asOffers(row.offers).filter((offer) => !euroOnly || offer.currency === "EUR");
 			return offers.length ? [[row.itemId, offers]] : [];
 		}),
 	);

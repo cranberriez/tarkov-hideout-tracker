@@ -42,7 +42,7 @@ export const GAME_MODE_CONFIG: Readonly<Record<GameMode, GameModeDefinition>> = 
 		slug: "kord",
 		raidMode: "kord",
 		label: "KORD",
-		questImportTitle: "KORD Seasonal Quests",
+		questImportTitle: "Seasonal Quests",
 		seasonal: true,
 		hasLightkeeper: true,
 	},
