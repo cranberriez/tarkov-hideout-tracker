@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { applyCatalogUpdate, prepareCatalogRows, readCatalogBaseline } from "./postgres-catalog.mjs";
 import { createDiscoveryExport } from "./discovery.mjs";
 import { postgresFixture } from "./test-postgres.mjs";
+import { changeBuckets, compareRecords } from "./catalog-changes.mjs";
 
 function modeData(mode, suffix = "") {
 	const itemId = `item-${mode}${suffix}`;
@@ -85,6 +86,62 @@ function modeData(mode, suffix = "") {
 function completeData(suffix = "") {
 	return Object.fromEntries(["regular", "pve", "pvp-season"].map((mode) => [mode, modeData(mode, suffix)]));
 }
+
+test("history ignores ordering and price noise and identifies nested changes by stable ID", () => {
+	const data = modeData("regular");
+	data.crafts[0].requiredItems.push({ itemId: "second", count: 2 });
+	const before = changeBuckets("regular", data);
+	data.items[0].marketPrice.price++;
+	data.crafts[0].requiredItems.reverse();
+	assert.deepEqual(changeBuckets("regular", data), before);
+	data.crafts[0].requiredItems.unshift({ itemId: "another", count: 3 });
+	const events = changeBuckets("regular", data).flatMap((bucket, index) =>
+		compareRecords("regular", JSON.parse(before[index].serialized), JSON.parse(bucket.serialized)),
+	);
+	assert.equal(events.length, 1);
+	assert.deepEqual(events[0].changes, [
+		{ field: "requiredItems / another", before: undefined, after: { itemId: "another", count: 3 } },
+	]);
+});
+
+test(
+	"catalog changes use a silent baseline, isolate modes, omit prices and roll back with publication",
+	{ skip: !process.env.TEST_DATABASE_URL },
+	async () => {
+		const fixture = await postgresFixture();
+		try {
+			const { pool } = fixture;
+			const data = completeData();
+			const events = async () => (await pool.query("SELECT * FROM catalog_changes ORDER BY id")).rows;
+			await applyCatalogUpdate(pool, data, 1000);
+			data.regular.items[0].marketPrice.price++;
+			data.regular.freshness.items++;
+			await applyCatalogUpdate(pool, data, 2000);
+			assert.deepEqual(await events(), []);
+			data.regular.quests.push({ ...data.regular.quests[0], id: "new", name: "New quest" });
+			data.pve.crafts[0].duration = 20;
+			data["pvp-season"].stations[0].levels[0].itemRequirements[0].count++;
+			await applyCatalogUpdate(pool, data, 3000);
+			await applyCatalogUpdate(pool, data, 4000);
+			const rows = await events();
+			assert.equal(rows.length, 3);
+			assert.ok(rows.every((row) => Number(row.detected_at) === 3000));
+			assert.deepEqual(rows.find((row) => row.mode === "pve").changes, [{ field: "duration", before: 10, after: 20 }]);
+			assert.equal(rows.find((row) => row.mode === "regular").action, "added");
+			assert.equal(rows.find((row) => row.mode === "pvp-season").changes[0].after, 3);
+			data.regular.quests.pop();
+			await pool.query("ALTER TABLE catalog_status ADD CHECK (checked_at < 5000)");
+			await assert.rejects(applyCatalogUpdate(pool, data, 5000), /catalog_status/);
+			assert.equal((await events()).length, 3);
+			await applyCatalogUpdate(pool, data, 4500);
+			const last = (await events()).at(-1);
+			assert.equal(last.action, "removed");
+			assert.equal(last.name, "New quest");
+		} finally {
+			await fixture.close();
+		}
+	},
+);
 
 test(
 	"catalog bootstraps an unknown baseline without an import and preserves it across removal and return",

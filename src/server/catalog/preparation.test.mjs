@@ -19,6 +19,7 @@ function fixtures() {
 		item,
 		seenModes,
 		services: {
+			getCatalogObservations: async () => ({ maps: [{ id: "map", name: "Map" }] }),
 			itemsService: {
 				getGlobalItemList: async (mode) => {
 					seenModes.push(mode);

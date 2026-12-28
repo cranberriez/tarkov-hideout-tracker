@@ -1,4 +1,5 @@
 import { planDiscoveryReconciliation, reconcileDiscovery, validateDiscoveryExport } from "./discovery.mjs";
+import { changeBuckets, recordCatalogChanges } from "./catalog-changes.mjs";
 
 export const MODES = ["regular", "pve", "pvp-season"];
 const LOCK_KEY = "7416203911027441";
@@ -438,6 +439,7 @@ export async function applyCatalogUpdate(
 		}
 		return { changed: false, dryRun: true, counts, newItems };
 	}
+	const buckets = MODES.flatMap((mode) => changeBuckets(mode, modesData[mode]));
 	const identitySpecs = [
 		{
 			table: "items",
@@ -544,9 +546,12 @@ export async function applyCatalogUpdate(
 					"INSERT INTO catalog_status (mode, discovery_initialized) VALUES ($1, false) ON CONFLICT (mode) DO NOTHING",
 					[mode],
 				);
-		let changed = discoveryImportChangedModes.length > 0;
+		const historyModes = await recordCatalogChanges(client, buckets, now, modesData);
+		let changed = discoveryImportChangedModes.length > 0 || historyModes.length > 0;
 		let sharedChanged = false;
-		const changedByMode = Object.fromEntries(MODES.map((mode) => [mode, discoveryImportChangedModes.includes(mode)]));
+		const changedByMode = Object.fromEntries(
+			MODES.map((mode) => [mode, discoveryImportChangedModes.includes(mode) || historyModes.includes(mode)]),
+		);
 		for (const [table, keys] of identitySpecs.map((spec) => [spec.table, ["id"]])) {
 			if (await upsertRows(client, table, prepared[MODES[0]][table], keys)) {
 				changed = true;
