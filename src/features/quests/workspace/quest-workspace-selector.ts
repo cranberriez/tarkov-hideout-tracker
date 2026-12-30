@@ -45,7 +45,11 @@ export function selectWorkspaceQuests(
 	profile: QuestProfileSnapshot,
 	options: QuestWorkspaceSelectionOptions,
 ): QuestWorkspaceSelection {
-	const completedCounts = buildCompletedTraderTierQuestCounts(questsById.values(), profile.completedQuests);
+	const completedCounts = buildCompletedTraderTierQuestCounts(
+		questsById.values(),
+		profile.completedQuests,
+		profile.extraTaskCounts,
+	);
 	const statusByQuestId = new Map(
 		quests.map((quest) => [quest.id, getQuestWorkspaceStatus(quest, profile, questsById, completedCounts)]),
 	);

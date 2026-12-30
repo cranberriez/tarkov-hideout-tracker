@@ -304,8 +304,8 @@ export function buildReviewImportViewModel(input: {
 	};
 }
 
-export function buildCompletionMessage(summary: ImportSummary) {
+export function buildCompletionMessage(summary: ImportSummary, label: string = summary.mode) {
 	return summary.prerequisiteCount > 0
-		? `Imported ${summary.importedCount} ${summary.mode} quests and auto-completed ${summary.prerequisiteCount} prerequisite quests.`
-		: `Imported ${summary.importedCount} ${summary.mode} quests.`;
+		? `Imported ${summary.importedCount} ${label} quests and auto-completed ${summary.prerequisiteCount} prerequisite quests.`
+		: `Imported ${summary.importedCount} ${label} quests.`;
 }

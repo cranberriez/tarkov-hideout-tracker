@@ -6,12 +6,14 @@ import questSeriesData from "../data/quest-series.json";
 import removedQuestData from "../data/removed-quests.json";
 import { GAME_MODE_CONFIG } from "../game-mode";
 import { applyCustomQuests } from "./custom-quests";
+import { COLLECTOR_POSTERS, withCollectorPosters } from "./collector";
 import { applyQuestFactionOverrides } from "./quest-faction-overrides";
 import { prepareQuestSeriesForGameMode } from "./quest-series";
 
 /** Apply the reviewed custom, faction and series corrections shared by quest read models. */
 export function prepareQuestDataForMode(quests: FullQuest[], mode: TarkovDataMode): FullQuest[] {
-	return prepareQuestSeriesForGameMode(applyQuestFactionOverrides(applyCustomQuests(quests, mode)), mode);
+	const corrected = applyCustomQuests(quests, mode).map((quest) => withCollectorPosters(quest, mode));
+	return prepareQuestSeriesForGameMode(applyQuestFactionOverrides(corrected), mode);
 }
 
 function fnv1a(text: string) {
@@ -28,5 +30,12 @@ function fnv1a(text: string) {
  * that stores prepared quest output so edits to that data cannot serve stale results.
  */
 export const QUEST_PREPARATION_REVISION = fnv1a(
-	JSON.stringify([customQuestData, factionOverrideData, questSeriesData, removedQuestData, GAME_MODE_CONFIG]),
+	JSON.stringify([
+		customQuestData,
+		factionOverrideData,
+		questSeriesData,
+		removedQuestData,
+		GAME_MODE_CONFIG,
+		COLLECTOR_POSTERS,
+	]),
 );

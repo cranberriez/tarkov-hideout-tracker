@@ -260,6 +260,11 @@ plus derived analytics. Manual price refreshes share its per-mode lease.
 
 ### Scheduled catalog updates
 
+Run `pnpm run db:migrate` before deploying the changelog reader or writer.
+[Migration 0011](../db-scripts/migrations/0011_catalog_changes.sql) stores the
+comparison baseline and history in PostgreSQL. The first successful catalog update
+establishes the baseline without backfilling events. No separate job is needed.
+
 The [market analyzer](../market-analyzer/README.md) runs the shared
 [full catalog updater](../src/server/catalog/refresh-catalog.ts) on startup when due
 and every two hours after success. It always prepares all three modes, regardless

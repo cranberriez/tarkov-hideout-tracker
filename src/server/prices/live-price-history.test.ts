@@ -16,6 +16,27 @@ function memoryCache() {
 	return { durations, cache };
 }
 
+test("UNTAR skips both cached KORD history and live provider reads", async (context) => {
+	const previous = process.env.NEXT_PUBLIC_SEASON_OVERRIDE;
+	context.after(() => {
+		if (previous === undefined) delete process.env.NEXT_PUBLIC_SEASON_OVERRIDE;
+		else process.env.NEXT_PUBLIC_SEASON_OVERRIDE = previous;
+	});
+	const { cache, durations } = memoryCache();
+	const fetchMock = context.mock.method(globalThis, "fetch", async () =>
+		Response.json({
+			data: [{ price: 1200, priceMin: 1000, offerCount: 5, timestamp: PRICE_HISTORY_CUTOFF_TIMESTAMP }],
+		}),
+	);
+	process.env.NEXT_PUBLIC_SEASON_OVERRIDE = "season-1";
+	assert.equal((await fetchCachedJsonPriceHistory("pvp-season", "item-a", cache))?.length, 1);
+	process.env.NEXT_PUBLIC_SEASON_OVERRIDE = "season-2";
+	assert.equal(await fetchCachedJsonPriceHistory("pvp-season", "item-a", cache), null);
+	assert.equal(await fetchCachedJsonPriceHistory("pvp-season", "item-b", cache), null);
+	assert.equal(durations.length, 1);
+	assert.equal(fetchMock.mock.callCount(), 1);
+});
+
 test("modal price history caches histories and provider misses for two hours", async (context) => {
 	const { cache, durations } = memoryCache();
 	const fetchMock = context.mock.method(

@@ -99,6 +99,7 @@ export interface PlayerProfileState {
 	/** stationId -> highest level wanted; absent means the max level. */
 	stationGoals: Record<string, number>;
 	completedRequirements: Record<string, boolean>;
+	extraTaskCounts?: Record<string, number>;
 	completedQuests: Record<string, boolean>;
 	completedQuestObjectives: Record<string, Record<string, boolean>>;
 	failedQuests: Record<string, boolean>;
@@ -123,6 +124,7 @@ export function createDefaultPlayerProfile(): PlayerProfileState {
 		hiddenStations: {},
 		stationGoals: {},
 		completedRequirements: {},
+		extraTaskCounts: {},
 		completedQuests: {},
 		completedQuestObjectives: {},
 		failedQuests: {},
@@ -165,6 +167,7 @@ interface UserState {
 	hiddenStations: Record<string, boolean>; // stationId -> hidden?
 	stationGoals: Record<string, number>; // stationId -> goal level (absent = max)
 	completedRequirements: Record<string, boolean>; // requirementId -> completed?
+	extraTaskCounts?: Record<string, number>;
 	completedQuests: Record<string, boolean>; // questId -> completed?
 	completedQuestObjectives: Record<string, Record<string, boolean>>; // questId -> objectiveId -> visited?
 	failedQuests: Record<string, boolean>; // questId -> failed?
@@ -449,6 +452,7 @@ function createPlayerProfileFromLegacyState(legacyState: Record<string, unknown>
 		hiddenStations: { ...profile.hiddenStations },
 		stationGoals: { ...profile.stationGoals },
 		completedRequirements: { ...profile.completedRequirements },
+		extraTaskCounts: {},
 		completedQuests: {},
 		completedQuestObjectives: {},
 		failedQuests: {},
@@ -463,9 +467,18 @@ function createPlayerProfileFromLegacyState(legacyState: Record<string, unknown>
 	};
 }
 
+function normalizeSeasonalCharacters(profiles: Record<string, PlayerProfileState> = {}) {
+	const normalized = { ...profiles };
+	for (const [id, profile] of Object.entries(normalized)) {
+		if (!profile.extraTaskCounts) normalized[id] = { ...profile, extraTaskCounts: {} };
+	}
+	return normalized;
+}
+
 function normalizeSeasonProfiles(state: UserState): UserState {
 	const profiles = { ...createDefaultProfiles(), ...state.profiles };
-	const seasonalProfiles = { ...state.seasonalProfiles };
+	for (const mode of GAME_MODES) profiles[mode] = { extraTaskCounts: {}, ...profiles[mode] };
+	const seasonalProfiles = normalizeSeasonalCharacters(state.seasonalProfiles);
 	if (!seasonalProfiles[FIRST_SEASON_ID]) seasonalProfiles[FIRST_SEASON_ID] = profiles.KORD;
 	const selectedSeasonId =
 		state.selectedSeasonId && seasonalProfiles[state.selectedSeasonId] ? state.selectedSeasonId : FIRST_SEASON_ID;
@@ -869,7 +882,7 @@ export const useUserStore = create<UserState>()(
 								? (saved.state as Partial<UserState> | undefined)?.seasonalProfiles
 								: undefined;
 						rawSet((state) => {
-							const seasonalProfiles = { ...state.seasonalProfiles, ...savedProfiles };
+							const seasonalProfiles = normalizeSeasonalCharacters({ ...state.seasonalProfiles, ...savedProfiles });
 							const profile = seasonalProfiles[id] ?? createDefaultPlayerProfile();
 							return {
 								...profile,
@@ -985,6 +998,7 @@ export const useUserStore = create<UserState>()(
 
 				resetQuestData: () => {
 					set(() => ({
+						extraTaskCounts: {},
 						completedQuests: {},
 						completedQuestObjectives: {},
 						failedQuests: {},

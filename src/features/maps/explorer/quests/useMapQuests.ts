@@ -29,6 +29,7 @@ export function useMapQuests(mode: TarkovJsonGameMode, mapKey: string) {
 			faction: state.questFaction,
 			traderLoyaltyLevels: state.questTraderLoyaltyLevels,
 			fenceReputation: state.questFenceReputation,
+			extraTaskCounts: state.extraTaskCounts,
 			completedQuests: state.completedQuests,
 			failedQuests: state.failedQuests,
 		})),
@@ -41,7 +42,11 @@ export function useMapQuests(mode: TarkovJsonGameMode, mapKey: string) {
 		if (!summaries) return [];
 		const quests = expandQuestSummaries(summaries);
 		const byId = new Map<string, QuestWorkspaceQuest>(quests.map((quest) => [quest.id, quest]));
-		const completedCounts = buildCompletedTraderTierQuestCounts(quests, profile.completedQuests);
+		const completedCounts = buildCompletedTraderTierQuestCounts(
+			quests,
+			profile.completedQuests,
+			profile.extraTaskCounts,
+		);
 		return quests.filter(
 			(quest) =>
 				!ignored[quest.id] &&

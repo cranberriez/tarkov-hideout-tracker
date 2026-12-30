@@ -162,8 +162,13 @@ function traderTierCountKey(counter: TraderTierCompletionCounter) {
 export function buildCompletedTraderTierQuestCounts(
 	quests: Iterable<TraderTierQuest>,
 	completedQuests: Readonly<Record<string, boolean>>,
+	extraTaskCounts?: Record<string, number>,
 ): CompletedTraderTierQuestCounts {
 	const counts = new Map<string, number>();
+	for (const [id, count] of Object.entries(extraTaskCounts ?? {})) {
+		const counter = TRADER_TIER_COMPLETION_COUNTERS[id];
+		if (counter && Number.isSafeInteger(count) && count > 0) counts.set(traderTierCountKey(counter), count);
+	}
 	for (const quest of quests) {
 		if (quest.removed || !completedQuests[quest.id] || isEssentialQuest(quest.id)) continue;
 		const key = traderTierCountKey({

@@ -4,7 +4,7 @@
 import { useEffect } from "react";
 import { FilterRadioGroup } from "@/components/ui/filter-bar";
 import { ItemImage } from "@/components/entities/item-image";
-import { formatRoubles } from "@/lib/utils/market-price";
+import { formatRoubles, formatEuros } from "@/lib/utils/market-price";
 import { cn } from "@/lib/utils";
 import type { ReviewEntry } from "./review-model";
 import type { SentCounts } from "./inventory-model";
@@ -47,6 +47,9 @@ export function UploaderDecisionView({
 	onSetFir: () => void;
 }) {
 	const { summary, prices, error, retry, loading } = data;
+	const formatTotal = Object.values(prices.prices).some((price) => price?.traderCurrency === "EUR")
+		? formatEuros
+		: compactRoubles;
 	const { counts, values, filter, setFilter, activeKey, select, groups } = decisions;
 	const active = activeKey ? groups.get(activeKey) : undefined;
 	const ignoreKappa = useKappaStore((state) => state.ignoreInUploader);
@@ -96,8 +99,8 @@ export function UploaderDecisionView({
 					/>
 					<div className="grid grid-cols-3 gap-2">
 						<Stat label="Keep" value={String(counts.KEEP)} detail="for your needs" action="KEEP" />
-						<Stat label="Sell" value={compactRoubles(values.SELL)} detail="best offers" action="SELL" />
-						<Stat label="Hold" value={compactRoubles(values.HOLD)} detail="price low" action="HOLD" />
+						<Stat label="Sell" value={formatTotal(values.SELL)} detail="best offers" action="SELL" />
+						<Stat label="Hold" value={formatTotal(values.HOLD)} detail="price low" action="HOLD" />
 					</div>
 					<button
 						role="switch"
@@ -349,7 +352,7 @@ function SellAt({ price }: { price: CurrentPrice | undefined }) {
 				<span className="truncate">{offer.venue === "flea" ? "Flea market" : traderInfo(offer.traderId!).name}</span>
 			</span>
 			<span className="shrink-0 font-mono tabular-nums text-acquisition-sell-value">
-				{formatRoubles(Math.round(offer.unit))}
+				{price?.traderCurrency === "EUR" ? formatEuros(offer.unit) : formatRoubles(Math.round(offer.unit))}
 			</span>
 		</p>
 	);

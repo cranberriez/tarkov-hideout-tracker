@@ -1,3 +1,4 @@
+import { getScheduledSeason, type SeasonId } from "../cfg/seasons";
 import type { QuestWorkspaceQuest } from "@/types/quests";
 import type { RaidMode } from "@/lib/game-mode";
 
@@ -75,6 +76,8 @@ export interface QuestLogFileLike {
 
 export interface QuestLogFileInput extends QuestLogFileLike {
 	text: string;
+	seasonId?: SeasonId;
+	sessionModes?: SessionMode[];
 	excludedRaidModes?: Array<Exclude<ParsedRaidMode, "unknown">>;
 }
 
@@ -87,6 +90,34 @@ interface ParsedQuestLogFileResult {
 	events: ParsedQuestEvent[];
 	preWipeEventsIgnored: number;
 	preWipeFileIgnored: boolean;
+}
+
+type SessionMode = { at: number; mode: ParsedRaidMode };
+
+export function logSessionKey(file: QuestLogFileLike) {
+	return (file.webkitRelativePath || file.name).replace(/(?:application|push-notifications)_\d+\.log$/i, "");
+}
+
+export function readSessionModes(text: string): SessionMode[] {
+	const modes: SessionMode[] = [];
+	for (const line of text.split(/\r?\n/)) {
+		const marker = line.match(/\|application\|Session mode: (\w+)\s*$/i)?.[1]?.toLowerCase();
+		if (!marker) continue;
+		const timestamp = parseTimestampFromLine(line);
+		if (timestamp)
+			modes.push({
+				at: timestamp.getTime(),
+				mode:
+					marker === "pvpseason"
+						? "kord"
+						: marker === "pve"
+							? "pve"
+							: marker === "pvp" || marker === "regular"
+								? "pvp"
+								: "unknown",
+			});
+	}
+	return modes;
 }
 
 const PUSH_NOTIFICATION_FILE_PATTERN = /push-notifications.*\.log$/i;
@@ -130,6 +161,7 @@ function parseQuestLogFileWithCutoffStats(
 	text: string,
 	fileName: string,
 	dateSourcePath = fileName,
+	sessionModes: SessionMode[] = [],
 ): ParsedQuestLogFileResult {
 	const lines = text.split(/\r?\n/);
 	const events: ParsedQuestEvent[] = [];
@@ -143,6 +175,11 @@ function parseQuestLogFileWithCutoffStats(
 		const line = lines[index] ?? "";
 		const lowerLine = line.toLowerCase();
 
+		if (sessionModes.length && /^\d{4}-/.test(line)) {
+			const at = parseTimestampFromLine(line)?.getTime();
+			while (at != null && sessionModes.length && sessionModes[0].at <= at)
+				currentRaidMode = sessionModes.shift()!.mode;
+		}
 		const endpointRaidMode = getEndpointRaidModeSignal(lowerLine);
 		if (endpointRaidMode) {
 			currentRaidMode = endpointRaidMode;
@@ -195,13 +232,21 @@ function parseQuestLogFileWithCutoffStats(
 export function parseQuestLogFiles(files: QuestLogFileInput[], quests: QuestWorkspaceQuest[]): QuestLogParseResult {
 	const { matched, ignored } = filterQuestLogFiles(files);
 	const parsedFiles = matched.map((file) => {
-		const result = parseQuestLogFileWithCutoffStats(file.text, file.name, file.webkitRelativePath || file.name);
+		const result = parseQuestLogFileWithCutoffStats(file.text, file.name, file.webkitRelativePath || file.name, [
+			...(file.sessionModes ?? []),
+		]);
 		const excludedModes = new Set<ParsedRaidMode>(file.excludedRaidModes ?? []);
 		return {
 			file,
 			result: {
 				...result,
-				events: result.events.filter((event) => !excludedModes.has(event.raidMode)),
+				events: result.events.filter(
+					(event) =>
+						!excludedModes.has(event.raidMode) &&
+						(!file.seasonId ||
+							event.raidMode !== "kord" ||
+							(event.timestampMs !== null && getScheduledSeason(event.timestampMs)?.id === file.seasonId)),
+				),
 			},
 		};
 	});

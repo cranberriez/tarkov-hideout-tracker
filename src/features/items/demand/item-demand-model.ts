@@ -70,6 +70,7 @@ export type DemandProfile = Pick<
 	| "stationLevels"
 	| "stationGoals"
 	| "completedRequirements"
+	| "extraTaskCounts"
 	| "completedQuests"
 	| "completedQuestObjectives"
 	| "failedQuests"
@@ -146,6 +147,7 @@ export function buildItemDemand(
 			objectives: quest.objectives.filter((objective) => !profile.completedQuestObjectives[quest.id]?.[objective.id]),
 		}));
 	const options = {
+		extraTaskCounts: profile.extraTaskCounts,
 		completedQuests: profile.completedQuests,
 		failedQuests: profile.failedQuests,
 		ignoredQuests: profile.ignoredQuests,

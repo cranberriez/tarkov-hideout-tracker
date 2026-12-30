@@ -40,6 +40,7 @@ export interface QuestWorkspaceProfile {
 	faction: "USEC" | "BEAR" | null;
 	traderLoyaltyLevels: Record<string, number>;
 	fenceReputation: number;
+	extraTaskCounts?: Record<string, number>;
 	completedQuests: Record<string, boolean>;
 	failedQuests: Record<string, boolean>;
 }
@@ -231,7 +232,11 @@ export function getQuestWorkspaceStatus(
 	quest: QuestWorkspaceQuest,
 	profile: QuestWorkspaceProfile,
 	questsById: ReadonlyMap<string, QuestWorkspaceQuest>,
-	completedCounts = buildCompletedTraderTierQuestCounts(questsById.values(), profile.completedQuests),
+	completedCounts = buildCompletedTraderTierQuestCounts(
+		questsById.values(),
+		profile.completedQuests,
+		profile.extraTaskCounts,
+	),
 ): QuestWorkspaceStatusInfo {
 	const terminal = profile.completedQuests[quest.id] ? "completed" : profile.failedQuests[quest.id] ? "failed" : null;
 	const reasons: QuestLockReason[] = [];

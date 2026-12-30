@@ -29,6 +29,7 @@ export interface QuestAvailabilityProfile {
 	faction: QuestFactionFilter | null;
 	traderLoyaltyLevels: Record<string, number>;
 	fenceReputation: number;
+	extraTaskCounts?: Record<string, number>;
 	completedQuests: Record<string, boolean>;
 	failedQuests?: Record<string, boolean>;
 }
@@ -166,7 +167,11 @@ export function isQuestAvailableForProfile(
 	profile: QuestAvailabilityProfile,
 	questsById: ReadonlyMap<string, QuestAvailabilityQuest>,
 	visiting = new Set<string>(),
-	completedCounts = buildCompletedTraderTierQuestCounts(questsById.values(), profile.completedQuests),
+	completedCounts = buildCompletedTraderTierQuestCounts(
+		questsById.values(),
+		profile.completedQuests,
+		profile.extraTaskCounts,
+	),
 ): boolean {
 	if (profile.completedQuests[quest.id]) return false;
 	if (profile.failedQuests?.[quest.id]) return false;

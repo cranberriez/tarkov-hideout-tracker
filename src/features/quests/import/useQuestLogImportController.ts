@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useReducer, useRef, type InputHTMLAttributes } from "react";
+import { getSeason } from "@/lib/cfg/seasons";
 import { useRouter } from "next/navigation";
 import type { PlayerProfileState } from "@/lib/stores/useUserStore";
 import { useUserStore } from "@/lib/stores/useUserStore";
@@ -20,6 +21,8 @@ import {
 } from "@/lib/quests/quest-log-import";
 import {
 	filterQuestLogFiles,
+	logSessionKey,
+	readSessionModes,
 	getPreWipeQuestLogFileNames,
 	parseQuestLogFiles,
 	selectionLooksLikeEftLogsFolder,
@@ -48,8 +51,11 @@ export function useQuestLogImportController(input: {
 	profiles: Record<ImportGameMode, PlayerProfileState>;
 	availableQuestIdsByMode: Record<ImportGameMode, Set<string>>;
 }) {
+	const seasonId = useUserStore((state) => state.selectedSeasonId);
+	const label = input.gameMode === "KORD" ? getSeason(seasonId).name : input.gameMode;
 	const router = useRouter();
 	const fileInputRef = useRef<HTMLInputElement | null>(null);
+	const reviewSeason = useRef(seasonId);
 	const [state, dispatch] = useReducer(questLogImportReducer, initialQuestLogImportState);
 
 	const modeModels = useMemo(
@@ -84,6 +90,7 @@ export function useQuestLogImportController(input: {
 	);
 
 	async function parseSelectedFiles(files: File[], options: { ignoreSeenFiles?: boolean } = {}) {
+		reviewSeason.current = seasonId;
 		dispatch({ type: "parsingStarted" });
 		try {
 			if (!selectionLooksLikeEftLogsFolder(files)) {
@@ -99,34 +106,54 @@ export function useQuestLogImportController(input: {
 			let filesToParse = matched;
 			const newFingerprints: string[] = [];
 			const preWipeFileNamesFromPath = getPreWipeQuestLogFileNames(matched);
+			const applicationLogs = new Map<string, File[]>();
+			for (const file of files) {
+				if (!/application_\d+\.log$/i.test(file.name)) continue;
+				const key = logSessionKey(file);
+				const logs = applicationLogs.get(key) ?? [];
+				logs.push(file);
+				applicationLogs.set(key, logs);
+			}
 
 			if (ENABLE_QUEST_LOG_FILE_DEDUPE) {
 				const processedFileModes = readQuestLogProcessedFileModes();
 				filesToParse = matched.filter((file) => {
-					const fingerprint = createQuestLogFileFingerprint(file);
+					const fingerprint =
+						(input.gameMode === "KORD" ? seasonId + ":" : "") +
+						createQuestLogFileFingerprint(file, applicationLogs.get(logSessionKey(file)));
 					const processedModes = processedFileModes.get(fingerprint);
 					const hasUnprocessedMode = options.ignoreSeenFiles || !processedModes || !processedModes.has(input.gameMode);
 					if (hasUnprocessedMode) newFingerprints.push(fingerprint);
 					return hasUnprocessedMode;
 				});
-			} else {
-				newFingerprints.push(...matched.map(createQuestLogFileFingerprint));
 			}
 
 			if (matched.length > 0 && filesToParse.length === 0) {
 				dispatch({
 					type: "noUnprocessedFiles",
-					notice: `No unprocessed ${input.gameMode} quest logs found in these files.`,
+					notice: `No unprocessed ${label} quest logs found in these files.`,
 					preWipeIgnoredFileNames: preWipeFileNamesFromPath,
 				});
 				return;
 			}
 
+			const keys = new Set(filesToParse.map(logSessionKey));
+			const modes = new Map<string, ReturnType<typeof readSessionModes>>();
+			for (const key of keys) {
+				const markers: ReturnType<typeof readSessionModes> = [];
+				for (const file of applicationLogs.get(key) ?? []) markers.push(...readSessionModes(await file.text()));
+				modes.set(
+					key,
+					markers.sort((a, b) => a.at - b.at),
+				);
+			}
 			const fileInputs = await Promise.all(
 				filesToParse.map(async (file) => ({
 					name: file.name,
 					webkitRelativePath: file.webkitRelativePath,
 					text: await file.text(),
+					sessionModes: modes.get(logSessionKey(file)),
+					seasonId,
 					excludedRaidModes: IMPORT_GAME_MODES.filter((mode) => mode !== input.gameMode).map(toParsedRaidMode),
 				})),
 			);
@@ -184,9 +211,16 @@ export function useQuestLogImportController(input: {
 	}
 
 	function applyImport(mode: ImportGameMode) {
+		if (
+			mode !== useUserStore.getState().gameMode ||
+			(mode === "KORD" && reviewSeason.current !== useUserStore.getState().selectedSeasonId)
+		) {
+			dispatch({ type: "parsingFailed", error: "Profile changed. Select the logs again." });
+			return;
+		}
 		const rows = state.parsedView ? getModeRows(state.parsedView.buckets, mode) : [];
 		if (rows.length === 0) {
-			dispatch({ type: "setImportNotice", notice: `No ${mode} quests are available to import.` });
+			dispatch({ type: "setImportNotice", notice: `No ${label} quests are available to import.` });
 			return;
 		}
 		dispatch({ type: "applyingStarted" });
@@ -240,7 +274,7 @@ export function useQuestLogImportController(input: {
 			importedCount: result.importedQuestIds.length,
 			prerequisiteCount: result.prerequisiteQuestIds.length,
 		};
-		dispatch({ type: "importSucceeded", summary, notice: buildCompletionMessage(summary) });
+		dispatch({ type: "importSucceeded", summary, notice: buildCompletionMessage(summary, label) });
 	}
 
 	const directoryInputProps: DirectoryInputAttributes = {

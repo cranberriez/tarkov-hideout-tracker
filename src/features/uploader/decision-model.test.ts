@@ -44,3 +44,10 @@ test("inventory sends add once per scan, keep FIR separate, and block unknown FI
 	assert.equal(planUploaderInventory([{ ...row, foundInRaid: "unknown" }], {}, false).unknown, 2);
 	assert.deepEqual(inventoryBeforeSends({ a: { have: 1, haveFir: 5 } }, sent), { a: { have: 1, haveFir: 3 } });
 });
+
+test("UNTAR surplus uses native euro values", () => {
+	assert.equal(
+		unitSellValue({ traderCurrency: "EUR", sellFor: [{ traderId: "a", currency: "EUR", price: 7, priceRUB: 900 }] }),
+		7,
+	);
+});

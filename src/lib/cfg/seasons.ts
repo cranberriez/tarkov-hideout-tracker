@@ -1,3 +1,4 @@
+import { GAME_MODE_CONFIG, type TarkovJsonGameMode } from "../game-mode";
 import { PROFILE_BASE_COLORS, SEASON_2_COLOR } from "./profile-colors";
 
 export type SeasonId = "season-1" | "season-2";
@@ -57,10 +58,9 @@ function seasonOverride(): SeasonId | null {
 	return SEASONS.some((season) => season.id === id) ? (id as SeasonId) : null;
 }
 /** A season needs a scheduled start to become available. */
-export function getScheduledSeason<T extends { startsAt: number | null; endsAt: number | null } = (typeof SEASONS)[number]>(
-	now: number,
-	seasons: readonly T[] = SEASONS as unknown as readonly T[],
-): T | null {
+export function getScheduledSeason<
+	T extends { startsAt: number | null; endsAt: number | null } = (typeof SEASONS)[number],
+>(now: number, seasons: readonly T[] = SEASONS as unknown as readonly T[]): T | null {
 	return (
 		seasons.find(({ startsAt, endsAt }) => startsAt !== null && now >= startsAt && (endsAt === null || now < endsAt)) ??
 		null
@@ -89,4 +89,8 @@ export function getCurrentSeason(now = Date.now()) {
 	const override = seasonOverride();
 	if (override) return getSeason(override);
 	return getScheduledSeason(now);
+}
+
+export function usesEuroTraders(mode: TarkovJsonGameMode) {
+	return mode === GAME_MODE_CONFIG.KORD.dataMode && getCurrentSeason()?.id === "season-2";
 }

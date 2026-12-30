@@ -98,6 +98,7 @@ export function ItemsList({
 		showFirOnly,
 		itemSourceFilter,
 		completedRequirements,
+		extraTaskCounts,
 		completedQuests,
 		failedQuests,
 		ignoredQuests,
@@ -129,6 +130,7 @@ export function ItemsList({
 			showFirOnly: state.showFirOnly,
 			itemSourceFilter: state.itemSourceFilter,
 			completedRequirements: state.completedRequirements,
+			extraTaskCounts: state.extraTaskCounts,
 			completedQuests: state.completedQuests,
 			failedQuests: state.failedQuests,
 			ignoredQuests: state.ignoredQuests,
@@ -150,6 +152,7 @@ export function ItemsList({
 
 	const deriveOptions = useMemo(
 		() => ({
+			extraTaskCounts,
 			completedQuests,
 			failedQuests,
 			ignoredQuests,
@@ -167,6 +170,7 @@ export function ItemsList({
 			showIgnored: itemShowIgnored,
 		}),
 		[
+			extraTaskCounts,
 			completedQuests,
 			failedQuests,
 			ignoredQuests,

@@ -16,6 +16,12 @@ export function UploaderItemPrice({
 	if (state === "error") return <span className="text-xs text-warning">Price unavailable · use Retry prices</span>;
 	if (!price) return <span className="text-xs text-muted-foreground">No price data</span>;
 	const flea = describeFleaPrice({ marketPrice: price, priceLoadState: "ready" });
+	if (price.traderCurrency === "EUR")
+		return (
+			<span className="text-xs text-muted-foreground">
+				Trader value · {formatFleaPriceState(flea, { count: quantity })}
+			</span>
+		);
 	const bestTrader = (price.sellFor ?? [])
 		.filter((offer) => Number.isFinite(offer.priceRUB) && offer.priceRUB > 0)
 		.reduce<NonNullable<CurrentPrice["sellFor"]>[number] | undefined>(

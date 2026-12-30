@@ -22,9 +22,10 @@ export function bestSellOffer(
 	let best: { venue: "flea" | "trader"; traderId?: string; unit: number } | undefined = usable(price?.price)
 		? { venue: "flea", unit: price.price }
 		: undefined;
-	for (const offer of price?.sellFor ?? [])
-		if (usable(offer.priceRUB) && offer.priceRUB > (best?.unit ?? 0))
-			best = { venue: "trader", traderId: offer.traderId, unit: offer.priceRUB };
+	for (const offer of price?.sellFor ?? []) {
+		const unit = price?.traderCurrency === "EUR" ? offer.price : offer.priceRUB;
+		if (usable(unit) && unit > (best?.unit ?? 0)) best = { venue: "trader", traderId: offer.traderId, unit };
+	}
 	return best;
 }
 
@@ -38,6 +39,7 @@ export function decideSurplus(
 ): SurplusDecision {
 	if (state === "pending") return { action: "SELL", why: "Loading prices…", pending: true };
 	if (state === "error") return { action: "SELL", why: "Prices didn't load." };
+	if (price?.traderCurrency === "EUR") return { action: "SELL", why: "The flea market is unavailable during UNTAR." };
 	const reference = price?.marketReference;
 	const current = price?.price;
 	const reliable =

@@ -3,6 +3,8 @@ import test from "node:test";
 
 import type { FullQuest } from "@/types/quests";
 import {
+	readSessionModes,
+	logSessionKey,
 	aggregateQuestEvents,
 	dedupeQuestEvents,
 	filterQuestLogFiles,
@@ -346,4 +348,31 @@ test("selectionLooksLikeEftLogsFolder rejects selections without Logs or log_* p
 	];
 
 	assert.equal(selectionLooksLikeEftLogsFolder(files), false);
+});
+
+test("application session signals disambiguate modern seasonal logs and isolate archived characters", () => {
+	const name = "2026.12.27_11-00-00_1.4 push-notifications_000.log";
+	assert.equal(logSessionKey({ name }), logSessionKey({ name: name.replace("push-notifications", "application") }));
+	const sessionModes = readSessionModes("2026-12-27 11:00:00.000|1.4|Info|application|Session mode: PvpSeason");
+	const text =
+		'2026-12-27 11:01:00.000|Info|push-notifications|Got notification | ChatMessageReceived\n{"message":{"type":12,"templateId":"quest successMessageText"}}';
+	const result = parseQuestLogFiles([{ name, text, sessionModes, seasonId: "season-2" }], []);
+	assert.equal(result.totals.kordEvents, 1);
+	assert.equal(parseQuestLogFiles([{ name, text, sessionModes, seasonId: "season-1" }], []).events.length, 0);
+	assert.equal(parseQuestLogFiles([{ name, text }], []).totals.unknownEvents, 1);
+});
+
+test("a session switching characters assigns events by timestamp", () => {
+	const marker = (h: number, mode: string) => `2026-12-27 ${h}:00:00.000|1.4|Info|application|Session mode: ${mode}`;
+	const sessionModes = readSessionModes([marker(11, "Regular"), marker(12, "PvpSeason"), marker(13, "Pve")].join("\n"));
+	const text = [11, 12, 13]
+		.map(
+			(h) =>
+				`2026-12-27 ${h}:01:00.000|Info|push-notifications|Got notification | ChatMessageReceived\n{"message":{"type":12,"templateId":"quest successMessageText"}}`,
+		)
+		.join("\n");
+	const result = parseQuestLogFiles([{ name: "push-notifications_000.log", text, sessionModes }], []);
+	assert.equal(result.totals.pvpEvents, 1);
+	assert.equal(result.totals.kordEvents, 1);
+	assert.equal(result.totals.pveEvents, 1);
 });

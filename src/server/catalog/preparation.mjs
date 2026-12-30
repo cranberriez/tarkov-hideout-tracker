@@ -40,7 +40,7 @@ function memoryRepository(data) {
 }
 
 export async function loadModeData(mode, services) {
-	const [itemResult, skillsResult, stationResult, questResult, traderResult, barterResult, craftResult] =
+	const [itemResult, skillsResult, stationResult, questResult, traderResult, barterResult, craftResult, observations] =
 		await Promise.all([
 			services.itemsService.getGlobalItemList(mode),
 			services.itemsService.getGlobalSkillList(mode),
@@ -49,8 +49,10 @@ export async function loadModeData(mode, services) {
 			services.tradersService.getJsonTraders(mode),
 			services.recipesService.getBarterIndex(mode),
 			services.recipesService.getCraftIndex(mode),
+			services.getCatalogObservations(mode),
 		]);
 	const data = {
+		observations,
 		items: itemResult.data.items.map((sourceItem) => {
 			const item = { ...sourceItem };
 			delete item.marketPrice;

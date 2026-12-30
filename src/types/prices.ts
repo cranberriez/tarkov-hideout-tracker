@@ -7,6 +7,7 @@ export interface TraderSellOffer {
 }
 
 export interface CurrentPrice {
+	traderCurrency?: "EUR";
 	/** Robust minimum estimate; unstable estimates remain usable in calculations. */
 	price?: number | null;
 	referencePrice?: number | null;

@@ -156,6 +156,7 @@ export interface DerivedQuestAnyOfGroup {
 }
 
 export interface QuestItemDeriveOptions {
+	extraTaskCounts?: Record<string, number>;
 	completedQuests: Record<string, boolean>;
 	failedQuests?: Record<string, boolean>;
 	ignoredQuests: Record<string, boolean>;
@@ -476,7 +477,11 @@ function getAvailableQuestIds(
 ): Set<string> {
 	const questsById = buildQuestAvailabilityMap(quests);
 	const availableQuestIds = new Set<string>();
-	const completedCounts = buildCompletedTraderTierQuestCounts(questsById.values(), availabilityProfile.completedQuests);
+	const completedCounts = buildCompletedTraderTierQuestCounts(
+		questsById.values(),
+		availabilityProfile.completedQuests,
+		availabilityProfile.extraTaskCounts,
+	);
 
 	for (const quest of quests) {
 		if (isQuestAvailableForProfile(quest, availabilityProfile, questsById, undefined, completedCounts)) {
@@ -556,6 +561,7 @@ function createQuestItemDeriveContext(options: QuestItemDeriveOptions): QuestIte
 	const questsById = buildQuestAvailabilityMap(options.quests);
 
 	const availabilityProfile: QuestAvailabilityProfile = {
+		extraTaskCounts: options.extraTaskCounts,
 		completedQuests,
 		failedQuests,
 		playerLevel,

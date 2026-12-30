@@ -1,5 +1,23 @@
-import type { CurrentPrice } from "@/types/prices";
+import type { CurrentPrice, TraderSellOffer } from "@/types/prices";
 
+export function euroTraderPrice(price: CurrentPrice): CurrentPrice {
+	return {
+		traderCurrency: "EUR",
+		fleaStability: "unavailable",
+		sellFor: (price.sellFor ?? []).filter(
+			(o) => o.currency === "EUR" && Number.isFinite(o.price) && (o.price ?? 0) > 0,
+		),
+	};
+}
+
+export function formatTraderValue(offer: TraderSellOffer, count: number, price?: CurrentPrice | null) {
+	return price?.traderCurrency === "EUR"
+		? formatEuros((offer.price ?? 0) * count)
+		: formatRoubles(offer.priceRUB * count);
+}
+export function formatEuros(value: number) {
+	return value.toLocaleString("en-US") + " €";
+}
 export function getFleaPrice(marketPrice: CurrentPrice | null | undefined): number | null {
 	if (marketPrice?.fleaStability === "unavailable") return null;
 	return getFleaPriceEstimate(marketPrice);
@@ -54,6 +72,7 @@ export function formatCompactRoubles(value: number | null | undefined): string {
  * unavailable and estimate states used by item references.
  */
 export type FleaPriceState =
+	| { kind: "trader"; unitPrice: number }
 	| { kind: "loading" }
 	| { kind: "failed" }
 	| { kind: "missing" }
@@ -71,6 +90,10 @@ export function describeFleaPrice(item: {
 		if (item.priceLoadState === "error") return { kind: "failed" };
 		return { kind: "missing" };
 	}
+	if (marketPrice.traderCurrency === "EUR") {
+		const unitPrice = Math.max(0, ...(marketPrice.sellFor ?? []).map((o) => o.price ?? 0));
+		return unitPrice > 0 ? { kind: "trader", unitPrice } : { kind: "unavailable", label: "No trader offer" };
+	}
 	if (marketPrice.fleaStability === "unavailable") {
 		return { kind: "unavailable", label: fleaPriceStatusLabel(marketPrice) ?? "Flea unavailable" };
 	}
@@ -81,12 +104,19 @@ export function describeFleaPrice(item: {
 		: { kind: "price", unitPrice, unstable: marketPrice.fleaStability === "unstable" };
 }
 
+/** Keep compact item images clear unless there's a numeric quote. */
+export function itemPriceOverlay(state: FleaPriceState) {
+	return state.kind === "price" || state.kind === "trader" ? formatFleaPriceState(state, { compact: true }) : null;
+}
+
 /** Label for a price state; `count` multiplies the unit price for totals. */
 export function formatFleaPriceState(
 	state: FleaPriceState,
 	{ count = 1, compact = false }: { count?: number; compact?: boolean } = {},
 ): string {
 	switch (state.kind) {
+		case "trader":
+			return formatEuros(state.unitPrice * count);
 		case "loading":
 			return "Loading…";
 		case "failed":

@@ -138,6 +138,12 @@ and [controller](../src/features/quests/import/useQuestLogImportController.ts)
 own review/workflow and seen-file tracking. Keep state mutation through existing
 store actions; [user-state](user-state.md) documents import metadata and reset scope.
 
+The parser pairs application session markers with push notifications by directory,
+session filename prefix and timestamp. Seasonal imports require a timestamp in
+the selected season. Unknown completions stay out of the quest graph. The
+[trader counters](../src/lib/quests/quest-trader-completion-gates.ts) accept
+manual credit by global variable ID because logs do not identify a loyalty tier.
+
 The dialog is three steps for the active profile only: choose the logs folder,
 review the quests that would change against stored progress, then a result (or a
 gray "nothing imported" state when nothing changed). Closing resets it. Lightkeeper
@@ -147,7 +153,9 @@ quests are not synced by import.
 
 [getKappaChecklistPageData](../src/server/queries/getKappaChecklistPageData.ts)
 reads only the mode-keyed [Collector quest](../src/lib/quests/collector.ts), its give-item
-IDs, and their current prices. It must not fetch/prepare every quest. Missing items
+IDs, and their current prices. Both this direct read and [quest preparation](../src/lib/quests/quest-preparation.ts)
+apply the same missing poster hand-ins from [collector.ts](../src/lib/quests/collector.ts)
+so checklist and demand agree as provider objectives arrive. It must not fetch/prepare every quest. Missing items
 remain in the denominator; price failure must not discard available checklist
 items. The route requests the unpriced variant and loads prices in the background
 through the boundary described in [data layer](data-layer.md). Completion belongs to the independent

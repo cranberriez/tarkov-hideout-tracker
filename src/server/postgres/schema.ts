@@ -453,7 +453,40 @@ export const seasonNewsEntries = pgTable(
 	],
 );
 
+export const catalogChangeBaseline = pgTable(
+	"catalog_change_baseline",
+	{
+		mode: text("mode", { enum: modes }).notNull(),
+		bucket: integer("bucket").notNull(),
+		digest: text("digest").notNull(),
+		payload: text("payload").notNull(),
+	},
+	(table) => [primaryKey({ columns: [table.mode, table.bucket] }), modeCheck("catalog_change_baseline")],
+);
+
+export const catalogChanges = pgTable(
+	"catalog_changes",
+	{
+		id: bigint("id", { mode: "bigint" }).primaryKey().generatedAlwaysAsIdentity(),
+		mode: text("mode", { enum: modes }).notNull(),
+		detectedAt: bigint("detected_at", { mode: "number" }).notNull(),
+		kind: text("kind").notNull(),
+		entityId: text("entity_id").notNull(),
+		name: text("name").notNull(),
+		action: text("action").notNull(),
+		changes: jsonb("changes").notNull(),
+	},
+	(table) => [
+		modeCheck("catalog_changes"),
+		check("catalog_changes_action_check", sql`${table.action} in ('added','modified','removed')`),
+		index("catalog_changes_mode_id").on(table.mode, table.id.desc()),
+		index("catalog_changes_kind_id").on(table.mode, table.kind, table.id.desc()),
+	],
+);
+
 export const postgresSchema = {
+	catalogChanges,
+	catalogChangeBaseline,
 	seasonNewsEntries,
 	feedback,
 	items,

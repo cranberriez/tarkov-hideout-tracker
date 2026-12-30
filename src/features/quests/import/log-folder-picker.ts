@@ -1,11 +1,11 @@
 /**
  * Folder access for the quest log import. The File System Access picker remembers the
  * last chosen folder (per `id`), so returning users open where they left off. Drag and
- * drop and the plain directory input remain as fallbacks. Only push-notification logs
+ * drop and the plain directory input remain as fallbacks. Push-notification and session application logs
  * are collected, with `webkitRelativePath` set the way the parser expects.
  */
 
-const PUSH_NOTIFICATION_FILE = /push-notifications.*\.log$/i;
+const QUEST_LOG_FILE = /(?:push-notifications|application_\d+).*\.log$/i;
 const PICKER_ID = "eft-logs";
 
 interface DirectoryHandleLike {
@@ -34,7 +34,7 @@ async function collectFromHandle(directory: DirectoryHandleLike, prefix: string,
 		const path = `${prefix}/${name}`;
 		if (handle.kind === "directory") {
 			await collectFromHandle(handle as unknown as DirectoryHandleLike, path, files);
-		} else if (PUSH_NOTIFICATION_FILE.test(name) && handle.getFile) {
+		} else if (QUEST_LOG_FILE.test(name) && handle.getFile) {
 			files.push(withPath(await handle.getFile(), path));
 		}
 	}
@@ -75,7 +75,7 @@ async function collectFromEntry(entry: FileSystemEntry, files: File[]) {
 		for (const child of await readAllEntries((entry as FileSystemDirectoryEntry).createReader())) {
 			await collectFromEntry(child, files);
 		}
-	} else if (PUSH_NOTIFICATION_FILE.test(entry.name)) {
+	} else if (QUEST_LOG_FILE.test(entry.name)) {
 		const file = await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject));
 		files.push(withPath(file, path));
 	}

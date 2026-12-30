@@ -1,4 +1,5 @@
 import type { TarkovJsonGameMode } from "@/lib/game-mode";
+import { usesEuroTraders } from "../../lib/cfg/seasons";
 import type { PriceHistoryPoint } from "@/types/prices";
 import { boundedReadCache } from "../db/read-cache";
 import { normalizePriceHistory } from "../services/priceHistory";
@@ -37,6 +38,8 @@ export function fetchCachedJsonPriceHistory(
 	itemId: string,
 	cache?: typeof import("next/cache").unstable_cache,
 ): Promise<PriceHistoryPoint[] | null> {
+	// Check before the cache lookup so a prior season's history cannot be served.
+	if (usesEuroTraders(mode)) return Promise.resolve(null);
 	return boundedReadCache(
 		["price-history", mode, itemId],
 		() => fetchJsonPriceHistory(mode, itemId),

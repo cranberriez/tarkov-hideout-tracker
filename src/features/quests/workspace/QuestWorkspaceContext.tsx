@@ -1,6 +1,16 @@
 "use client";
 
-import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+	createContext,
+	Suspense,
+	useCallback,
+	useContext,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+	type ReactNode,
+} from "react";
 import { useParams, usePathname } from "next/navigation";
 import { SearchParamListener } from "@/components/core/SearchParamListener";
 import { useModeRoute } from "@/lib/useModeRoute";
@@ -172,6 +182,7 @@ export function QuestWorkspaceProvider({
 			faction: state.questFaction,
 			traderLoyaltyLevels: state.questTraderLoyaltyLevels,
 			fenceReputation: state.questFenceReputation,
+			extraTaskCounts: state.extraTaskCounts,
 			completedQuests: state.completedQuests,
 			failedQuests: state.failedQuests,
 			hiddenQuests: state.ignoredQuests,
@@ -203,6 +214,7 @@ export function QuestWorkspaceProvider({
 			faction: store.faction,
 			traderLoyaltyLevels: store.traderLoyaltyLevels,
 			fenceReputation: store.fenceReputation,
+			extraTaskCounts: store.extraTaskCounts,
 			completedQuests: store.completedQuests,
 			failedQuests: store.failedQuests,
 		}),
@@ -212,6 +224,7 @@ export function QuestWorkspaceProvider({
 			store.faction,
 			store.traderLoyaltyLevels,
 			store.fenceReputation,
+			store.extraTaskCounts,
 			store.completedQuests,
 			store.failedQuests,
 		],
@@ -312,9 +325,7 @@ export function QuestWorkspaceProvider({
 		(questId: string) => buildQuestHref(routeMode, questId, devQuery),
 		[routeMode, devQuery],
 	);
-	const indexHref = devQuery
-		? `${questsHref(routeMode)}?q=${encodeURIComponent(devQuery)}`
-		: questsHref(routeMode);
+	const indexHref = devQuery ? `${questsHref(routeMode)}?q=${encodeURIComponent(devQuery)}` : questsHref(routeMode);
 	const markInternalSelection = useCallback((questId: string | null) => {
 		internalSelection.current = { questId };
 	}, []);

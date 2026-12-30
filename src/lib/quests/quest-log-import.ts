@@ -144,11 +144,23 @@ export function filterIncompleteQuestImportRows(input: {
 	});
 }
 
-export function createQuestLogFileFingerprint(file: { name: string; size?: number; lastModified?: number }) {
-	return JSON.stringify({
+type LogFileMetadata = { name: string; size?: number; lastModified?: number };
+
+function fileMetadata(file: LogFileMetadata) {
+	return {
 		name: file.name,
 		size: file.size ?? null,
 		lastModified: file.lastModified ?? null,
+	};
+}
+
+export function createQuestLogFileFingerprint(file: LogFileMetadata, applicationLogs: readonly LogFileMetadata[] = []) {
+	return JSON.stringify({
+		...fileMetadata(file),
+		// Preserve existing fingerprints for sessions without companion logs.
+		applicationLogs: applicationLogs.length
+			? applicationLogs.map(fileMetadata).sort((a, b) => a.name.localeCompare(b.name))
+			: undefined,
 	});
 }
 

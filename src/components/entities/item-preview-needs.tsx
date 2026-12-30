@@ -18,6 +18,7 @@ export function ItemPreviewNeeds({ itemId }: { itemId: string }) {
 			stationLevels: state.stationLevels,
 			completedRequirements: state.completedRequirements,
 			itemCounts: state.itemCounts,
+			extraTaskCounts: state.extraTaskCounts,
 			completedQuests: state.completedQuests,
 			failedQuests: state.failedQuests,
 			ignoredQuests: state.ignoredQuests,

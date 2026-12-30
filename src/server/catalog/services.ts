@@ -1,4 +1,5 @@
 // Static imports allow Next.js to bundle the same adapters used by the CLI.
+export { getCatalogObservations } from "../services/catalog-observations";
 export * as itemsService from "../services/itemsJson";
 export * as hideoutService from "../services/hideoutJson";
 export * as questsService from "../services/questsJson";

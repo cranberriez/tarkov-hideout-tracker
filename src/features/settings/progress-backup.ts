@@ -80,9 +80,14 @@ export function parseProgressBackup(raw: string): ProgressBackup {
 		)
 	)
 		throw new Error("Backup must contain PVP, PVE, or KORD profiles.");
-	for (const entry of Object.values(profiles)) {
+	for (const [scope, entry] of Object.entries(profiles)) {
 		const profile = exact(entry, ["progress", "kappa", "skills"]);
-		const p = exact(profile.progress, Object.keys(emptyBackupProfile().progress));
+		const progress = object(profile.progress);
+		if (!Object.hasOwn(progress, "extraTaskCounts")) progress.extraTaskCounts = {};
+		const p = exact(progress, Object.keys(emptyBackupProfile().progress));
+		dictionary(p.extraTaskCounts, (v) => number(v));
+		if (scope !== "KORD:season-2" && Object.keys(object(p.extraTaskCounts)).length)
+			throw new Error("Additional tasks require an UNTAR profile.");
 		dictionary(p.stationLevels, (v) => number(v));
 		for (const key of ["completedRequirements", "completedQuests", "failedQuests", "questsWithItems"])
 			dictionary(p[key], boolean);
@@ -146,6 +151,7 @@ export const PROGRESS_LABELS: Record<keyof PlayerProgress, string> = {
 	itemCounts: "Stored items (regular / FiR)",
 	playerLevel: "Player level",
 	prestigeLevel: "Prestige level",
+	extraTaskCounts: "Additional seasonal tasks",
 	questTraderLoyaltyLevels: "Trader loyalty",
 	questFenceReputation: "Fence reputation",
 	questFaction: "Faction",

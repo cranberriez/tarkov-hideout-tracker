@@ -1,4 +1,5 @@
 import "server-only";
+import { usesEuroTraders } from "../../lib/cfg/seasons";
 
 import { resolveItemRelease } from "@/lib/utils/game-releases";
 import { compactItemLinks } from "@/lib/utils/item-images";
@@ -156,6 +157,7 @@ async function readItems(
 								.where(unique ? inArray(items.id, unique) : undefined)
 						: await baseQuery.where(unique ? inArray(items.id, unique) : undefined)
 					: [];
+			const euroOnly = usesEuroTraders(mode);
 			const output: Record<string, ItemSummary> = Object.create(null) as Record<string, ItemSummary>;
 			for (const row of rows) {
 				const firstSeenAt = row.firstSeenAt;
@@ -220,6 +222,12 @@ async function readItems(
 						"wikiLink",
 					],
 				);
+				if (euroOnly) {
+					summary.onFleaMarket = false;
+					summary.minLevelForFlea = null;
+					if (summary.buyFromTrader)
+						summary.buyFromTrader = summary.buyFromTrader.filter((offer) => offer.currency === "EUR");
+				}
 				output[row.id] = compactItemLinks(summary);
 			}
 			return { items: output, freshness: status?.sourceFreshness };

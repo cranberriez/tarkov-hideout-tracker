@@ -7,7 +7,7 @@ import { ItemImage } from "@/components/entities/item-image";
 import { formatNumber } from "@/lib/utils/format-number";
 import { useUserStore } from "@/lib/stores/useUserStore";
 import { computeNeeds } from "@/lib/utils/item-needs";
-import { describeFleaPrice, formatFleaPriceState } from "@/lib/utils/market-price";
+import { describeFleaPrice, itemPriceOverlay } from "@/lib/utils/market-price";
 
 export function CompactItemRequirements({
 	nextLevelData,
@@ -31,8 +31,7 @@ export function CompactItemRequirements({
 					if (!item) return null;
 					const norm = item.normalizedName;
 					const isCurrency = norm === "roubles" || norm === "dollars" || norm === "euros";
-					const priceState = describeFleaPrice(item);
-					const priceLabel = priceState.kind === "missing" ? null : formatFleaPriceState(priceState, { compact: true });
+					const priceLabel = itemPriceOverlay(describeFleaPrice(item));
 
 					const owned = itemCounts[req.itemId] ?? { have: 0, haveFir: 0 };
 					const globalFirRemaining = pooledFirByItem[req.itemId] ?? 0;

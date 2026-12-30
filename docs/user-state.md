@@ -146,6 +146,13 @@ and ends at the configured end. An unknown start leaves the season unavailable
 even when the previous season has ended. Date changes never activate a character
 or clear progress.
 
+[User store](../src/lib/stores/useUserStore.ts) keeps additional tasks for
+unlisted UNTAR quests in the character's `extraTaskCounts`. Quest reset clears
+them and older [backups](../src/features/settings/progress-backup.ts) default
+them to zero. [Log fingerprints](../src/lib/quests/quest-log-import.ts) include paired
+application log metadata so new session markers trigger another review. Seasonal
+fingerprints also include the season ID to isolate characters.
+
 The v26 user-store migration assigns the existing KORD character to `season-1`,
 retaining every profile field and the legacy conversion snapshot. Activation
 creates a default character only if the available season has no profile, then
