@@ -736,7 +736,7 @@ Update this document when contracts, source ownership, or cache behavior changes
 
 [The search reader](../src/server/db/search-manifest.ts) builds the existing
 [compact contract](../src/types/search.ts) directly from PostgreSQL item, quest,
-and trader projections through mode membership. It reuses the
+and trader projections through mode membership. Search quest rows carry identity and Lightkeeper eligibility only. Apply custom names and series filtering without running objective or prerequisite corrections on these rows. It reuses the
 [manifest builder](../src/lib/search/build-manifest.ts), compression, and bounded
 Next data cache. Cache keys include the PostgreSQL namespace, format version,
 the quest preparation revision (a hash of the reviewed custom, series, faction,
