@@ -19,6 +19,7 @@ import {
 	updateInventoryOptions,
 	type InventoryOptions,
 } from "./inventory-options";
+import { useInventoryTools } from "./InventoryTools";
 import { InventoryToolbar } from "./InventoryToolbar";
 
 import type { ItemSummary } from "@/types/items";
@@ -126,6 +127,14 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 			),
 		[visibleRows, splits, prices.prices, prices.states, now, grid, separate, hideSell],
 	);
+	const tools = useInventoryTools(tiles, (id) =>
+		setKeptIds((previous) => {
+			const next = new Set(previous);
+			if (id) next.delete(id);
+			else next.clear();
+			return next;
+		}),
+	);
 	const totalCount = rows.reduce((sum, row) => sum + row.fir + row.nonFir, 0);
 
 	const setCount = (itemId: string, key: "fir" | "nonFir", value: number) => {
@@ -174,6 +183,7 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 
 			{manifest.data && (
 				<InventoryToolbar
+					tools={tools.controls}
 					options={options}
 					update={update}
 					query={query}
@@ -234,6 +244,7 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 					)}
 					{grid ? (
 						<InventoryGrid
+							onRemove={tools.onRemove}
 							mode={mode}
 							tiles={tiles}
 							owned={rows}
@@ -249,15 +260,20 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 						</p>
 					) : (
 						<ul className="space-y-2">
-							{tiles.map(({ row }) => (
-								<InventoryRow
-									key={row.id}
-									row={row}
-									onSetCount={(key, value) => setCount(row.id, key, value)}
-									onOpenItem={row.item ? () => openItemDetail(row.item!) : undefined}
-									reasons={demand ? (demand.needs.get(row.id)?.reasons ?? []) : undefined}
-								/>
-							))}
+							{tiles.map((tile) => {
+								const { row } = tile;
+								return (
+									<InventoryRow
+										stackKey={tile.key}
+										onRemove={tools.onRemove ? () => tools.onRemove?.(tile) : undefined}
+										key={row.id}
+										row={row}
+										onSetCount={(key, value) => setCount(row.id, key, value)}
+										onOpenItem={row.item ? () => openItemDetail(row.item!) : undefined}
+										reasons={demand ? (demand.needs.get(row.id)?.reasons ?? []) : undefined}
+									/>
+								);
+							})}
 						</ul>
 					)}
 				</>

@@ -95,6 +95,9 @@ metadata comes from the same `/api/page-data/uploader` query as the Loot Scanner
 loads rows show no uses, and a failure shows a retry notice, never "not needed". Edits apply
 immediately as `addItemCounts` deltas and stop at zero. Zero rows stay visible for the visit. Count
 and Unit value sorts use page-local snapshots so edits and price refreshes do not reorder stacks.
+[Removal and undo](../src/features/items/inventory/inventory-removal.ts) require the same
+profile scope and inventory snapshot. Clearing includes filtered balances, while removing
+a stack only subtracts its positive copies. A later inventory edit invalidates undo.
 [Stash grid](../src/features/items/inventory/InventoryGrid.tsx) derives footprints from the same
 [grid image scale](../src/lib/utils/grid-image.ts) as the scanner. Missing tiles come from the
 [filtered checklist](../src/features/items/useChecklistItems.ts). Their totals and per-use counts

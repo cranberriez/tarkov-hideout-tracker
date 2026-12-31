@@ -19,6 +19,7 @@ import { GRID_COLUMNS, type InventoryOptions } from "./inventory-options";
 const sorts: Record<InventorySort, string> = { name: "Name", total: "Count", value: "Unit value" };
 
 export function InventoryToolbar({
+	tools,
 	options,
 	update,
 	query,
@@ -26,6 +27,7 @@ export function InventoryToolbar({
 	onSort,
 	waiting,
 }: {
+	tools: React.ReactNode;
 	options: InventoryOptions;
 	update: (patch: Partial<InventoryOptions>) => void;
 	query: string;
@@ -110,12 +112,13 @@ export function InventoryToolbar({
 					]}
 					className="whitespace-nowrap"
 				/>
+				{tools}
 				<FilterPanelButton
 					ref={trigger}
 					open={open}
 					panelId={panelId}
 					aria-label="Inventory settings"
-					className="ml-auto"
+
 					onClick={() => setOpen(!open)}
 				>
 					<Settings size={16} aria-hidden />
@@ -156,6 +159,9 @@ export function InventoryToolbar({
 									checked={options.needed}
 									onCheckedChange={(needed) => update({ needed, grid: true })}
 								/>
+								<p className="pr-1 pb-1 pl-7 text-xs font-normal text-muted-foreground">
+									This list follows your settings on the Items page. If an item is missing, check your filters there.
+								</p>
 								<FilterCheckbox
 									id={panelId + "-split"}
 									label="Separate FiR and non-FiR stacks"

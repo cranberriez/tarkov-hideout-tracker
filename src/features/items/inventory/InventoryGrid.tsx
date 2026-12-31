@@ -3,7 +3,7 @@
 import { memo, useMemo, useState, useCallback, useRef, useEffect } from "react";
 import { useUserStore } from "@/lib/stores/useUserStore";
 import { useQuery } from "@tanstack/react-query";
-import { CircleCheck, Package } from "lucide-react";
+import { CircleCheck, Package, Trash2 } from "lucide-react";
 import { itemChecklistPageQueryOptions } from "@/lib/query/page-data";
 import { itemImageUrl } from "@/lib/utils/item-images";
 import { iconCells } from "@/lib/utils/grid-image";
@@ -31,10 +31,21 @@ interface GridProps {
 	options: InventoryOptions;
 	needs?: ReadonlyMap<string, ItemNeed>;
 	prices: PriceState;
+	onRemove?: (tile: InventoryTile) => void;
 	onOpen: (item: ItemSummary) => void;
 }
 
-export function InventoryGrid({ mode, tiles: ownedTiles, owned, query, options, needs, prices, onOpen }: GridProps) {
+export function InventoryGrid({
+	mode,
+	tiles: ownedTiles,
+	owned,
+	query,
+	options,
+	needs,
+	prices,
+	onOpen,
+	onRemove,
+}: GridProps) {
 	const { needed } = options;
 	const checklist = useQuery({ ...itemChecklistPageQueryOptions(mode), enabled: needed });
 	const data = needed ? checklist.data : undefined;
@@ -93,12 +104,12 @@ export function InventoryGrid({ mode, tiles: ownedTiles, owned, query, options, 
 				</p>
 			)}
 
-			<Stash tiles={tiles} options={options} needs={needs} prices={prices} onOpen={onOpen} />
+			<Stash onRemove={onRemove} tiles={tiles} options={options} needs={needs} prices={prices} onOpen={onOpen} />
 		</>
 	);
 }
 
-function Stash({ tiles, options, needs, prices, onOpen }: Omit<GridProps, "mode" | "owned" | "query">) {
+function Stash({ tiles, options, needs, prices, onOpen, onRemove }: Omit<GridProps, "mode" | "owned" | "query">) {
 	const [activeKey, setActiveKey] = useState<string | null>(null);
 	const [mobileKey, setMobileKey] = useState<string | null>(null);
 	const trigger = useRef<HTMLButtonElement | null>(null);
@@ -110,6 +121,10 @@ function Stash({ tiles, options, needs, prices, onOpen }: Omit<GridProps, "mode"
 	}, []);
 	const select = useCallback(
 		(tile: InventoryTile, button: HTMLButtonElement) => {
+			if (onRemove) {
+				onRemove(tile);
+				return;
+			}
 			if (window.matchMedia("(min-width: 64rem)").matches) {
 				if (tile.row.item) onOpen(tile.row.item);
 			} else {
@@ -117,7 +132,7 @@ function Stash({ tiles, options, needs, prices, onOpen }: Omit<GridProps, "mode"
 				setMobileKey(tile.key);
 			}
 		},
-		[onOpen],
+		[onOpen, onRemove],
 	);
 	const active = tiles.find((tile) => tile.key === activeKey) ?? tiles[0];
 	const selected = mobileKey && tiles.find((tile) => tile.key === mobileKey);
@@ -194,6 +209,7 @@ function Stash({ tiles, options, needs, prices, onOpen }: Omit<GridProps, "mode"
 					>
 						{tiles.map((tile) => (
 							<GridTile
+								removing={!!onRemove}
 								key={tile.key}
 								tile={tile}
 								columns={columns}
@@ -210,12 +226,14 @@ function Stash({ tiles, options, needs, prices, onOpen }: Omit<GridProps, "mode"
 }
 
 const GridTile = memo(function GridTile({
+	removing,
 	tile,
 	columns,
 	markers,
 	inspect,
 	select,
 }: {
+	removing: boolean;
 	tile: InventoryTile;
 	columns: number;
 	markers: boolean;
@@ -242,7 +260,9 @@ const GridTile = memo(function GridTile({
 	return (
 		<button
 			type="button"
-			aria-label={description}
+			data-inventory-stack={tile.key}
+			disabled={removing && !stacks.some((k) => row[k] > 0)}
+			aria-label={removing ? "Remove " + description : description}
 			onPointerEnter={() => inspect(tile.key)}
 			onFocus={() => inspect(tile.key)}
 			onClick={(event) => select(tile, event.currentTarget)}
@@ -309,8 +329,20 @@ const GridTile = memo(function GridTile({
 			{/* Paint above the image and badges without changing the size of a grid track. */}
 			<span
 				aria-hidden="true"
-				className="pointer-events-none absolute inset-0 border border-border-color/70 group-hover:border-2 group-hover:border-brand group-hover:bg-brand/10 group-focus-visible:border-2 group-focus-visible:border-brand group-focus-visible:bg-brand/10"
-			/>
+				className={cn(
+					"pointer-events-none absolute inset-0 grid place-items-center border border-border-color/70",
+					removing
+						? "group-enabled:group-hover:border-2 group-enabled:group-hover:border-danger group-enabled:group-hover:bg-danger/25 group-focus-visible:border-2 group-focus-visible:border-danger group-focus-visible:bg-danger/25"
+						: "group-hover:border-2 group-hover:border-brand group-hover:bg-brand/10 group-focus-visible:border-2 group-focus-visible:border-brand group-focus-visible:bg-brand/10",
+				)}
+			>
+				{removing && stacks.some((k) => row[k] > 0) && (
+					<Trash2
+						className="hidden rounded bg-card p-1 text-danger group-hover:block group-focus-visible:block"
+						size={25}
+					/>
+				)}
+			</span>
 		</button>
 	);
 });
