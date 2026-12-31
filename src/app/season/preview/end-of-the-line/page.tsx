@@ -68,7 +68,7 @@ export default async function Page() {
 	);
 	return (
 		<main className="container mx-auto space-y-6 px-4 py-6 sm:px-6">
-			<header className="space-y-3 bg-linear-to-r from-[#352c1e] to-[#241f18] p-5 text-[#e3d1aa] sm:p-8">
+			<header className="space-y-3 bg-linear-to-r from-[var(--line-banner-start)] to-[var(--line-banner-end)] p-5 text-[var(--line-banner-ink)] sm:p-8">
 				<p className="text-xs font-medium">
 					Updated <PreviewDate date={dates[0] > preview.asOf ? dates[0] : preview.asOf} />
 				</p>

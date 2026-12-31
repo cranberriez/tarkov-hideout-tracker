@@ -249,7 +249,7 @@ export function buildFeedEntries(
 }
 
 /** Colours for group members in join order; the player's own marker keeps the theme accent. */
-export const MEMBER_COLORS = ["#5fb3f5", "#e57373", "#b39ddb", "#4dd0c4"] as const;
+export const MEMBER_COLORS = ["var(--map-member-1)", "var(--map-member-2)", "var(--map-member-3)", "var(--map-member-4)"] as const;
 
 /** Colour per member id, stable while they stay: kept colours stay, newcomers take the first free one. */
 export function assignMemberColors(ids: readonly string[], previous: Readonly<Record<string, string>>): Record<string, string> {

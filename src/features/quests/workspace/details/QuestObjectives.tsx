@@ -97,7 +97,7 @@ function QuestObjectiveDisplay({
 						className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-shadow/70"
 						style={{ backgroundColor: FIRST_QUEST_COLOR }}
 					>
-						<QuestObjectiveIcon type={objective.type} size={11} className="text-white" />
+						<QuestObjectiveIcon type={objective.type} size={11} className="text-artwork-ink" />
 					</span>
 					<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
 						{positionedMaps.map((map) => (

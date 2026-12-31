@@ -9,6 +9,7 @@
  * fill the canvas and gain columns when picks are many. Icons arrive as PNG data URIs (satori cannot
  * decode WebP).
  */
+import palette from "./share-image-palette.json";
 import type { SeasonId } from "@/lib/cfg/seasons";
 import { SITE_URL } from "@/lib/seo";
 import type { BuilderTotals } from "./modifiers/builder";
@@ -18,17 +19,9 @@ import { PREVIEW_FORMATS, PREVIEW_THEMES, type PreviewFormat } from "./share-pre
 export type PreviewModifier = { id: string; kind: "positive" | "negative"; name: string; points: number };
 type Kind = PreviewModifier["kind"];
 
-/** Hex copies of the default theme's tokens (the image renderer can't read CSS). */
-const CARD = "#0e0e10"; // --card-bg
-const BORDER = "#292929"; // --border
-const INK = "#e5e5e5"; // --foreground
-const MUTED = "rgba(229, 229, 229, 0.85)"; // foreground/85
-const TONES = {
-	// heading: --success / --danger; chip: --modifier-picked-*; tint: MODIFIER_CARD_TINT (chroma ×0.6 at
-	// 12%) pre-blended onto CARD, since satori's gradients don't fade translucent stops smoothly.
-	positive: { heading: "#4ade80", chip: "#7bd594", tint: "#1d2621" },
-	negative: { heading: "#f87171", chip: "#e77b79", tint: "#271c1d" },
-} as const;
+// Satori needs literal colors. The card tints are pre-blended over the default
+// background because translucent gradient stops render unevenly in share images.
+const { card: CARD, border: BORDER, ink: INK, muted: MUTED, tones: TONES } = palette;
 
 const PADDING = 40;
 const HEADER = 76;
@@ -134,7 +127,15 @@ function Header({ seasonId }: { seasonId: SeasonId }) {
 	);
 }
 
-function Frame({ seasonId, format, children }: { seasonId: SeasonId; format: PreviewFormat; children: React.ReactNode }) {
+function Frame({
+	seasonId,
+	format,
+	children,
+}: {
+	seasonId: SeasonId;
+	format: PreviewFormat;
+	children: React.ReactNode;
+}) {
 	const size = PREVIEW_FORMATS[format];
 	return (
 		<div
@@ -202,7 +203,7 @@ function Card({ modifier, icon, layout }: { modifier: PreviewModifier; icon?: st
 					fontSize: chipFont,
 					lineHeight: 1.2,
 					background: TONES[modifier.kind].chip,
-					color: "#000000",
+					color: palette.chipInk,
 				}}
 			>
 				{formatPoints(modifier.points)}

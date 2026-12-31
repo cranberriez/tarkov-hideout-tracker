@@ -133,7 +133,7 @@ dedicated `fir` orange, not `warning`; classified Battle Pass documents and cost
 `classified` purple. Opacity, `color-mix`, `transparent` and `currentColor` are allowed
 variations. Charts and objective groups use the chart palette; map navigation has
 extract/transit aliases. [Profile colors](../src/lib/cfg/profile-colors.ts) own the
-PVE/PVP/seasonal identity pigments. External item images and map artwork keep their pixels.
+PVE/PVP/seasonal identity pigments. External item images and map artwork keep their pixels. The [season share-image palette](../src/features/seasons/share-image-palette.json) supplies literal colors only for the image renderer, which cannot resolve CSS variables.
 
 Appearance themes (Default, Dim, Light, High contrast) are `[data-theme]` blocks that
 override base roles only; derived roles resolve on `<html>`. Light flips `highlight` to

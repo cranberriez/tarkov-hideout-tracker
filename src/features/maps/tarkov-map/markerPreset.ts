@@ -44,14 +44,14 @@ export type MarkerPreset = {
 
 /** Battle Pass document items (tarkov.dev ids) by group; each map spawns two of these. Season-specific. */
 const documents: DocumentType[] = [
-  { key: "financial", label: "Financial", item: "6a31807f17005505b70d5827", tint: "#7cc39a" },
-  { key: "project", label: "Project", item: "6a3181f178450ec91c0ea1aa", tint: "#dbb36b" },
-  { key: "blueprints", label: "Blueprints", item: "6a31824878450ec91c0ea1ae", tint: "#6fa8dc" },
-  { key: "test", label: "Test", item: "6a31828557705071410ca00e", tint: "#a78bd6" },
-  { key: "user", label: "User", item: "6a3182b72fd891345e047eef", tint: "#5fc4c0" },
-  { key: "medical", label: "Medical", item: "6a3182dc6cd8de21cf0a3a7d", tint: "#e37b6c" },
-  { key: "technical", label: "Technical", item: "6a31830dde69ceafd805afa0", tint: "#e8985a" },
-  { key: "personnel", label: "PMC personnel", item: "6a317b9692cfdcddcb02a58e", tint: "#d98fb3" },
+  { key: "financial", label: "Financial", item: "6a31807f17005505b70d5827", tint: "var(--map-document-financial)" },
+  { key: "project", label: "Project", item: "6a3181f178450ec91c0ea1aa", tint: "var(--map-document-project)" },
+  { key: "blueprints", label: "Blueprints", item: "6a31824878450ec91c0ea1ae", tint: "var(--map-document-blueprints)" },
+  { key: "test", label: "Test", item: "6a31828557705071410ca00e", tint: "var(--map-document-test)" },
+  { key: "user", label: "User", item: "6a3182b72fd891345e047eef", tint: "var(--map-document-user)" },
+  { key: "medical", label: "Medical", item: "6a3182dc6cd8de21cf0a3a7d", tint: "var(--map-document-medical)" },
+  { key: "technical", label: "Technical", item: "6a31830dde69ceafd805afa0", tint: "var(--map-document-technical)" },
+  { key: "personnel", label: "PMC personnel", item: "6a317b9692cfdcddcb02a58e", tint: "var(--map-document-personnel)" },
 ];
 
 const containerGroups: Record<string, string[]> = {

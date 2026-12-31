@@ -25,11 +25,83 @@
 	/* Neutral primitives: white overlays/borders, black scrims/shadows, dark text on bright fills. */
 	--highlight: #ffffff;
 	--shadow: #000000;
-	/* Map glyph outlines retain black ink against third-party map artwork in every theme. */
-	--map-marker-ink: #000000;
-	/* Neutral group outlines remain white against map artwork in every theme. */
-	--map-marker-outline: #ffffff;
 	--inverse: var(--background);
+	/* Map glyph outlines retain black ink against third-party map artwork in every theme. */
+	--map-marker-ink: var(--artwork-scrim);
+	/* Neutral group outlines remain white against map artwork in every theme. */
+	--map-marker-outline: var(--artwork-ink);
+
+	/* Image overlays stay legible over dark scrims independently of the page theme. */
+	--artwork-ink: #ffffff;
+	--artwork-scrim: #000000;
+
+	/* The map explorer keeps dark controls over tiles in every theme. */
+	--map-canvas: #131416;
+	--map-control: #232428;
+	--map-text: #e7e5e0;
+	--map-muted: #a09d97;
+	--map-faint: #6f6d69;
+	--map-danger: #e37b6c;
+	--map-pin-base: #111;
+	--map-pin-face: #f2f2f2;
+	--map-visited: #7cc39a;
+	--map-category: #4a4845;
+	--map-panel: #0f1011;
+	--map-sniper: #ecbe64;
+	--map-artillery: #f08c3c;
+	--map-hazard: #aa8ce6;
+
+	/* Distinct objective discs cycle in quest drawer order over map artwork. */
+	--map-quest-1: #4f9dff;
+	--map-quest-2: #b47cff;
+	--map-quest-3: #ff6fb5;
+	--map-quest-4: #26c6b0;
+	--map-quest-5: #ff8c42;
+	--map-quest-6: #7cb342;
+	--map-quest-7: #e86bf0;
+	--map-quest-8: #3bb4d8;
+	--map-quest-9: #c06c84;
+	--map-quest-10: #8b93ff;
+	--map-quest-11: #d4a373;
+	--map-quest-12: #8a9a3a;
+
+	/* Squad tracks use stable colors assigned in join order. */
+	--map-member-1: #5fb3f5;
+	--map-member-2: #e57373;
+	--map-member-3: #b39ddb;
+	--map-member-4: #4dd0c4;
+
+	/* Map document pins use muted tints to distinguish loot from quest discs. */
+	--map-document-financial: #7cc39a;
+	--map-document-project: #dbb36b;
+	--map-document-blueprints: #6fa8dc;
+	--map-document-test: #a78bd6;
+	--map-document-user: #5fc4c0;
+	--map-document-medical: #e37b6c;
+	--map-document-technical: #e8985a;
+	--map-document-personnel: #d98fb3;
+
+	/* TarCoin currency artwork remains gold with dark lettering in every theme. */
+	--tarcoin: #ffb900;
+	/* Battle Pass inventory and route diagrams pair each document color with a shape. */
+	--document-financial: #2dd4bf;
+	--document-personnel: #a3e635;
+	--document-project: #a78bfa;
+	--document-blueprints: #60a5fa;
+	--document-test: #f87171;
+	--document-user: #f97316;
+	--document-medical: #4ade80;
+	--document-technical: #facc15;
+
+	/* End of the Line key art with a fixed parchment title on a bronze gradient. */
+	--line-banner-start: #352c1e;
+	--line-banner-end: #241f18;
+	--line-banner-ink: #e3d1aa;
+
+	/* Muted modifier backgrounds retain theme hue at lower chroma and opacity. */
+	--modifier-tint-positive: oklch(from var(--success) l calc(c * 0.6) h / 0.12);
+	--modifier-tint-negative: oklch(from var(--danger) l calc(c * 0.6) h / 0.12);
+
 
 	/* Brand: navigation, selection, links and primary actions. Change this to var(--accent-alternate) to trial tan; hover derives automatically. */
 	--brand: oklch(0.8003 0.1821 151.71);
@@ -211,6 +283,9 @@
 }
 
 @theme inline {
+	--color-tarcoin: var(--tarcoin);
+	--color-artwork-ink: var(--artwork-ink);
+	--color-artwork-scrim: var(--artwork-scrim);
 	--color-untar: var(--untar);
 	--color-untar-strong: var(--untar-strong);
 	--color-untar-ink: var(--untar-ink);

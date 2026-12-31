@@ -2,15 +2,15 @@
    .map-explorer-menu for the portalled preset menu) so the dark map chrome never leaks into the site. */
 .map-explorer,
 .map-explorer-menu {
-	--me-bg: #131416;
-	--me-panel: rgb(15 16 17 / 82%);
-	--me-surface-hover: #232428;
-	--me-text: #e7e5e0;
-	--me-muted: #a09d97;
-	--me-faint: #6f6d69;
-	--me-accent: var(--brand, #cdb68b);
+	--me-bg: var(--map-canvas);
+	--me-panel: color-mix(in srgb, var(--map-panel) 82%, transparent);
+	--me-surface-hover: var(--map-control);
+	--me-text: var(--map-text);
+	--me-muted: var(--map-muted);
+	--me-faint: var(--map-faint);
+	--me-accent: var(--brand);
 	--me-accent-soft: color-mix(in oklab, var(--me-accent) 14%, transparent);
-	--me-bad: #e37b6c;
+	--me-bad: var(--map-danger);
 	--me-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
 	font: 13px/1.45 var(--font-sans), system-ui, sans-serif;
 	color: var(--me-text);
@@ -60,10 +60,10 @@
 	user-select: none;
 	background-color: var(--me-bg);
 	background-image:
-		linear-gradient(to right, rgb(255 255 255 / 5.5%) 1px, transparent 1px),
-		linear-gradient(to bottom, rgb(255 255 255 / 5.5%) 1px, transparent 1px),
-		linear-gradient(to right, rgb(255 255 255 / 2.5%) 1px, transparent 1px),
-		linear-gradient(to bottom, rgb(255 255 255 / 2.5%) 1px, transparent 1px);
+		linear-gradient(to right, color-mix(in srgb, var(--map-marker-outline) 5.5%, transparent) 1px, transparent 1px),
+		linear-gradient(to bottom, color-mix(in srgb, var(--map-marker-outline) 5.5%, transparent) 1px, transparent 1px),
+		linear-gradient(to right, color-mix(in srgb, var(--map-marker-outline) 2.5%, transparent) 1px, transparent 1px),
+		linear-gradient(to bottom, color-mix(in srgb, var(--map-marker-outline) 2.5%, transparent) 1px, transparent 1px);
 	background-size:
 		var(--major) var(--major),
 		var(--major) var(--major),
@@ -86,7 +86,7 @@
 }
 .map-explorer .map-axis {
 	position: absolute;
-	background: rgb(205 182 139 / 12%);
+	background: color-mix(in srgb, var(--accent-alternate) 12%, transparent);
 	pointer-events: none;
 }
 .map-explorer .map-axis.x {
@@ -313,7 +313,7 @@
 	width: 22px;
 	height: 22px;
 	flex-shrink: 0;
-	filter: drop-shadow(0 1px 2px rgb(0 0 0 / 85%));
+	filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--map-marker-ink) 85%, transparent));
 }
 .map-explorer .overlay-marker.spawns {
 	transform: translate(-7px, -50%);
@@ -358,8 +358,8 @@
 	box-sizing: border-box;
 	border: 2px solid var(--tint);
 	/* A tinted disc lifts the (dark grey) item art off the map; the dark halo keeps the ring readable on light tiles. */
-	background: color-mix(in srgb, var(--tint) 22%, #111);
-	box-shadow: 0 0 0 1px rgb(0 0 0 / 60%), 0 1px 3px rgb(0 0 0 / 70%);
+	background: color-mix(in srgb, var(--tint) 22%, var(--map-pin-base));
+	box-shadow: 0 0 0 1px color-mix(in srgb, var(--map-marker-ink) 60%, transparent), 0 1px 3px color-mix(in srgb, var(--map-marker-ink) 70%, transparent);
 }
 .map-explorer .document-icon img {
 	position: absolute;
@@ -370,7 +370,7 @@
 	max-width: none;
 	transform: translate(-50%, -50%);
 	object-fit: contain;
-	filter: brightness(1.25) drop-shadow(0 1px 2px rgb(0 0 0 / 85%));
+	filter: brightness(1.25) drop-shadow(0 1px 2px color-mix(in srgb, var(--map-marker-ink) 85%, transparent));
 }
 .map-explorer .overlay-marker.selected .document-icon {
 	outline: 1.5px solid var(--me-accent);
@@ -387,8 +387,8 @@
 	border-radius: 50%;
 	background:
 		center / 9px 9px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23161616'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h1.5A1.5 1.5 0 0 1 20 11.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 20.5v-9A1.5 1.5 0 0 1 5.5 10zm2.5 0h5V7a2.5 2.5 0 0 0-5 0z'/%3E%3C/svg%3E"),
-		#f2f2f2;
-	box-shadow: 0 0 0 1px rgb(0 0 0 / 70%);
+		var(--map-pin-face);
+	box-shadow: 0 0 0 1px color-mix(in srgb, var(--map-marker-ink) 70%, transparent);
 	z-index: 1;
 }
 /* Blueprint art is a wide sheet, so it needs less height than the other documents to read the same size. */
@@ -401,7 +401,7 @@
 .map-explorer .overlay-marker.loose img {
 	width: 10px;
 	height: 10px;
-	filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 3px rgb(0 0 0 / 90%));
+	filter: drop-shadow(0 0 1px var(--map-marker-ink)) drop-shadow(0 1px 3px color-mix(in srgb, var(--map-marker-ink) 90%, transparent));
 }
 .map-explorer .overlay-marker.loose.valuable {
 	transform: translate(-9px, -50%);
@@ -429,8 +429,8 @@
 	font-weight: 500;
 	color: var(--me-muted);
 	text-shadow:
-		0 0 3px #000,
-		0 1px 2px #000;
+		0 0 3px var(--map-marker-ink),
+		0 1px 2px var(--map-marker-ink);
 	pointer-events: none;
 }
 .map-explorer .overlay-layer {
@@ -456,23 +456,23 @@
 	transform: scale(var(--s));
 }
 .map-explorer .zone {
-	fill: rgb(227 123 108 / 14%);
-	stroke: rgb(227 123 108 / 70%);
+	fill: color-mix(in srgb, var(--map-danger) 14%, transparent);
+	stroke: color-mix(in srgb, var(--map-danger) 70%, transparent);
 	stroke-width: 1.5;
 	stroke-dasharray: 5 4;
 	vector-effect: non-scaling-stroke;
 }
 .map-explorer .zone.hazards.sniper {
-	fill: rgb(236 190 100 / 12%);
-	stroke: rgb(236 190 100 / 70%);
+	fill: color-mix(in srgb, var(--map-sniper) 12%, transparent);
+	stroke: color-mix(in srgb, var(--map-sniper) 70%, transparent);
 }
 .map-explorer .zone.hazards.artillery {
-	fill: rgb(240 140 60 / 14%);
-	stroke: rgb(240 140 60 / 75%);
+	fill: color-mix(in srgb, var(--map-artillery) 14%, transparent);
+	stroke: color-mix(in srgb, var(--map-artillery) 75%, transparent);
 }
 .map-explorer .zone.hazards.other {
-	fill: rgb(170 140 230 / 12%);
-	stroke: rgb(170 140 230 / 65%);
+	fill: color-mix(in srgb, var(--map-hazard) 12%, transparent);
+	stroke: color-mix(in srgb, var(--map-hazard) 65%, transparent);
 }
 .map-explorer .zone.other-floor {
 	opacity: 0.35;
@@ -492,7 +492,7 @@
 	height: 0;
 	border-left: 4px solid transparent;
 	border-right: 4px solid transparent;
-	filter: drop-shadow(0 1px 1px rgb(0 0 0 / 85%));
+	filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--map-marker-ink) 85%, transparent));
 	pointer-events: none;
 }
 .map-explorer .overlay-marker.above .floor-caret {
@@ -508,7 +508,7 @@
 	display: none;
 	padding: 1px 6px;
 	border-radius: 4px;
-	background: rgb(15 16 17 / 88%);
+	background: color-mix(in srgb, var(--map-panel) 88%, transparent);
 	text-shadow: none;
 }
 .map-explorer .overlay-marker:hover .overlay-hover {
@@ -523,8 +523,8 @@
 	white-space: nowrap;
 	color: var(--me-text);
 	text-shadow:
-		0 0 3px #000,
-		0 1px 2px #000;
+		0 0 3px var(--map-marker-ink),
+		0 1px 2px var(--map-marker-ink);
 	pointer-events: none;
 }
 .map-explorer .overlay-marker.selected img:not(.document-icon img) {
@@ -729,8 +729,8 @@
 	flex-direction: column;
 	padding: 4px;
 	border-radius: 8px;
-	background: rgb(35 36 40 / 96%);
-	box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
+	background: color-mix(in srgb, var(--map-control) 96%, transparent);
+	box-shadow: 0 8px 24px color-mix(in srgb, var(--map-marker-ink) 40%, transparent);
 }
 .map-explorer-menu button {
 	height: 28px;
@@ -822,7 +822,7 @@
 	position: relative;
 	padding: 0;
 	gap: 0;
-	border: 1px solid rgb(255 255 255 / 14%);
+	border: 1px solid color-mix(in srgb, var(--map-marker-outline) 14%, transparent);
 	overflow: visible;
 }
 .map-explorer .marker-card.has-photo .marker-card-photo {
@@ -831,7 +831,7 @@
 	width: calc(100% + 4px);
 	max-width: none;
 	border-radius: 11px;
-	box-shadow: 0 2px 8px rgb(0 0 0 / 55%);
+	box-shadow: 0 2px 8px color-mix(in srgb, var(--map-marker-ink) 55%, transparent);
 }
 .map-explorer .marker-card.has-photo .marker-card-head,
 .map-explorer .marker-card.has-photo > .marker-card-sub {
@@ -839,18 +839,18 @@
 	left: 0;
 	right: 0;
 	padding: 10px 12px;
-	color: #fff;
-	text-shadow: 0 1px 3px #000;
+	color: var(--map-marker-outline);
+	text-shadow: 0 1px 3px var(--map-marker-ink);
 }
 .map-explorer .marker-card.has-photo .marker-card-head {
 	top: 0;
 	border-radius: 10px 10px 0 0;
-	background: linear-gradient(rgb(0 0 0 / 70%), transparent);
+	background: linear-gradient(color-mix(in srgb, var(--map-marker-ink) 70%, transparent), transparent);
 }
 .map-explorer .marker-card.has-photo > .marker-card-sub {
 	bottom: 0;
 	border-radius: 0 0 10px 10px;
-	background: linear-gradient(transparent, rgb(0 0 0 / 75%));
+	background: linear-gradient(transparent, color-mix(in srgb, var(--map-marker-ink) 75%, transparent));
 }
 .map-explorer .marker-card-photo {
 	width: 100%;
@@ -939,7 +939,7 @@
 	bottom: -2px;
 	padding: 0 3px;
 	border-radius: 6px;
-	background: rgb(15 16 17 / 90%);
+	background: color-mix(in srgb, var(--map-panel) 90%, transparent);
 	font-size: 10px;
 	line-height: 13px;
 }
@@ -1019,7 +1019,7 @@ body.map-explorer-active [data-main-nav] {
 	display: flex;
 	flex-direction: column;
 	width: var(--quest-drawer-w);
-	background: rgb(15 16 17 / 92%);
+	background: color-mix(in srgb, var(--map-panel) 92%, transparent);
 	backdrop-filter: blur(10px);
 }
 .map-explorer .quest-drawer-head {
@@ -1246,7 +1246,7 @@ body.map-explorer-active [data-main-nav] {
 	color: var(--me-muted);
 }
 .map-explorer .quest-objective-visit[aria-pressed="true"] {
-	color: #7cc39a;
+	color: var(--map-visited);
 }
 .map-explorer .quest-objective-visit:hover {
 	color: var(--me-accent);
@@ -1275,8 +1275,8 @@ body.map-explorer-active [data-main-nav] {
 	border-radius: 50%;
 	background: var(--quest-color);
 	box-shadow:
-		0 0 0 1.5px rgb(15 16 17 / 85%),
-		0 1px 3px rgb(0 0 0 / 70%);
+		0 0 0 1.5px color-mix(in srgb, var(--map-panel) 85%, transparent),
+		0 1px 3px color-mix(in srgb, var(--map-marker-ink) 70%, transparent);
 }
 .map-explorer .layer-row .quest-glyph {
 	width: 18px;
@@ -1285,7 +1285,7 @@ body.map-explorer-active [data-main-nav] {
 .map-explorer .overlay-marker.selected .quest-glyph {
 	box-shadow:
 		0 0 0 2px var(--me-text),
-		0 1px 3px rgb(0 0 0 / 70%);
+		0 1px 3px color-mix(in srgb, var(--map-marker-ink) 70%, transparent);
 }
 /* The quest's marker colour as a short rounded bar at the row's left. */
 .map-explorer .quest-row {
@@ -1314,7 +1314,7 @@ body.map-explorer-active [data-main-nav] {
 	gap: 4px;
 	padding: 3px 8px;
 	border-radius: 12px;
-	background: rgb(255 255 255 / 5%);
+	background: color-mix(in srgb, var(--map-marker-outline) 5%, transparent);
 	color: var(--me-muted);
 	font-size: 11px;
 }
@@ -1412,7 +1412,7 @@ body.map-explorer-active [data-main-nav] {
 	box-shadow:
 		0 0 0 2px var(--me-bg),
 		0 0 0 calc(3px + var(--fresh) * 7px) color-mix(in srgb, var(--me-accent) calc(var(--fresh) * 22%), transparent),
-		0 2px 10px rgb(0 0 0 / 50%);
+		0 2px 10px color-mix(in srgb, var(--map-marker-ink) 50%, transparent);
 }
 .map-explorer .player-track .marker.newest::after {
 	content: "";
@@ -1441,7 +1441,7 @@ body.map-explorer-active [data-main-nav] {
 	background: var(--player);
 	box-shadow:
 		0 0 0 2px var(--me-bg),
-		0 2px 10px rgb(0 0 0 / 50%);
+		0 2px 10px color-mix(in srgb, var(--map-marker-ink) 50%, transparent);
 }
 .map-explorer .player-track.peer .marker.newest::after {
 	content: none;

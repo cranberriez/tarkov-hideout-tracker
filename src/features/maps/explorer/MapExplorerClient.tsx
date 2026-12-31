@@ -20,7 +20,7 @@ const LazyMapExplorer = dynamic(
 	{
 		ssr: false,
 		loading: () => (
-			<main className="flex flex-1 items-center justify-center bg-[#131416] text-sm text-muted-foreground">
+			<main className="flex flex-1 items-center justify-center bg-[var(--map-canvas)] text-[color:var(--map-muted)] text-sm">
 				Loading map…
 			</main>
 		),

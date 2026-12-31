@@ -1,0 +1,22 @@
+{
+	"card": "#0e0e10",
+	"border": "#292929",
+	"ink": "#e5e5e5",
+	"muted": "rgba(229, 229, 229, 0.85)",
+	"chipInk": "#000000",
+	"tones": {
+		"positive": {
+			"heading": "#4ade80",
+			"chip": "#7bd594",
+			"tint": "#1d2621"
+		},
+		"negative": {
+			"heading": "#f87171",
+			"chip": "#e77b79",
+			"tint": "#271c1d"
+		}
+	},
+	"kordSurface": "#0b1715",
+	"untarAccent": "#3d8fe0",
+	"untarSurface": "#141c24"
+}

@@ -38,7 +38,7 @@ export function CurrencyComparison({ funding, savedCents }: { funding: Compariso
 							title={`${usd(pack.cents)} each = ${usd(pack.subtotalCents)}`}
 						>
 							{pack.count} × {pack.tarCoins.toLocaleString()} <TarCoin />
-							{pack.special && <span className="text-amber-300"> once</span>}
+							{pack.special && <span className="text-warning"> once</span>}
 							<span className="text-muted-foreground"> · {usd(pack.subtotalCents)}</span>
 						</li>
 					))}

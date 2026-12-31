@@ -64,7 +64,7 @@ function MapTile({ map, selected }: { map: string; selected: ReadonlySet<string>
 					className="-z-10 object-cover"
 				/>
 			)}
-			<h3 className="bg-gradient-to-b from-black/70 to-transparent px-2.5 pt-2 pb-5 text-sm font-semibold text-white">
+			<h3 className="bg-gradient-to-b from-artwork-scrim/70 to-transparent px-2.5 pt-2 pb-5 text-sm font-semibold text-artwork-ink">
 				{explorerMap ? (
 					<Link
 						href={mapExplorerHref(mode, explorerMap.key, "documents")}
@@ -86,13 +86,13 @@ function MapTile({ map, selected }: { map: string; selected: ReadonlySet<string>
 			</h3>
 			<ul
 				aria-label={`${map} documents`}
-				className="flex flex-col gap-1 bg-gradient-to-t from-black/80 via-black/50 to-transparent px-2 pt-8 pb-2"
+				className="flex flex-col gap-1 bg-gradient-to-t from-artwork-scrim/80 via-artwork-scrim/50 to-transparent px-2 pt-8 pb-2"
 			>
 				{docs.map((doc) => (
 					<li
 						key={doc.key}
 						title={documentDisplayName(doc.name)}
-						className="flex w-full max-w-[120px] min-w-0 items-center gap-1.5 rounded-md bg-black/55 py-0.5 pr-2 pl-0.5 text-xs font-medium text-white backdrop-blur-sm"
+						className="flex w-full max-w-[120px] min-w-0 items-center gap-1.5 rounded-md bg-artwork-scrim/55 py-0.5 pr-2 pl-0.5 text-xs font-medium text-artwork-ink backdrop-blur-sm"
 						style={selectedRing(selected.has(doc.key), documentMarks[doc.key]?.color)}
 					>
 						<LocationsDocumentArtwork doc={doc} className="size-8 shrink-0" />

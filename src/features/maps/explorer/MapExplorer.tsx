@@ -77,7 +77,7 @@ const explorerAssets: MapAssets = { ...webAssets, item: (id) => standardItemImag
 /** Legend rows of the quest layer show the objective type's icon on a neutral disc. */
 const legendGlyph = (layer: string, group: string) =>
 	layer === QUEST_LAYER ? (
-		<QuestMarkerGlyph type={CATEGORY_TYPES[group as keyof typeof CATEGORY_TYPES] ?? "other"} color="#4a4845" />
+		<QuestMarkerGlyph type={CATEGORY_TYPES[group as keyof typeof CATEGORY_TYPES] ?? "other"} color="var(--map-category)" />
 	) : undefined;
 
 /**

@@ -1,3 +1,4 @@
+import palette from "./share-image-palette.json";
 import type { Metadata } from "next";
 import { PROFILE_BASE_COLORS } from "@/lib/cfg/profile-colors";
 import { seasonPath, type SeasonId } from "@/lib/cfg/seasons";
@@ -37,8 +38,20 @@ export const PREVIEW_THEMES: Record<
 	SeasonId,
 	{ chipLabel: string; first: string; second: string; accent: string; surface: string }
 > = {
-	"season-1": { chipLabel: "Season 1", first: "KORD", second: "BREACH", accent: PROFILE_BASE_COLORS.KORD, surface: "#0b1715" },
-	"season-2": { chipLabel: "Season 2", first: "UNTAR", second: "CONTROL", accent: "#3d8fe0", surface: "#141c24" },
+	"season-1": {
+		chipLabel: "Season 1",
+		first: "KORD",
+		second: "BREACH",
+		accent: PROFILE_BASE_COLORS.KORD,
+		surface: palette.kordSurface,
+	},
+	"season-2": {
+		chipLabel: "Season 2",
+		first: "UNTAR",
+		second: "CONTROL",
+		accent: palette.untarAccent,
+		surface: palette.untarSurface,
+	},
 };
 
 export const isPreviewSeason = (value: string): value is SeasonId => Object.hasOwn(PREVIEW_THEMES, value);

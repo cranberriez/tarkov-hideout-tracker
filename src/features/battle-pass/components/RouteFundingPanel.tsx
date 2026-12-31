@@ -134,7 +134,7 @@ export function RouteFundingPanel() {
 									{TARCOIN_PACKS.map((pack, index) => (
 										<li key={index}>
 											{pack.tarCoins.toLocaleString()} <TarCoin /> for {usd(pack.cents)}
-											{pack.special && <span className="text-amber-300"> (once only)</span>}
+											{pack.special && <span className="text-warning"> (once only)</span>}
 										</li>
 									))}
 								</ul>

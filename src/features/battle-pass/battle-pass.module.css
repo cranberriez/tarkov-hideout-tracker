@@ -384,7 +384,7 @@
 	align-items: center;
 	gap: 3px;
 	/* Shadows the number and the clipped mark together, without a backing box. */
-	filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.95));
+	filter: drop-shadow(0 1px 1.5px color-mix(in srgb, var(--artwork-scrim) 95%, transparent));
 	font-size: 15px;
 	font-weight: 700;
 	line-height: 18px;

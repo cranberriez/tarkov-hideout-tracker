@@ -7,18 +7,18 @@ import { QuestObjectiveIcon } from "../../../quests/objectives/QuestObjectiveIco
  * status meaning.
  */
 const QUEST_COLORS = [
-	"#4f9dff", // blue
-	"#b47cff", // violet
-	"#ff6fb5", // pink
-	"#26c6b0", // teal
-	"#ff8c42", // orange
-	"#7cb342", // lime
-	"#e86bf0", // magenta
-	"#3bb4d8", // cyan
-	"#c06c84", // dusty rose
-	"#8b93ff", // periwinkle
-	"#d4a373", // tan
-	"#8a9a3a", // olive
+	"var(--map-quest-1)", // blue
+	"var(--map-quest-2)", // violet
+	"var(--map-quest-3)", // pink
+	"var(--map-quest-4)", // teal
+	"var(--map-quest-5)", // orange
+	"var(--map-quest-6)", // lime
+	"var(--map-quest-7)", // magenta
+	"var(--map-quest-8)", // cyan
+	"var(--map-quest-9)", // dusty rose
+	"var(--map-quest-10)", // periwinkle
+	"var(--map-quest-11)", // tan
+	"var(--map-quest-12)", // olive
 ];
 
 /** The colour of a quest shown alone. */
@@ -37,7 +37,7 @@ export function QuestMarkerGlyph({ type, color, className }: { type: string; col
 			style={{ "--quest-color": color } as CSSProperties}
 			aria-hidden="true"
 		>
-			<QuestObjectiveIcon type={type} size={11} className="text-white" />
+			<QuestObjectiveIcon type={type} size={11} className="text-artwork-ink" />
 		</span>
 	);
 }

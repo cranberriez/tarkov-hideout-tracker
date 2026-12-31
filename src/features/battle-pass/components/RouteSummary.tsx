@@ -210,7 +210,7 @@ export function RouteSummary() {
 							</span>
 						</dd>
 					</div>
-					<div className="flex flex-col gap-3 rounded-lg bg-amber-400/[0.06] p-3">
+					<div className="flex flex-col gap-3 rounded-lg bg-tarcoin/[0.06] p-3">
 						<dt className="text-xs text-muted-foreground">TarCoins left over</dt>
 						<dd className={cn("mt-auto", syncValue)}>
 							<span className="flex items-center text-2xl font-semibold leading-none tabular-nums">

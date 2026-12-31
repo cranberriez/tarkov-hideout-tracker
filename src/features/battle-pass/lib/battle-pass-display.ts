@@ -32,14 +32,14 @@ export const CLASSIFIED_DOCUMENT = {
 };
 
 export const documentMarks: Record<string, { color: string; shape: string }> = {
-	financial: { color: "#2dd4bf", shape: "circle" },
-	personnel: { color: "#a3e635", shape: "triangle" },
-	project: { color: "#a78bfa", shape: "square" },
-	blueprints: { color: "#60a5fa", shape: "diamond" },
-	test: { color: "#f87171", shape: "octagon" },
-	user: { color: "#f97316", shape: "pentagon" },
-	medical: { color: "#4ade80", shape: "cross" },
-	technical: { color: "#facc15", shape: "hexagon" },
+	financial: { color: "var(--document-financial)", shape: "circle" },
+	personnel: { color: "var(--document-personnel)", shape: "triangle" },
+	project: { color: "var(--document-project)", shape: "square" },
+	blueprints: { color: "var(--document-blueprints)", shape: "diamond" },
+	test: { color: "var(--document-test)", shape: "octagon" },
+	user: { color: "var(--document-user)", shape: "pentagon" },
+	medical: { color: "var(--document-medical)", shape: "cross" },
+	technical: { color: "var(--document-technical)", shape: "hexagon" },
 	classified: { color: "var(--classified)", shape: "star" },
 };
 
