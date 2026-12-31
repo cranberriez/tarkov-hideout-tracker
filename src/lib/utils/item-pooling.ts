@@ -1,4 +1,4 @@
-import type { Station } from "@/types/hideout";
+import type { ItemRequirement, Station } from "@/types/hideout";
 
 export interface PooledItem {
 	id: string;
@@ -9,7 +9,7 @@ export interface PooledItem {
 	isQuest: boolean;
 }
 
-interface PoolingOptions {
+export interface PoolingOptions {
 	stations: Station[];
 	stationLevels: Record<string, number>;
 	hiddenStations: Record<string, boolean>;
@@ -20,17 +20,10 @@ interface PoolingOptions {
 	goalCaps?: Readonly<Record<string, number>>;
 }
 
-export function poolItems({
-	stations,
-	stationLevels,
-	hiddenStations,
-	showHidden,
-	viewMode,
-	completedRequirements,
-	goalCaps,
-}: PoolingOptions): PooledItem[] {
-	const itemMap = new Map<string, PooledItem>();
-
+export function forEachStationRequirement(
+	{ stations, stationLevels, hiddenStations, showHidden, viewMode, completedRequirements, goalCaps }: PoolingOptions,
+	onRequirement: (station: Station, level: number, requirement: ItemRequirement) => void,
+) {
 	stations.forEach((station) => {
 		const isHidden = !!hiddenStations[station.id] || !!hiddenStations[station.normalizedName];
 
@@ -59,36 +52,31 @@ export function poolItems({
 				if (completedRequirements[req.id]) {
 					return;
 				}
-				const existing = itemMap.get(req.itemId) ?? {
-					id: req.itemId,
-					count: 0,
-					firCount: 0,
-					isTool: false,
-					isHideout: true,
-					isQuest: false,
-				};
-
-				// For now we sum everything. If it is a tool, it's still "required".
-				// If it's a tool, it might not be consumed, but you still need it.
-				// The aggregation logic for tools is tricky: if you need a wrench for level 1 and level 2,
-				// you only need 1 wrench total, not 2.
-				// BUT, implementing "max needed at once" logic for tools is complex across stations.
-				// For now, we will sum them as requested, but mark them.
-
-				itemMap.set(req.itemId, {
-					...existing,
-					count: existing.count + req.count,
-					firCount: existing.firCount + (req.isFir ? req.count : 0),
-					isTool: existing.isTool || req.isTool,
-				});
+				onRequirement(station, levelData.level, req);
 			});
 		});
 	});
+}
 
-	const result: PooledItem[] = [];
-	itemMap.forEach((val) => {
-		result.push(val);
+export function poolItems(options: PoolingOptions): PooledItem[] {
+	const itemMap = new Map<string, PooledItem>();
+	forEachStationRequirement(options, (_station, _level, req) => {
+		const existing = itemMap.get(req.itemId) ?? {
+			id: req.itemId,
+			count: 0,
+			firCount: 0,
+			isTool: false,
+			isHideout: true,
+			isQuest: false,
+		};
+
+		// Checklist totals include each tool requirement.
+		itemMap.set(req.itemId, {
+			...existing,
+			count: existing.count + req.count,
+			firCount: existing.firCount + (req.isFir ? req.count : 0),
+			isTool: existing.isTool || req.isTool,
+		});
 	});
-
-	return result;
+	return [...itemMap.values()];
 }

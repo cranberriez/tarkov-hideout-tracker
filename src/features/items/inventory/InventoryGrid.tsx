@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState, useCallback, useRef, useEffect } from "react";
 import { useUserStore } from "@/lib/stores/useUserStore";
 import { useQuery } from "@tanstack/react-query";
 import { CircleCheck, Package } from "lucide-react";
@@ -15,25 +15,27 @@ import { decideSurplus, type ItemAction } from "../../uploader/decision-model";
 import { useChecklistItems } from "../useChecklistItems";
 import { useItemPrices } from "../useItemPrices";
 import type { PriceState } from "../deferred-prices";
-import { missingChecklistRows, type InventoryRow, type InventorySplit } from "./inventory-model";
+import { missingChecklistRows, type InventoryRow, inventoryTiles, type InventoryTile } from "./inventory-model";
+
+import type { ItemNeed } from "../demand/item-demand-model";
+import type { InventoryOptions } from "./inventory-options";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { InventoryInspector } from "./InventoryInspector";
+import { formatNumber } from "@/lib/utils/format-number";
 
 interface GridProps {
 	mode: TarkovJsonGameMode;
-	rows: InventoryRow[];
+	tiles: InventoryTile[];
 	owned: InventoryRow[];
 	query: string;
-	markers: boolean;
-	needed: boolean;
-	splits: Map<string, InventorySplit> | null;
+	options: InventoryOptions;
+	needs?: ReadonlyMap<string, ItemNeed>;
 	prices: PriceState;
-	now: number;
 	onOpen: (item: ItemSummary) => void;
 }
 
-const labels = { KEEP: "Keep", SELL: "Sell", HOLD: "Wait" };
-const actions = Object.keys(labels) as ItemAction[];
-
-export function InventoryGrid({ mode, rows, owned, query, markers, needed, splits, prices, now, onOpen }: GridProps) {
+export function InventoryGrid({ mode, tiles: ownedTiles, owned, query, options, needs, prices, onOpen }: GridProps) {
+	const { needed } = options;
 	const checklist = useQuery({ ...itemChecklistPageQueryOptions(mode), enabled: needed });
 	const data = needed ? checklist.data : undefined;
 	const hideCheap = useUserStore((state) => state.hideCheap);
@@ -57,8 +59,10 @@ export function InventoryGrid({ mode, rows, owned, query, markers, needed, split
 		sort: { key: "alphabetic", direction: "asc" },
 	});
 	const missing = missingChecklistRows(owned, sourceItems, query);
-	const tiles = [...rows, ...missing];
-
+	const tiles = [
+		...ownedTiles,
+		...missing.flatMap((row) => inventoryTiles(row, undefined, decideSurplus(undefined, undefined, 0), false, false)),
+	];
 	return (
 		<>
 			{needed && checklist.isPending && <p role="status">Loading checklist…</p>}
@@ -88,159 +92,162 @@ export function InventoryGrid({ mode, rows, owned, query, markers, needed, split
 					No matching items
 				</p>
 			)}
-			<Stash
-				tiles={tiles}
-				needed={needed}
-				markers={markers}
-				splits={splits}
-				prices={prices}
-				now={now}
-				onOpen={onOpen}
-			/>
+
+			<Stash tiles={tiles} options={options} needs={needs} prices={prices} onOpen={onOpen} />
 		</>
 	);
 }
 
-function Stash({
-	tiles,
-	needed,
-	markers,
-	splits,
-	prices,
-	now,
-	onOpen,
-}: Omit<GridProps, "mode" | "owned" | "rows" | "query"> & { tiles: InventoryRow[] }) {
-	const [activeId, setActiveId] = useState<string | null>(null);
-	const active = tiles.find((row) => row.id === activeId) ?? tiles[0];
-	function advice(row: InventoryRow) {
-		const split = splits?.get(row.id);
-		if (!split || !markers) return [];
-		const surplus = decideSurplus(prices.prices[row.id], prices.states[row.id], now);
-		const entries: { action: ItemAction; fir: number; other: number; why?: string }[] = [];
-		if (split.fir.keep || split.nonFir.keep)
-			entries.push({ action: "KEEP", fir: split.fir.keep, other: split.nonFir.keep });
-		if (split.fir.surplus || split.nonFir.surplus)
-			entries.push({ action: surplus.action, fir: split.fir.surplus, other: split.nonFir.surplus, why: surplus.why });
-		return entries;
-	}
+function Stash({ tiles, options, needs, prices, onOpen }: Omit<GridProps, "mode" | "owned" | "query">) {
+	const [activeKey, setActiveKey] = useState<string | null>(null);
+	const [mobileKey, setMobileKey] = useState<string | null>(null);
+	const trigger = useRef<HTMLButtonElement | null>(null);
+	useEffect(() => {
+		const desktop = window.matchMedia("(min-width: 64rem)");
+		const closePreview = () => setMobileKey(null);
+		desktop.addEventListener("change", closePreview);
+		return () => desktop.removeEventListener("change", closePreview);
+	}, []);
+	const select = useCallback(
+		(tile: InventoryTile, button: HTMLButtonElement) => {
+			if (window.matchMedia("(min-width: 64rem)").matches) {
+				if (tile.row.item) onOpen(tile.row.item);
+			} else {
+				trigger.current = button;
+				setMobileKey(tile.key);
+			}
+		},
+		[onOpen],
+	);
+	const active = tiles.find((tile) => tile.key === activeKey) ?? tiles[0];
+	const selected = mobileKey && tiles.find((tile) => tile.key === mobileKey);
+	if (!active) return null;
+	const { columns, markers } = options;
+	const cell = 100 / columns + "cqw";
+	// Give wider stashes more space, keeping the inspector between 16 and 24 rem.
+	const panelWidth = { 8: 384, 10: 320, 12: 272 }[columns];
+	const inspector = (tile: InventoryTile) => (
+		<InventoryInspector key={tile.key} tile={tile} need={needs?.get(tile.row.id)} price={prices.prices[tile.row.id]} />
+	);
 	return (
-		active && (
-			<div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
-				<aside className="self-start rounded border border-border-color bg-secondary/20 p-4 text-xs lg:sticky lg:top-20 lg:col-start-2 lg:row-start-1">
-					<div className="flex flex-wrap gap-3 text-muted-foreground">
-						<span className="flex items-center gap-1 text-fir">
-							<CircleCheck size={14} />
-							FiR
-						</span>
-						<span className="flex items-center gap-1">
-							<Package size={14} />
-							Non-FiR
-						</span>
-					</div>
-					{markers && (
-						<div className="mt-3 flex gap-3">
-							{actions.map((action) => {
-								const { Icon, ink } = decisionAppearance[action];
-								return (
-									<span key={action} className={cn("inline-flex items-center gap-1", ink)}>
-										<Icon size={14} />
-										{labels[action]}
-									</span>
-								);
-							})}
-						</div>
-					)}
-					{needed && (
-						<p className="mt-3 text-muted-foreground">
-							Faded items follow your Items filters. Grouped alternatives are excluded.
-						</p>
-					)}
-					<div className="mt-4 space-y-2 border-t border-border-color pt-3">
-						<p className="break-words text-sm font-semibold">{active.item?.name ?? "Unknown item · " + active.id}</p>
-						<p>
-							FiR {active.fir} · Non-FiR {active.nonFir}
-						</p>
-						{active.checklist && (
-							<p>
-								Need {active.checklist.count} · {active.checklist.firCount} FiR
-							</p>
-						)}
-						{advice(active).map(({ action, fir, other, why }) => (
-							<div key={action}>
-								<p className={decisionAppearance[action].ink}>
-									{labels[action]} · {fir} FiR · {other} non-FiR
-								</p>
-								{why && <p className="mt-1 text-muted-foreground">{why}</p>}
+		<div
+			className="mx-auto grid gap-4 lg:grid-cols-[minmax(0,1fr)_clamp(16rem,calc(100%_-_var(--stash)),var(--inspector))]"
+			style={
+				{
+					"--inspector": panelWidth + "px",
+					"--stash": columns * 64 + 16 + "px",
+					maxWidth: columns * 88 + panelWidth + 16,
+				} as React.CSSProperties
+			}
+		>
+			<div
+				key={active.key}
+				className="hidden lg:block lg:sticky lg:top-20 lg:self-start lg:col-start-2 lg:row-start-1 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto"
+			>
+				{inspector(active)}
+			</div>
+			{selected && (
+				<Dialog
+					open
+					onOpenChange={(open) => {
+						if (!open) setMobileKey(null);
+					}}
+				>
+					<DialogContent
+						aria-describedby={undefined}
+						className="top-auto bottom-0 w-full max-w-lg translate-y-0 rounded-b-none p-0"
+						onCloseAutoFocus={(event) => {
+							event.preventDefault();
+							trigger.current?.focus({ preventScroll: true });
+						}}
+					>
+						<DialogTitle className="sr-only">Inventory details</DialogTitle>
+						<div className="max-h-[65dvh] overflow-y-auto overscroll-contain">{inspector(selected)}</div>
+						{selected.row.item && (
+							<div className="border-t border-border-color p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+								<button
+									type="button"
+									className="h-10 w-full rounded bg-brand text-sm font-semibold text-inverse hover:bg-brand-hover"
+									onClick={() => {
+										setMobileKey(null);
+										if (selected.row.item) onOpen(selected.row.item);
+									}}
+								>
+									Open item details
+								</button>
 							</div>
+						)}
+					</DialogContent>
+				</Dialog>
+			)}
+			<div className="min-w-0 overflow-x-auto [--cell-min:64px] lg:[--cell-min:56px]">
+				<div style={{ minWidth: "calc(" + columns + " * var(--cell-min))", containerType: "inline-size" }}>
+					<div
+						className="grid grid-flow-row-dense bg-shadow/50"
+						style={{
+							gridTemplateColumns: "repeat(" + columns + ",minmax(0,1fr))",
+							gridAutoRows: cell,
+							backgroundImage:
+								"linear-gradient(to right,var(--border-color) 1px,transparent 1px),linear-gradient(to bottom,var(--border-color) 1px,transparent 1px)",
+							backgroundSize: cell + " " + cell,
+						}}
+					>
+						{tiles.map((tile) => (
+							<GridTile
+								key={tile.key}
+								tile={tile}
+								columns={columns}
+								markers={markers}
+								inspect={setActiveKey}
+								select={select}
+							/>
 						))}
-						<p className="text-muted-foreground">
-							{active.item ? "Select an item to view details and edit counts." : "Use Cards to edit this missing ID."}
-						</p>
-					</div>
-				</aside>
-				<div className="min-w-0 overflow-x-auto">
-					<div className="min-w-[640px] [container-type:inline-size]">
-						<div
-							className="grid grid-flow-row-dense grid-cols-10 auto-rows-[10cqw] border-l border-t border-border-color bg-shadow/50"
-							style={{
-								backgroundImage:
-									"linear-gradient(to right,var(--color-border-color) 1px,transparent 1px),linear-gradient(to bottom,var(--color-border-color) 1px,transparent 1px)",
-								backgroundSize: "10cqw 10cqw",
-							}}
-						>
-							{tiles.map((row) => (
-								<GridTile
-									key={row.id}
-									row={row}
-									actions={advice(row).map((entry) => entry.action)}
-									inspect={() => setActiveId(row.id)}
-									onOpen={onOpen}
-								/>
-							))}
-						</div>
 					</div>
 				</div>
 			</div>
-		)
+		</div>
 	);
 }
 
-function GridTile({
-	row,
-	actions,
+const GridTile = memo(function GridTile({
+	tile,
+	columns,
+	markers,
 	inspect,
-	onOpen,
+	select,
 }: {
-	row: InventoryRow;
-	actions: ItemAction[];
-	inspect: () => void;
-	onOpen: GridProps["onOpen"];
+	tile: InventoryTile;
+	columns: number;
+	markers: boolean;
+	inspect: (key: string) => void;
+	select: (tile: InventoryTile, button: HTMLButtonElement) => void;
 }) {
-	const { item, fir, nonFir } = row;
+	const { row, stacks, keep, surplus, decision } = tile;
+	const { item } = row;
+	const actions: ItemAction[] = [];
+	if (markers && keep) actions.push("KEEP");
+	if (markers && surplus) actions.push(decision.action);
 	const [size, setSize] = useState({ columns: 1, rows: 1 });
 	const [failed, setFailed] = useState(false);
 	const name = item?.name ?? "Unknown item " + row.id;
 	const description = [
 		name,
 		...(item?.shortName && item.shortName !== name ? [item.shortName] : []),
-		fir + " FiR",
-		nonFir + " non-FiR",
+		...stacks.map((k) => row[k] + (k === "fir" ? " FiR" : " non-FiR")),
 		...(row.checklist ? ["Need " + row.checklist.count] : []),
-		...actions.map((a) => labels[a]),
-	].join(" · ");
+		...actions.map(
+			(a) => (a === "HOLD" ? "Wait" : decisionAppearance[a].label) + " " + (a === "KEEP" ? keep : surplus),
+		),
+	].join(", ");
 	return (
 		<button
 			type="button"
 			aria-label={description}
-			title={description}
-			onMouseEnter={inspect}
-			onFocus={inspect}
-			onClick={() => item && onOpen(item)}
-			aria-disabled={!item}
-			style={{ gridColumn: "span " + size.columns, gridRow: "span " + size.rows }}
-			className={cn(
-				"relative min-h-0 min-w-0 overflow-hidden border-b border-r border-border-color bg-card text-[10px] group leading-tight hover:z-10 hover:ring-1 hover:ring-inset hover:ring-brand focus-visible:z-10 focus-visible:outline-brand",
-			)}
+			onPointerEnter={() => inspect(tile.key)}
+			onFocus={() => inspect(tile.key)}
+			onClick={(event) => select(tile, event.currentTarget)}
+			style={{ gridColumn: "span " + Math.min(columns, size.columns), gridRow: "span " + size.rows }}
+			className="group relative isolate min-h-0 min-w-0 overflow-hidden bg-card p-0 text-[10px] leading-tight focus-visible:outline-none enabled:cursor-pointer"
 		>
 			{item && !failed ? (
 				// Intrinsic grid pixels determine the item's footprint, so image resizing must be disabled.
@@ -248,9 +255,10 @@ function GridTile({
 				<img
 					src={itemImageUrl(item, "grid")}
 					alt=""
+					draggable={false}
 					className={cn(
-						"size-full object-contain",
-						!fir && !nonFir && "opacity-40 group-hover:opacity-100 group-focus-visible:opacity-100",
+						"pointer-events-none absolute inset-0 block size-full select-none object-fill group-hover:brightness-125 group-focus-visible:brightness-125",
+						!stacks.length && "opacity-40 group-hover:opacity-100 group-focus-visible:opacity-100",
 					)}
 					onLoad={({ currentTarget }) => {
 						const cells = iconCells({ width: currentTarget.naturalWidth, height: currentTarget.naturalHeight });
@@ -262,32 +270,47 @@ function GridTile({
 			) : (
 				<span className="block truncate px-1 text-muted-foreground">{item?.shortName || item?.name || "Unknown"}</span>
 			)}
-			<span className="absolute left-0 top-0 flex flex-col">
-				{actions.map((action) => {
-					const { Icon, ink } = decisionAppearance[action];
-					return (
-						<span key={action} className={cn("bg-card/95 p-0.5", ink)}>
-							<Icon size={13} aria-hidden />
-						</span>
-					);
-				})}
-			</span>
-			<span className="absolute inset-x-0 bottom-0 flex flex-wrap justify-evenly bg-card/90 font-mono tabular-nums">
+
+			<span className="pointer-events-none absolute inset-x-0.5 bottom-0.5 flex flex-wrap items-center justify-between font-mono text-[10px] font-semibold tabular-nums">
 				{row.checklist ? (
-					<span>Need {row.checklist.count}</span>
+					<span className="mx-auto rounded-sm bg-card/90 px-1 py-0.5">Need {formatNumber(row.checklist.count)}</span>
 				) : (
 					<>
-						<span className={cn("flex items-center gap-0.5", fir < 0 ? "text-danger" : "text-fir")}>
-							<CircleCheck size={11} />
-							{fir}
-						</span>
-						<span className={cn("flex items-center gap-0.5", nonFir < 0 && "text-danger")}>
-							<Package size={11} />
-							{nonFir}
+						{actions.length > 0 && (
+							<span className="flex items-center rounded-sm bg-card/90 p-0.5">
+								{actions.map((action) => {
+									const { Icon, ink } = decisionAppearance[action];
+									return <Icon key={action} className={ink} size={11} aria-hidden />;
+								})}
+							</span>
+						)}
+						<span className="ml-auto flex flex-wrap justify-end gap-x-1 rounded-sm bg-card/90 p-0.5">
+							{stacks.map((k) => {
+								const Icon = k === "fir" ? CircleCheck : Package;
+								return (
+									<span
+										key={k}
+										className={cn(
+											"flex items-center gap-0.5",
+											k === "fir" ? "text-fir" : "text-foreground",
+											row[k] < 0 && "text-danger",
+										)}
+									>
+										<Icon size={10} aria-hidden />
+										{formatNumber(row[k])}
+									</span>
+								);
+							})}
+							{!stacks.length && "0"}
 						</span>
 					</>
 				)}
 			</span>
+			{/* Paint above the image and badges without changing the size of a grid track. */}
+			<span
+				aria-hidden="true"
+				className="pointer-events-none absolute inset-0 border border-border-color/70 group-hover:border-2 group-hover:border-brand group-hover:bg-brand/10 group-focus-visible:border-2 group-focus-visible:border-brand group-focus-visible:bg-brand/10"
+			/>
 		</button>
 	);
-}
+});

@@ -7,6 +7,7 @@ import { getSiteFeedback } from "@/server/site-rating/get-site-feedback";
 import { MarketWorkerPanel } from "./MarketWorkerPanel";
 import { ItemImageGallery } from "./ItemImageGallery";
 import { HoverOverlayGallery } from "./HoverOverlayGallery";
+import { InventoryPlayground } from "./InventoryPlayground";
 
 const MODES: Array<{ value: TarkovJsonGameMode; label: string }> = GAME_MODES.map((mode) => ({
 	value: GAME_MODE_CONFIG[mode].dataMode,
@@ -78,6 +79,7 @@ export default async function DevPage({
 					<span className="text-muted-foreground">Feedback row is missing.</span>
 				)}
 			</div>
+			<InventoryPlayground />
 			<HoverOverlayGallery />
 			<ItemImageGallery />
 			<nav aria-label="Dataset game mode" className="flex gap-2">

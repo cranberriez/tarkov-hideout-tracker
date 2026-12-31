@@ -97,7 +97,9 @@ immediately as `addItemCounts` deltas and stop at zero. Zero rows stay visible f
 and Unit value sorts use page-local snapshots so edits and price refreshes do not reorder stacks.
 [Stash grid](../src/features/items/inventory/InventoryGrid.tsx) derives footprints from the same
 [grid image scale](../src/lib/utils/grid-image.ts) as the scanner. Missing tiles come from the
-[filtered checklist](../src/features/items/useChecklistItems.ts) without grouped alternatives.
+[filtered checklist](../src/features/items/useChecklistItems.ts). Their totals and per-use counts
+share the [same requirements](../src/features/items/checklist-requirements.ts). The specific-item
+index already excludes grouped alternatives, so subtracting them would erase unrelated hand-ins.
 They never enter saved counts or the supply pool.
 
 ## Item details

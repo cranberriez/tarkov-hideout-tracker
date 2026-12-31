@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { decideSurplus, unitSellValue } from "../../uploader/decision-model";
 import { useItemPrices } from "../useItemPrices";
 import { ModeLink } from "@/components/core/ModeLink";
-import { PackageOpen, Plus, ScanSearch, Search, X } from "lucide-react";
+import { PackageOpen, Plus, ScanSearch } from "lucide-react";
 import { DataLoadError, DataQueryRetryProvider } from "@/components/core/DataLoadError";
 import { RouteLoader } from "@/components/core/RouteLoader";
 import { toTarkovJsonGameMode, type TarkovJsonGameMode } from "@/lib/game-mode";
@@ -12,8 +12,15 @@ import { useUserStoreHydrated } from "@/lib/query/game-data";
 import { useSearchManifest } from "@/lib/search/useSearchManifest";
 import { useUIStore } from "@/lib/stores/useUIStore";
 import { useUserStore } from "@/lib/stores/useUserStore";
-import { cn } from "@/lib/utils";
-import { formatNumber } from "@/lib/utils/format-number";
+import { useStoredProfitValue } from "@/features/profit-pages/useStoredProfitValue";
+import {
+	INVENTORY_OPTIONS_KEY,
+	parseInventoryOptions,
+	updateInventoryOptions,
+	type InventoryOptions,
+} from "./inventory-options";
+import { InventoryToolbar } from "./InventoryToolbar";
+
 import type { ItemSummary } from "@/types/items";
 import { buildItemDemand } from "../demand/item-demand-model";
 import { useDemandRequirements } from "../demand/useDemandRequirements";
@@ -22,7 +29,7 @@ import {
 	filterAndSortInventoryRows,
 	inventoryDemandStacks,
 	inventorySplits,
-	type InventorySort,
+	inventoryTiles,
 } from "./inventory-model";
 import { InventoryGrid } from "./InventoryGrid";
 import { InventoryRow } from "./InventoryRow";
@@ -45,12 +52,12 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 	const openItemDetail = useUIStore((state) => state.openItemDetail);
 	const setQuickAddOpen = useUIStore((state) => state.setQuickAddOpen);
 	const [keptIds, setKeptIds] = useState<ReadonlySet<string>>(() => new Set());
-	const [grid, setGrid] = useState(false);
-	const [markers, setMarkers] = useState(true);
-	const [needed, setNeeded] = useState(false);
+	const [raw, write] = useStoredProfitValue(INVENTORY_OPTIONS_KEY);
+	const options = useMemo(() => parseInventoryOptions(raw), [raw]);
+	const update = (patch: Partial<InventoryOptions>) => write((current) => updateInventoryOptions(current, patch));
+	const { grid, needed, hideSell, separate, sort, ascending } = options;
 	const [query, setQuery] = useState("");
-	const [sort, setSort] = useState<InventorySort>("name");
-	const [orderValues, setOrderValues] = useState<ReadonlyMap<string, number>>(() => new Map());
+	const [orderValues, setOrderValues] = useState<ReadonlyMap<string, number> | undefined>();
 	const [orderCounts, setOrderCounts] = useState(itemCounts);
 
 	const itemsById = useMemo(
@@ -59,8 +66,8 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 	);
 	const rows = useMemo(() => buildInventoryRows(itemCounts, keptIds, itemsById), [itemCounts, keptIds, itemsById]);
 	const visibleRows = useMemo(
-		() => filterAndSortInventoryRows(rows, query, sort, orderCounts, orderValues),
-		[rows, query, sort, orderCounts, orderValues],
+		() => filterAndSortInventoryRows(rows, query, sort, orderCounts, orderValues, ascending),
+		[rows, query, sort, orderCounts, orderValues, ascending],
 	);
 	const requirements = useDemandRequirements();
 	const priceIds = useMemo(
@@ -99,9 +106,25 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 	);
 	// Prices can change which accepted item fills an any-of hand-in.
 	const waitingForPrices = priceIds.some((id) => prices.states[id] === "pending");
+	// A restored price sort needs a fresh snapshot for this profile, after its first batch resolves.
+	const snapshotValues = () => new Map(priceIds.map((id) => [id, unitSellValue(prices.prices[id]) ?? 0]));
+	if (sort === "value" && !orderValues && priceIds.length > 0 && !waitingForPrices) setOrderValues(snapshotValues());
 	const splits = useMemo(
 		() => (demand && !waitingForPrices ? inventorySplits(demand.rows) : null),
 		[demand, waitingForPrices],
+	);
+	const tiles = useMemo(
+		() =>
+			visibleRows.flatMap((row) =>
+				inventoryTiles(
+					row,
+					splits?.get(row.id),
+					decideSurplus(prices.prices[row.id], prices.states[row.id], now),
+					grid && separate,
+					hideSell,
+				),
+			),
+		[visibleRows, splits, prices.prices, prices.states, now, grid, separate, hideSell],
 	);
 	const totalCount = rows.reduce((sum, row) => sum + row.fir + row.nonFir, 0);
 
@@ -117,19 +140,20 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 
 	return (
 		<main className="container mx-auto px-6 py-8">
-			<div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+			<div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 				<div>
 					<h1 className="text-3xl font-bold tracking-tight text-foreground">INVENTORY</h1>
 					{manifest.data && rows.length > 0 && (
 						<p className="mt-1 text-sm text-muted-foreground">
-							{formatNumber(rows.length)} item{rows.length !== 1 ? "s" : ""} · {formatNumber(totalCount)} total
+							{rows.length.toLocaleString("en-US")} item {rows.length === 1 ? "type" : "types"} (
+							{totalCount.toLocaleString("en-US")} total)
 						</p>
 					)}
 				</div>
-				<div className="flex gap-2 self-start sm:self-auto">
+				<div className="flex flex-wrap items-center gap-2">
 					<ModeLink
 						href="/uploader"
-						className="inline-flex items-center gap-2 rounded border border-highlight/10 bg-shadow/40 px-3 py-2 text-sm font-semibold text-foreground hover:border-brand/50"
+						className="inline-flex h-10 items-center justify-center gap-2 rounded border border-highlight/10 bg-shadow/40 px-3 text-sm font-semibold text-foreground hover:border-brand/50"
 					>
 						<ScanSearch size={16} aria-hidden="true" />
 						Scan screenshot
@@ -140,7 +164,7 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 					<button
 						type="button"
 						onClick={() => setQuickAddOpen(true)}
-						className="inline-flex items-center gap-2 rounded bg-brand px-3 py-2 text-sm font-semibold text-inverse hover:bg-brand-hover"
+						className="inline-flex h-10 items-center justify-center gap-2 rounded bg-brand px-3 text-sm font-semibold text-inverse hover:bg-brand-hover"
 					>
 						<Plus size={16} />
 						Add items
@@ -149,39 +173,18 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 			</div>
 
 			{manifest.data && (
-				<div className="mb-4 flex flex-wrap items-center gap-4 text-sm">
-					<div className="flex rounded-md border border-highlight/10 p-0.5 text-xs">
-						{[
-							{ label: "Cards", isGrid: false },
-							{ label: "Stash grid", isGrid: true },
-						].map(({ label, isGrid }) => (
-							<button
-								type="button"
-								key={label}
-								aria-pressed={grid === isGrid}
-								onClick={() => setGrid(isGrid)}
-								className={cn(
-									"rounded px-3 py-1.5 font-medium",
-									grid === isGrid ? "bg-brand text-inverse" : "text-muted-foreground hover:text-foreground",
-								)}
-							>
-								{label}
-							</button>
-						))}
-					</div>
-					{grid && (
-						<>
-							<label className="flex items-center gap-2">
-								<input type="checkbox" checked={markers} onChange={(event) => setMarkers(event.target.checked)} />
-								Show markers
-							</label>
-							<label className="flex items-center gap-2">
-								<input type="checkbox" checked={needed} onChange={(event) => setNeeded(event.target.checked)} />
-								Show missing checklist items
-							</label>
-						</>
-					)}
-				</div>
+				<InventoryToolbar
+					options={options}
+					update={update}
+					query={query}
+					onQuery={setQuery}
+					waiting={waitingForPrices}
+					onSort={(value) => {
+						update({ sort: value, ascending: value === sort ? !ascending : value === "name" });
+						setOrderCounts(itemCounts);
+						setOrderValues(value === "value" ? snapshotValues() : undefined);
+					}}
+				/>
 			)}
 			{!manifest.data ? (
 				<DataQueryRetryProvider retry={() => void manifest.retry()}>
@@ -204,63 +207,6 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 				</div>
 			) : (
 				<>
-					<div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-						<div className="flex h-10 flex-1 items-center gap-2 rounded-md border border-highlight/10 bg-shadow/40 px-3 focus-within:border-brand/50">
-							<Search size={16} className="text-muted-foreground" aria-hidden="true" />
-							<input
-								type="text"
-								aria-label="Filter inventory"
-								placeholder="Filter inventory…"
-								value={query}
-								onChange={(event) => setQuery(event.target.value)}
-								className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/50"
-							/>
-							{query && (
-								<button
-									type="button"
-									aria-label="Clear filter"
-									onClick={() => setQuery("")}
-									className="text-muted-foreground hover:text-foreground"
-								>
-									<X size={16} />
-								</button>
-							)}
-						</div>
-						<div
-							role="radiogroup"
-							aria-label="Sort inventory"
-							className="flex rounded-md border border-highlight/10 p-0.5 text-xs"
-						>
-							{(
-								[
-									["name", "Name"],
-									["total", "Count"],
-									["value", "Unit value"],
-								] as const
-							).map(([value, label]) => (
-								<button
-									key={value}
-									type="button"
-									role="radio"
-									aria-checked={sort === value}
-									disabled={value === "value" && waitingForPrices}
-									onClick={() => {
-										setSort(value);
-										setOrderCounts(itemCounts);
-										if (value === "value")
-											setOrderValues(new Map(priceIds.map((id) => [id, unitSellValue(prices.prices[id]) ?? 0])));
-									}}
-									className={cn(
-										"rounded px-3 py-1.5 font-medium",
-										sort === value ? "bg-brand text-inverse" : "text-muted-foreground hover:text-foreground",
-									)}
-								>
-									{label}
-								</button>
-							))}
-						</div>
-					</div>
-
 					{!requirements.query.error && !splits && priceIds.length > 0 && (
 						<p role="status" className="mb-3 text-xs text-muted-foreground">
 							Checking item requirements and prices…
@@ -289,31 +235,27 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 					{grid ? (
 						<InventoryGrid
 							mode={mode}
-							rows={visibleRows}
+							tiles={tiles}
 							owned={rows}
 							query={query}
-							markers={markers}
-							needed={needed}
-							splits={splits}
+							options={options}
+							needs={demand?.needs}
 							prices={prices}
-							now={now}
 							onOpen={openItemDetail}
 						/>
-					) : visibleRows.length === 0 ? (
+					) : tiles.length === 0 ? (
 						<p role="status" className="px-6 py-10 text-center text-sm text-muted-foreground">
-							No inventory items match “{query}”.
+							No inventory items match these filters.
 						</p>
 					) : (
-						<ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] items-start gap-3">
-							{visibleRows.map(({ item, ...row }) => (
+						<ul className="space-y-2">
+							{tiles.map(({ row }) => (
 								<InventoryRow
 									key={row.id}
-									row={{ item, ...row }}
+									row={row}
 									onSetCount={(key, value) => setCount(row.id, key, value)}
-									onOpenItem={item ? () => openItemDetail(item) : undefined}
+									onOpenItem={row.item ? () => openItemDetail(row.item!) : undefined}
 									reasons={demand ? (demand.needs.get(row.id)?.reasons ?? []) : undefined}
-									split={splits?.get(row.id)}
-									surplus={decideSurplus(prices.prices[row.id], prices.states[row.id], now)}
 								/>
 							))}
 						</ul>

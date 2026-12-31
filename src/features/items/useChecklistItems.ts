@@ -3,7 +3,8 @@
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useUserStore } from "@/lib/stores/useUserStore";
-import { poolItems } from "@/lib/utils/item-pooling";
+import type { SaveReason } from "./demand/item-demand-model";
+import { checklistRequirements } from "./checklist-requirements";
 import { useStationGoals } from "@/features/hideout/useStationGoals";
 import type { ItemSummary } from "@/types/items";
 import type {
@@ -32,23 +33,18 @@ export interface ChecklistInput {
 	questAvailabilityQuests: QuestAvailabilityQuest[];
 }
 
-type MergedItem = {
+export type DisplayItem = {
 	id: string;
 	count: number;
 	firCount: number;
-	isTool: boolean;
+	reasons: SaveReason[];
 	isHideout: boolean;
 	isQuest: boolean;
-	hideoutCount: number;
-	hideoutFirCount: number;
-	questCount: number;
-	questFirCount: number;
-	details?: ItemSummary;
+
+	details: ItemSummary;
 	questState?: DerivedQuestItemState;
 };
 
-export type DisplayItem = MergedItem & { details: ItemSummary };
-type QuestSlice = "all" | "pinned" | "unpinned" | "none";
 export type DisplayEntry =
 	{ type: "item"; key: string; item: DisplayItem } | { type: "group"; key: string; group: DerivedQuestAnyOfGroup };
 
@@ -174,111 +170,41 @@ export function useChecklistItems({
 		[deriveOptions, questAnyOfGroups],
 	);
 
-	const groupedQuestDeductionsByItemId = useMemo(() => {
-		const deductions = new Map<string, { count: number; firCount: number }>();
-		for (const group of activeQuestGroups) {
-			for (const itemId of group.itemIds) {
-				const existing = deductions.get(itemId) ?? { count: 0, firCount: 0 };
-				deductions.set(itemId, {
-					count: existing.count + group.requiredCount,
-					firCount: existing.firCount + group.requiredFirCount,
-				});
-			}
-		}
-		return deductions;
-	}, [activeQuestGroups]);
-
+	// The specific-item index already excludes any-of objectives.
 	const questStateByItemId = useMemo(
-		() =>
-			new Map(
-				activeQuestStates.map((state) => {
-					const deduction = groupedQuestDeductionsByItemId.get(state.itemId);
-					const requiredCount = Math.max(0, state.requiredCount - (deduction?.count ?? 0));
-					const requiredFirCount = Math.max(0, state.requiredFirCount - (deduction?.firCount ?? 0));
-					const pinnedRequiredCount = Math.max(0, state.pinnedRequiredCount - (deduction?.count ?? 0));
-					const pinnedRequiredFirCount = Math.max(0, state.pinnedRequiredFirCount - (deduction?.firCount ?? 0));
-					return [
-						state.itemId,
-						{
-							...state,
-							requiredCount,
-							requiredFirCount,
-							pinnedRequiredCount,
-							pinnedRequiredFirCount,
-						},
-					] as const;
-				}),
-			),
-		[activeQuestStates, groupedQuestDeductionsByItemId],
+		() => new Map(activeQuestStates.map((state) => [state.itemId, state])),
+		[activeQuestStates],
 	);
 
-	const allItemDetails = itemById;
-
-	const pooledHideoutItems = useMemo(() => {
-		return poolItems({
+	const requirements = useMemo(
+		() =>
+			checklistRequirements(
+				{
+					stations,
+					stationLevels,
+					hiddenStations,
+					showHidden,
+					viewMode: checklistViewMode,
+					completedRequirements,
+					goalCaps,
+				},
+				activeQuestStates,
+				itemSourceFilter,
+				itemShowPinnedQuestOnly,
+			),
+		[
 			stations,
 			stationLevels,
 			hiddenStations,
 			showHidden,
-			viewMode: checklistViewMode,
+			checklistViewMode,
 			completedRequirements,
 			goalCaps,
-		});
-	}, [checklistViewMode, completedRequirements, goalCaps, hiddenStations, showHidden, stationLevels, stations]);
-
-	const mergedPool = useMemo(() => {
-		const merged = new Map<string, MergedItem>(
-			pooledHideoutItems.map((item) => [
-				item.id,
-				{
-					...item,
-					hideoutCount: item.count,
-					hideoutFirCount: item.firCount,
-					questCount: 0,
-					questFirCount: 0,
-					questState: questStateByItemId.get(item.id),
-				},
-			]),
-		);
-
-		for (const questState of questStateByItemId.values()) {
-			if (questState.requiredCount <= 0 && questState.requiredFirCount <= 0) continue;
-			const existing = merged.get(questState.itemId);
-			if (existing) {
-				merged.set(questState.itemId, {
-					...existing,
-					count: existing.count + questState.requiredCount,
-					firCount: existing.firCount + questState.requiredFirCount,
-					questCount: questState.requiredCount,
-					questFirCount: questState.requiredFirCount,
-					isQuest: questState.requiredCount > 0,
-					questState,
-				});
-			} else {
-				merged.set(questState.itemId, {
-					id: questState.itemId,
-					count: questState.requiredCount,
-					firCount: questState.requiredFirCount,
-					isTool: false,
-					isHideout: false,
-					isQuest: questState.requiredCount > 0,
-					hideoutCount: 0,
-					hideoutFirCount: 0,
-					questCount: questState.requiredCount,
-					questFirCount: questState.requiredFirCount,
-					details: allItemDetails[questState.itemId],
-					questState,
-				});
-			}
-		}
-
-		return Array.from(merged.values()).map((item) => ({
-			...item,
-			details: allItemDetails[item.id],
-			questState: item.questState ?? questStateByItemId.get(item.id),
-		}));
-	}, [allItemDetails, pooledHideoutItems, questStateByItemId]);
-
+			activeQuestStates,
+			itemSourceFilter,
+			itemShowPinnedQuestOnly,
+		],
+	);
 	const getItemSortValues = (item: DisplayItem) => ({
 		...itemChecklistSortValues(item.details, item.count, item.firCount, itemCounts[item.id]),
 		questState: item.questState,
@@ -298,70 +224,28 @@ export function useChecklistItems({
 					fir: entry.group.requiredFirCount,
 				};
 
-	const finalizeDisplayItems = (
-		itemsToDisplay: Array<MergedItem & { details?: ItemSummary; questState?: DerivedQuestItemState }>,
-	): DisplayItem[] => {
-		let finalItems = itemsToDisplay.filter((item): item is DisplayItem => !!item.details);
-
-		if (showFirOnly) {
-			finalItems = finalItems.filter((item) => (item.firCount || 0) > 0);
+	const sourceItems: DisplayItem[] = [];
+	for (const [id, reasons] of requirements) {
+		const details = itemById[id];
+		if (!details) continue;
+		const firCount = reasons.reduce((total, r) => total + r.firCount, 0);
+		if (showFirOnly && !firCount) continue;
+		if (hideCheap && !firCount && !["roubles", "dollars", "euros"].includes(details.normalizedName)) {
+			const price = getFleaPrice(details.marketPrice);
+			if (price != null && price < cheapPriceThreshold) continue;
 		}
-
-		if (hideCheap) {
-			finalItems = finalItems.filter((item) => {
-				if ((item.firCount || 0) > 0) return true;
-				const norm = item.details.normalizedName;
-				if (norm === "roubles" || norm === "dollars" || norm === "euros") return true;
-				const marketPrice = item.details.marketPrice;
-				if (!marketPrice) return true;
-				const unitPrice = getFleaPrice(marketPrice);
-				if (unitPrice == null) return true;
-				return unitPrice >= cheapPriceThreshold;
-			});
-		}
-
-		finalItems.sort(compareDisplayItems);
-		return finalItems;
-	};
-
-	const buildVisibleItems = (includeHideout: boolean, questSlice: QuestSlice, requirePinnedQuest = false) =>
-		finalizeDisplayItems(
-			mergedPool
-				.map((item) => {
-					const pinnedQuestCount = item.questState?.pinnedRequiredCount ?? 0;
-					const pinnedQuestFirCount = item.questState?.pinnedRequiredFirCount ?? 0;
-					const visibleQuestCount =
-						questSlice === "none"
-							? 0
-							: questSlice === "pinned"
-								? pinnedQuestCount
-								: questSlice === "unpinned"
-									? Math.max(item.questCount - pinnedQuestCount, 0)
-									: item.questCount;
-					const visibleQuestFirCount =
-						questSlice === "none"
-							? 0
-							: questSlice === "pinned"
-								? pinnedQuestFirCount
-								: questSlice === "unpinned"
-									? Math.max(item.questFirCount - pinnedQuestFirCount, 0)
-									: item.questFirCount;
-					const hideoutCount = includeHideout ? item.hideoutCount : 0;
-					const hideoutFirCount = includeHideout ? item.hideoutFirCount : 0;
-					const count = hideoutCount + visibleQuestCount;
-					const firCount = hideoutFirCount + visibleQuestFirCount;
-
-					return {
-						...item,
-						count,
-						firCount,
-						isHideout: includeHideout && item.isHideout,
-						isQuest: visibleQuestCount > 0,
-					};
-				})
-				.filter((item) => !requirePinnedQuest || (item.questState?.pinnedRequiredCount ?? 0) > 0)
-				.filter((item) => item.count > 0),
-		);
+		sourceItems.push({
+			id,
+			details,
+			reasons,
+			firCount,
+			count: reasons.reduce((total, r) => total + r.count, 0),
+			isHideout: reasons.some((r) => r.kind === "hideout"),
+			isQuest: reasons.some((r) => r.kind === "quest"),
+			questState: questStateByItemId.get(id),
+		});
+	}
+	sourceItems.sort(compareDisplayItems);
 
 	const visibleQuestGroups = useMemo(() => {
 		let groups = activeQuestGroups;
@@ -370,13 +254,6 @@ export function useChecklistItems({
 		if (showFirOnly) groups = groups.filter((group) => group.requiredFirCount > 0);
 		return groups;
 	}, [activeQuestGroups, itemShowPinnedQuestOnly, itemSourceFilter, showFirOnly]);
-
-	const sourceItems =
-		itemSourceFilter === "hideout"
-			? buildVisibleItems(true, "pinned", itemShowPinnedQuestOnly)
-			: itemSourceFilter === "quest"
-				? buildVisibleItems(false, itemShowPinnedQuestOnly ? "pinned" : "all", itemShowPinnedQuestOnly)
-				: buildVisibleItems(true, itemShowPinnedQuestOnly ? "pinned" : "all", itemShowPinnedQuestOnly);
 
 	return { sourceItems, visibleQuestGroups, itemSourceFilter, getEntrySortValues, itemsSize, useCategorization };
 }

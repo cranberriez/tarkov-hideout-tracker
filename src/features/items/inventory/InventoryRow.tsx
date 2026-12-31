@@ -6,26 +6,15 @@ import { HelpCircle, Minus, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DemandReasonLine } from "../demand/DemandReasonLine";
 import type { SaveReason } from "../demand/item-demand-model";
-import { decisionAppearance } from "../../uploader/DecisionMarker";
-import type { SurplusDecision } from "../../uploader/decision-model";
-import {
-	type InventorySplit,
-	inventoryDisplayName,
-	previewReasons,
-	type InventoryRow as InventoryRowData,
-} from "./inventory-model";
+import { inventoryDisplayName, previewReasons, type InventoryRow as InventoryRowData } from "./inventory-model";
 
 export function InventoryRow({
 	row,
 	onSetCount,
 	onOpenItem,
 	reasons,
-	split,
-	surplus,
 }: {
 	row: InventoryRowData;
-	split?: InventorySplit;
-	surplus: SurplusDecision;
 	onSetCount: (key: "fir" | "nonFir", value: number) => void;
 	onOpenItem?: () => void;
 	/** Undefined until requirements load. */
@@ -34,73 +23,75 @@ export function InventoryRow({
 	const name = row.item?.name ?? "Unknown item";
 	const label = row.item ? inventoryDisplayName(row.item) : name;
 	const isEmpty = row.fir === 0 && row.nonFir === 0;
-	const content = (
-		<>
-			{row.item ? <ItemImage item={row.item} size={88} /> : <HelpCircle size={48} aria-hidden="true" />}
-			<span className="block w-full truncate text-sm font-semibold">{label}</span>
-		</>
+	const image = row.item ? (
+		<ItemImage item={row.item} size={46} />
+	) : (
+		<HelpCircle size={18} className="text-muted-foreground" aria-hidden="true" />
 	);
-	const headerClass = "flex w-full flex-col items-center gap-2 rounded bg-shadow/30 px-2 py-3";
+	const imageClass =
+		"relative flex size-12 shrink-0 items-center justify-center overflow-hidden border border-highlight/5 bg-shadow/40";
+	const hasUses = !!row.item && !isEmpty && !!reasons;
 	return (
 		<li
-			aria-label={row.item ? name : row.id}
 			className={cn(
-				"min-w-0 space-y-3 rounded-md border border-border-color bg-secondary/20 p-3",
+				// Below sm everything stacks; sm puts uses under the item; md+ gives uses their own column.
+				"grid gap-3 rounded-md border border-border-color bg-secondary/20 p-3 transition-opacity sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center md:grid-cols-[10rem_minmax(0,1fr)_auto] lg:grid-cols-[16rem_minmax(0,1fr)_auto]",
 				isEmpty && "opacity-60",
 			)}
 		>
-			{onOpenItem ? (
-				<button
-					type="button"
-					onClick={onOpenItem}
-					aria-label={`Open ${name}`}
-					title={name}
-					className={cn(headerClass, "hover:bg-highlight/5 hover:text-brand")}
-				>
-					{content}
-				</button>
-			) : (
-				<div className={headerClass}>{content}</div>
-			)}
-			<div className="grid grid-cols-2 gap-2">
-				{(["fir", "nonFir"] as const).map((key) => (
-					<div key={key} className="min-w-0">
-						<CountStepper
-							label={key === "fir" ? "FiR" : "Non-FiR"}
-							labelClassName={key === "fir" ? "font-bold text-fir" : "text-muted-foreground"}
-							value={row[key]}
-							onChange={(value) => onSetCount(key, value)}
-						/>
-						{split && row[key] > 0 && (
-							<div className="mt-2 flex flex-wrap justify-center gap-1">
-								{split[key].keep > 0 && (
-									<span className={cn("rounded px-1.5 py-0.5 text-xs font-semibold", decisionAppearance.KEEP.chip)}>
-										Keep ×{split[key].keep}
-									</span>
-								)}
-								{split[key].surplus > 0 && !surplus.pending && (
-									<span
-										title={surplus.why}
-										className={cn(
-											"rounded px-1.5 py-0.5 text-xs font-semibold",
-											decisionAppearance[surplus.action].chip,
-										)}
-									>
-										{surplus.action === "HOLD" ? "Wait" : "Sell"} ×{split[key].surplus}
-									</span>
-								)}
-							</div>
-						)}
-					</div>
-				))}
+			<div className="flex min-w-0 items-center gap-3 sm:col-start-1 sm:row-start-1">
+				{onOpenItem ? (
+					<button
+						type="button"
+						onClick={onOpenItem}
+						aria-label={`Open ${name}`}
+						className={cn(imageClass, "transition-colors hover:border-brand/50")}
+					>
+						{image}
+					</button>
+				) : (
+					<div className={imageClass}>{image}</div>
+				)}
+				<div className="min-w-0">
+					{onOpenItem ? (
+						<button
+							type="button"
+							onClick={onOpenItem}
+							className="block max-w-full truncate text-left text-sm font-medium text-foreground hover:text-brand"
+						>
+							{label}
+						</button>
+					) : (
+						<div className="truncate text-sm font-medium text-foreground">{label}</div>
+					)}
+					{(!row.item || isEmpty) && (
+						<div className="truncate text-[11px] text-muted-foreground">
+							{!row.item ? `Not in current game data · ${row.id}` : "None left · hidden next visit"}
+						</div>
+					)}
+				</div>
 			</div>
-			{!row.item ? (
-				<p className="break-all text-xs text-muted-foreground">Not in current game data · {row.id}</p>
-			) : isEmpty ? (
-				<p className="text-center text-xs text-muted-foreground">None left · hidden next visit</p>
-			) : (
-				reasons && <ItemUses reasons={reasons} />
+
+			{hasUses && (
+				<div className="min-w-0 sm:col-span-2 sm:row-start-2 sm:pl-15 md:col-span-1 md:col-start-2 md:row-start-1 md:pl-0">
+					<ItemUses reasons={reasons} />
+				</div>
 			)}
+
+			<div className="flex items-center justify-end gap-3 sm:col-start-2 sm:row-start-1 md:col-start-3">
+				<CountStepper
+					label="FiR"
+					labelClassName="font-bold text-fir"
+					value={row.fir}
+					onChange={(v) => onSetCount("fir", v)}
+				/>
+				<CountStepper
+					label="Non-FiR"
+					labelClassName="text-muted-foreground"
+					value={row.nonFir}
+					onChange={(v) => onSetCount("nonFir", v)}
+				/>
+			</div>
 		</li>
 	);
 }
@@ -143,16 +134,16 @@ function CountStepper({
 }) {
 	const isNegative = value < 0;
 	const stepperClass =
-		"flex h-8 w-7 shrink-0 items-center justify-center text-muted-foreground hover:bg-highlight/5 hover:text-foreground disabled:opacity-30";
+		"flex h-8 w-7 items-center justify-center text-muted-foreground hover:bg-highlight/5 hover:text-foreground disabled:opacity-30";
 	return (
 		<div className="flex flex-col items-center gap-1">
 			<span className={cn("text-[10px] tracking-wider uppercase", labelClassName)}>{label}</span>
 			<div
 				className={cn(
-					"flex max-w-full items-center overflow-hidden rounded border bg-shadow/40 focus-within:border-brand/50",
+					"flex items-center overflow-hidden rounded border bg-shadow/40 focus-within:border-brand/50",
 					isNegative ? "border-danger/60" : "border-highlight/10",
 				)}
-				title={isNegative ? "Negative balance: items were consumed that were never logged" : undefined}
+				aria-description={isNegative ? "Negative balance: items were consumed that were never logged" : undefined}
 			>
 				{/* Steppers never create a negative balance; + moves an existing one back toward zero. */}
 				<button
@@ -174,7 +165,7 @@ function CountStepper({
 					onChange={(event) => onChange(Math.max(0, parseInt(event.target.value) || 0))}
 					onFocus={(event) => event.currentTarget.select()}
 					className={cn(
-						"h-8 min-w-0 w-12 [appearance:textfield] bg-transparent text-center font-mono text-sm focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+						"h-8 w-12 [appearance:textfield] bg-transparent text-center font-mono text-sm focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
 						isNegative && "text-danger",
 					)}
 				/>
