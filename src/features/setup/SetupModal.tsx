@@ -51,8 +51,8 @@ function SetupDialog() {
 	const hasCompletedSetup = profiles[draft.gameMode].hasCompletedSetup;
 
 	const handleFinish = () => {
+		// RouteGameModeSync follows the new profile. Reloading the old URL would restore its mode.
 		completeSetup(draft);
-		window.location.reload();
 	};
 
 	const canFinish = draft.gameEdition !== null;

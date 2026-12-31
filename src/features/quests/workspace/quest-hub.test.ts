@@ -36,7 +36,7 @@ test("season membership follows the character, not just the mode or release date
 	);
 	assert.ok(visibleForSeason(ragman, "season-2"));
 	assert.ok(!visibleForSeason(seasonOne, "season-2"));
-	assert.equal(modeHref("KORD", questViewPath("events")), "/kord/quests/events");
+	assert.equal(modeHref("KORD", questViewPath("events")), "/untar/quests/events");
 });
 
 test("raid maps deduplicate variants and retain multi-map quests and maps without art", () => {

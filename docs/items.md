@@ -87,11 +87,23 @@ rows locally and commits only through inventory store actions;
 [Inventory](../src/features/items/inventory/InventoryClientPage.tsx) is client-only. It lists
 every nonzero `itemCounts` balance (negatives marked) with names from the search manifest;
 IDs missing from the manifest render as explicit unknown rows. Each row shows its hideout,
-quest and Kappa uses from the item demand model, with saved counts as the pool. Requirement
+quest and Kappa uses from the item demand model, with saved counts as the pool. The
+[inventory model](../src/features/items/inventory/inventory-model.ts) keeps FiR and non-FiR
+allocations separate. Mode-scoped prices rank accepted alternatives and the
+[scanner decision model](../src/features/uploader/decision-model.ts) times sales of surplus only. Requirement
 metadata comes from the same `/api/page-data/uploader` query as the Loot Scanner; until it
 loads rows show no uses, and a failure shows a retry notice, never "not needed". Edits apply
-immediately as `addItemCounts` deltas and stop at zero. Rows edited to zero and the Count
-sort order are page-local so rows don't vanish or jump while editing.
+immediately as `addItemCounts` deltas and stop at zero. Zero rows stay visible for the visit. Count
+and Unit value sorts use page-local snapshots so edits and price refreshes do not reorder stacks.
+[Removal and undo](../src/features/items/inventory/inventory-removal.ts) require the same
+profile scope and inventory snapshot. Clearing includes filtered balances, while removing
+a stack only subtracts its positive copies. A later inventory edit invalidates undo.
+[Stash grid](../src/features/items/inventory/InventoryGrid.tsx) derives footprints from the same
+[grid image scale](../src/lib/utils/grid-image.ts) as the scanner. Missing tiles come from the
+[filtered checklist](../src/features/items/useChecklistItems.ts). Their totals and per-use counts
+share the [same requirements](../src/features/items/checklist-requirements.ts). The specific-item
+index already excludes grouped alternatives, so subtracting them would erase unrelated hand-ins.
+They never enter saved counts or the supply pool.
 
 ## Item details
 

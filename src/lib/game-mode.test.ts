@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+	gameModeFromSlug,
 	parseGameMode,
 	readActiveGameModeCookie,
 	serializeActiveGameModeCookie,
@@ -16,6 +17,8 @@ test("maps app profile names to Tarkov JSON prefixes", () => {
 test("parses cookie and route values without treating KORD as regular PVP", () => {
 	assert.equal(parseGameMode("pvp"), "PVP");
 	assert.equal(parseGameMode("PVE"), "PVE");
+	assert.equal(gameModeFromSlug("untar"), "KORD");
+	assert.equal(parseGameMode("untar"), "KORD");
 	assert.equal(parseGameMode("kord"), "KORD");
 	assert.equal(parseGameMode("pvp-season"), "KORD");
 	assert.equal(parseGameMode("PVP-SEASON"), "KORD");

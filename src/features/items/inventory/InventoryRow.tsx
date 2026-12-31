@@ -2,18 +2,22 @@
 
 import { useState } from "react";
 import { ItemImage } from "@/components/entities/item-image";
-import { HelpCircle, Minus, Plus } from "lucide-react";
+import { HelpCircle, Minus, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DemandReasonLine } from "../demand/DemandReasonLine";
 import type { SaveReason } from "../demand/item-demand-model";
 import { inventoryDisplayName, previewReasons, type InventoryRow as InventoryRowData } from "./inventory-model";
 
 export function InventoryRow({
+	stackKey,
+	onRemove,
 	row,
 	onSetCount,
 	onOpenItem,
 	reasons,
 }: {
+	stackKey: string;
+	onRemove?: () => void;
 	row: InventoryRowData;
 	onSetCount: (key: "fir" | "nonFir", value: number) => void;
 	onOpenItem?: () => void;
@@ -30,9 +34,29 @@ export function InventoryRow({
 	);
 	const imageClass =
 		"relative flex size-12 shrink-0 items-center justify-center overflow-hidden border border-highlight/5 bg-shadow/40";
+	if (onRemove)
+		return (
+			<li>
+				<button
+					type="button"
+					data-inventory-stack={stackKey}
+					disabled={row.fir <= 0 && row.nonFir <= 0}
+					onClick={onRemove}
+					aria-label={"Remove " + name}
+					className="flex w-full items-center gap-3 rounded-md border border-border-color bg-secondary/20 p-3 text-left text-sm enabled:hover:border-danger enabled:hover:bg-danger/10 focus-visible:outline-danger disabled:opacity-50"
+				>
+					<span className={imageClass}>{image}</span>
+					<span className="min-w-0 flex-1 truncate">{row.item ? label : row.id}</span>
+					<span className="text-fir">{row.fir} FiR</span>
+					<span>{row.nonFir} non-FiR</span>
+					<Trash2 size={16} className="text-danger" />
+				</button>
+			</li>
+		);
 	const hasUses = !!row.item && !isEmpty && !!reasons;
 	return (
 		<li
+			data-inventory-stack={stackKey}
 			className={cn(
 				// Below sm everything stacks; sm puts uses under the item; md+ gives uses their own column.
 				"grid gap-3 rounded-md border border-border-color bg-secondary/20 p-3 transition-opacity sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center md:grid-cols-[10rem_minmax(0,1fr)_auto] lg:grid-cols-[16rem_minmax(0,1fr)_auto]",
@@ -45,7 +69,6 @@ export function InventoryRow({
 						type="button"
 						onClick={onOpenItem}
 						aria-label={`Open ${name}`}
-						title={name}
 						className={cn(imageClass, "transition-colors hover:border-brand/50")}
 					>
 						{image}
@@ -58,15 +81,12 @@ export function InventoryRow({
 						<button
 							type="button"
 							onClick={onOpenItem}
-							title={name}
 							className="block max-w-full truncate text-left text-sm font-medium text-foreground hover:text-brand"
 						>
 							{label}
 						</button>
 					) : (
-						<div className="truncate text-sm font-medium text-foreground" title={name}>
-							{label}
-						</div>
+						<div className="truncate text-sm font-medium text-foreground">{label}</div>
 					)}
 					{(!row.item || isEmpty) && (
 						<div className="truncate text-[11px] text-muted-foreground">
@@ -147,7 +167,7 @@ function CountStepper({
 					"flex items-center overflow-hidden rounded border bg-shadow/40 focus-within:border-brand/50",
 					isNegative ? "border-danger/60" : "border-highlight/10",
 				)}
-				title={isNegative ? "Negative balance: items were consumed that were never logged" : undefined}
+				aria-description={isNegative ? "Negative balance: items were consumed that were never logged" : undefined}
 			>
 				{/* Steppers never create a negative balance; + moves an existing one back toward zero. */}
 				<button
