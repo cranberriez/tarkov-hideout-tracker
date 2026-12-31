@@ -1,6 +1,5 @@
 "use client";
 
-import type { CSSProperties } from "react";
 import { useMemo } from "react";
 import { Bug } from "lucide-react";
 import { useUserStore } from "@/lib/stores/useUserStore";
@@ -92,19 +91,13 @@ export function QuestDetailsPane({ quest }: { quest: FullQuest }) {
 	const {
 		showDebug,
 		setShowDebug,
-		isDesktopMapOpen,
-		setIsDesktopMapOpen,
 		isHeaderCondensed,
-		isCompactMapOpen,
-		mapWidthPercent,
-		isResizingMap,
 		setHoveredObjectiveId,
 		detailScrollRef,
-		detailSplitRef,
 		selectedDetailMap,
 		highlightedObjectiveId,
 		showObjectiveOnMap,
-		openCompactMap,
+		expandMap,
 		handleDetailScroll,
 	} = controller;
 	const traderTabLabel = essential ? "Essential" : `LL${getQuestTraderTabLoyaltyLevel(quest)}`;
@@ -112,103 +105,80 @@ export function QuestDetailsPane({ quest }: { quest: FullQuest }) {
 	return (
 		<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--background)]">
 			<div
-				ref={detailSplitRef}
-				className={cn(
-					"flex min-h-0 flex-1 flex-col overflow-hidden min-[1700px]:grid min-[1700px]:grid-cols-[minmax(0,1fr)_var(--quest-map-width)]",
-					!isResizingMap && "min-[1700px]:transition-[grid-template-columns] min-[1700px]:duration-200",
-				)}
-				style={
-					{
-						"--quest-map-width": selectedDetailMap && isDesktopMapOpen ? `${mapWidthPercent}%` : "0px",
-					} as CSSProperties
-				}
+				ref={detailScrollRef}
+				onScroll={(event) => handleDetailScroll(event.currentTarget.scrollTop)}
+				className="min-h-0 min-w-0 flex-1 overflow-y-auto pt-[212px] [overflow-anchor:none] lg:pt-0"
 			>
-				<div
-					ref={detailScrollRef}
-					onScroll={(event) => handleDetailScroll(event.currentTarget.scrollTop)}
-					className={cn(
-						"min-h-0 min-w-0 overflow-y-auto pt-[212px] [overflow-anchor:none] lg:pt-0",
-						isCompactMapOpen && "hidden min-[1700px]:block",
-					)}
-				>
-					<QuestDetailsHeader
-						quest={quest}
-						status={status}
-						traderImage={traderImage}
-						traderTabLabel={traderTabLabel}
-						locationLabel={locationLabel}
-						hasHeaderMetadata={hasHeaderMetadata}
-						essential={essential}
-						pinned={pinned}
-						hidden={hidden}
-						isCondensed={isHeaderCondensed}
-						isCompactMapOpen={isCompactMapOpen}
-						isDesktopMapOpen={isDesktopMapOpen}
-						hasObjectiveMap={!!selectedDetailMap}
-						visualizerLines={visualizerLines}
-						onToggleCompletion={() => {
-							if (status.status !== "completed") retainQuestAfterCompletion(quest.id);
-							requestToggleQuestCompletion(quest.id);
-						}}
-						onFail={() => requestFailQuest(quest.id)}
-						onResetStatus={() => requestResetQuestStatus(quest.id)}
-						onTogglePinned={() => togglePinnedQuest(quest.id)}
-						onToggleHidden={() => toggleIgnoredQuest(quest.id)}
-						onShowMap={openCompactMap}
-						onShowDesktopMap={() => setIsDesktopMapOpen(true)}
-						onOpenVisualizer={(lineId) => openQuestVisualizer(lineId, quest.id)}
-					/>
-					{multipleChoiceQuests.length > 1 && (
-						<QuestMultipleChoiceBanner quest={quest} multipleChoiceQuests={multipleChoiceQuests} />
-					)}
-					<div className="max-w-6xl px-6 py-10 sm:px-9">
-						<section>
-							<QuestEndingBanner questId={quest.id} />
-							<QuestEndingFailureBanner questId={quest.id} />
-							{(hasRequirements || leadsTo.length > 0 || hasFailureDetails) && (
-								<div className="mb-12 flex flex-wrap gap-x-10 gap-y-8">
-									{hasRequirements && (
-										<QuestRequirements
-											quest={quest}
-											quests={quests}
-											playerLevel={playerLevel}
-											prestigeLevel={prestigeLevel}
-											faction={questFaction}
-											traderLoyaltyLevels={traderLoyaltyLevels}
-											fenceReputation={fenceReputation}
-											completedQuests={completedQuests}
-											failedQuests={failedQuests}
-											traderTierCompletionGates={traderTierCompletionGates}
-											unknownOtherRequirements={unknownOtherRequirements}
-											questsById={questsById}
-										/>
-									)}
-									{leadsTo.length > 0 && <QuestUnlocks leadsTo={leadsTo} />}
-									{hasFailureDetails && <QuestFailureConditions quest={quest} questsById={questsById} />}
-								</div>
-							)}
-							<QuestObjectives
-								questId={quest.id}
-								objectiveCount={quest.objectives.length}
-								objectivePresentation={objectivePresentation}
-								completedObjectiveIds={completedObjectiveIds}
-								focusedObjectiveId={highlightedObjectiveId}
-								onHoverObjective={setHoveredObjectiveId}
-								onShowObjectiveOnMap={showObjectiveOnMap}
-								onToggleObjectiveCompletion={toggleQuestObjectiveCompletion}
-							/>
-
-							{hasQuestRewards(quest) && <QuestRewards quest={quest} itemById={itemById} />}
-						</section>
-						<QuestDataNote quest={quest} />
-					</div>
-					<QuestMobileMenuSpacer />
-				</div>
-
-				<QuestObjectiveMap
+				<QuestDetailsHeader
 					quest={quest}
-					controller={controller}
+					status={status}
+					traderImage={traderImage}
+					traderTabLabel={traderTabLabel}
+					locationLabel={locationLabel}
+					hasHeaderMetadata={hasHeaderMetadata}
+					essential={essential}
+					pinned={pinned}
+					hidden={hidden}
+					isCondensed={isHeaderCondensed}
+					hasObjectiveMap={!!selectedDetailMap}
+					visualizerLines={visualizerLines}
+					onToggleCompletion={() => {
+						if (status.status !== "completed") retainQuestAfterCompletion(quest.id);
+						requestToggleQuestCompletion(quest.id);
+					}}
+					onFail={() => requestFailQuest(quest.id)}
+					onResetStatus={() => requestResetQuestStatus(quest.id)}
+					onTogglePinned={() => togglePinnedQuest(quest.id)}
+					onToggleHidden={() => toggleIgnoredQuest(quest.id)}
+					onShowMap={expandMap}
+					onOpenVisualizer={(lineId) => openQuestVisualizer(lineId, quest.id)}
 				/>
+				{multipleChoiceQuests.length > 1 && (
+					<QuestMultipleChoiceBanner quest={quest} multipleChoiceQuests={multipleChoiceQuests} />
+				)}
+				<div className="max-w-6xl px-6 py-10 sm:px-9">
+					<section>
+						<QuestEndingBanner questId={quest.id} />
+						<QuestEndingFailureBanner questId={quest.id} />
+						{(hasRequirements || leadsTo.length > 0 || hasFailureDetails) && (
+							<div className="mb-12 flex flex-wrap gap-x-10 gap-y-8">
+								{hasRequirements && (
+									<QuestRequirements
+										quest={quest}
+										quests={quests}
+										playerLevel={playerLevel}
+										prestigeLevel={prestigeLevel}
+										faction={questFaction}
+										traderLoyaltyLevels={traderLoyaltyLevels}
+										fenceReputation={fenceReputation}
+										completedQuests={completedQuests}
+										failedQuests={failedQuests}
+										traderTierCompletionGates={traderTierCompletionGates}
+										unknownOtherRequirements={unknownOtherRequirements}
+										questsById={questsById}
+									/>
+								)}
+								{leadsTo.length > 0 && <QuestUnlocks leadsTo={leadsTo} />}
+								{hasFailureDetails && <QuestFailureConditions quest={quest} questsById={questsById} />}
+							</div>
+						)}
+						<QuestObjectiveMap key={quest.id} quest={quest} controller={controller} />
+						<QuestObjectives
+							questId={quest.id}
+							objectiveCount={quest.objectives.length}
+							objectivePresentation={objectivePresentation}
+							completedObjectiveIds={completedObjectiveIds}
+							focusedObjectiveId={highlightedObjectiveId}
+							onHoverObjective={setHoveredObjectiveId}
+							onShowObjectiveOnMap={showObjectiveOnMap}
+							onToggleObjectiveCompletion={toggleQuestObjectiveCompletion}
+						/>
+
+						{hasQuestRewards(quest) && <QuestRewards quest={quest} itemById={itemById} />}
+					</section>
+					<QuestDataNote quest={quest} />
+				</div>
+				<QuestMobileMenuSpacer />
 			</div>
 
 			{isDev && (

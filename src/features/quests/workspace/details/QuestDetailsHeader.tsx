@@ -31,8 +31,6 @@ export function QuestDetailsHeader({
 	pinned,
 	hidden,
 	isCondensed,
-	isCompactMapOpen,
-	isDesktopMapOpen,
 	hasObjectiveMap,
 	visualizerLines,
 	onToggleCompletion,
@@ -41,7 +39,6 @@ export function QuestDetailsHeader({
 	onTogglePinned,
 	onToggleHidden,
 	onShowMap,
-	onShowDesktopMap,
 	onOpenVisualizer,
 }: {
 	quest: FullQuest;
@@ -54,8 +51,6 @@ export function QuestDetailsHeader({
 	pinned: boolean;
 	hidden: boolean;
 	isCondensed: boolean;
-	isCompactMapOpen: boolean;
-	isDesktopMapOpen: boolean;
 	hasObjectiveMap: boolean;
 	visualizerLines: QuestBranchLine[];
 	onToggleCompletion: () => void;
@@ -64,7 +59,6 @@ export function QuestDetailsHeader({
 	onTogglePinned: () => void;
 	onToggleHidden: () => void;
 	onShowMap: () => void;
-	onShowDesktopMap: () => void;
 	onOpenVisualizer: (lineId: string) => void;
 }) {
 	return (
@@ -72,7 +66,6 @@ export function QuestDetailsHeader({
 			className={cn(
 				"relative z-40 shrink-0 overflow-visible border-b border-highlight/8 bg-[var(--surface-raised)] transition-[padding,min-height] duration-200 max-lg:absolute max-lg:inset-x-0 max-lg:top-0",
 				isCondensed ? "min-h-0 px-4 py-2.5 sm:px-6" : "min-h-48 px-5 py-5 sm:px-7 sm:py-6",
-				isCompactMapOpen && "max-lg:hidden",
 			)}
 		>
 			{quest.taskImageLink && (
@@ -91,18 +84,6 @@ export function QuestDetailsHeader({
 				</div>
 			)}
 			<div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[var(--background)] via-[var(--background)]/88 to-transparent" />
-			{hasObjectiveMap && !isDesktopMapOpen && (
-				<Button
-					iconOnly
-					size="md"
-					onClick={onShowDesktopMap}
-					className="absolute right-3 top-3 z-10 hidden shadow-lg min-[1700px]:inline-flex"
-					aria-label="Show objective map"
-					title="Show objective map"
-				>
-					<MapIcon size={16} />
-				</Button>
-			)}
 			<div className={cn("relative", !isCondensed && "max-w-4xl sm:pr-10")}>
 				<div
 					className={cn(
@@ -215,8 +196,9 @@ export function QuestDetailsHeader({
 							{hidden ? <Eye size={14} /> : <EyeOff size={14} />}
 							{hidden ? "Show quest" : "Hide quest"}
 						</Button>
+
 						{hasObjectiveMap && (
-							<Button title="Show the objective map" onClick={onShowMap} className="min-[1700px]:hidden">
+							<Button title="Show the objective map" onClick={onShowMap}>
 								<MapIcon size={14} /> Show map
 							</Button>
 						)}

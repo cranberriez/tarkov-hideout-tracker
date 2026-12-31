@@ -8,14 +8,14 @@ export function QuestDataNote({ quest }: { quest: FullQuest }) {
 			<Info size={16} className="mt-[3px] shrink-0" />
 			{quest.customSource ? (
 				<p>
-					This quest was entered by hand from the{" "}
+					This quest was entered by hand from a{" "}
 					<a
 						href={quest.customSource}
 						target="_blank"
 						rel="noreferrer"
 						className="font-medium underline decoration-warning/40 underline-offset-2 hover:text-warning"
 					>
-						wiki
+						quest guide
 					</a>{" "}
 					after the latest game update, so its details may be inaccurate.
 				</p>

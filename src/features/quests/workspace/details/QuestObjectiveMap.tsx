@@ -1,7 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { ChevronRight, GripVertical, X } from "lucide-react";
+import { Fullscreen, Maximize2, Minimize2, Shrink } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { FullQuest } from "@/types/quests";
@@ -15,7 +16,6 @@ const LazyQuestObjectivesMap = dynamic(
 	},
 );
 
-/** Resizable objective map beside (desktop) or over (compact) the quest details. */
 export function QuestObjectiveMap({
 	quest,
 	controller,
@@ -24,14 +24,9 @@ export function QuestObjectiveMap({
 	controller: ReturnType<typeof useQuestDetailsController>;
 }) {
 	const {
-		isDesktopMapOpen,
-		setIsDesktopMapOpen,
-		isCompactMapOpen,
-		closeCompactMap,
-		mapWidthPercent,
-		setMapWidthPercent,
-		isResizingMap,
-		setIsResizingMap,
+		mapExpanded,
+		expandMap,
+		collapseMap,
 		hoveredObjectiveId,
 		mapSectionRef,
 		detailMaps,
@@ -41,121 +36,117 @@ export function QuestObjectiveMap({
 		focusRequestKey,
 		selectMarkerObjective,
 		selectDetailMap,
-		resizeMapFromPointer,
 	} = controller;
+	const [fullscreen, setFullscreen] = useState(false);
+	useEffect(() => {
+		const sync = () => setFullscreen(document.fullscreenElement === mapSectionRef.current);
+		const escape = (e: KeyboardEvent) => {
+			if (e.key !== "Escape" || document.fullscreenElement) return;
+			if (mapSectionRef.current?.matches(":popover-open")) mapSectionRef.current.hidePopover();
+			else if (mapExpanded) collapseMap();
+		};
+		document.addEventListener("fullscreenchange", sync);
+		document.addEventListener("keydown", escape);
+		return () => {
+			document.removeEventListener("fullscreenchange", sync);
+			document.removeEventListener("keydown", escape);
+		};
+	}, [mapExpanded, collapseMap, mapSectionRef]);
 	if (!selectedDetailMap) return null;
 
+	async function toggleFullscreen() {
+		const section = mapSectionRef.current;
+		if (!section) return;
+		if (document.fullscreenElement === section) return document.exitFullscreen();
+		if (fullscreen) return section.hidePopover();
+		try {
+			await section.requestFullscreen();
+		} catch {
+			// Embedded browsers may disallow the Fullscreen API. Use the viewport top layer.
+			section.setAttribute("popover", "manual");
+			section.showPopover();
+			setFullscreen(true);
+		}
+	}
+	const panelLabel = mapExpanded ? "Return to quest details" : "Expand map to details panel";
+	const screenLabel = fullscreen ? "Exit fullscreen" : "Fullscreen map";
+
 	return (
-		<aside
-			ref={mapSectionRef}
-			className={cn(
-				"relative min-h-0 flex-1 flex-col bg-[var(--background)]",
-				isCompactMapOpen ? "flex" : "hidden",
-				"min-[1700px]:order-last min-[1700px]:h-auto min-[1700px]:min-h-0 min-[1700px]:border-l min-[1700px]:border-highlight/10",
-				isDesktopMapOpen ? "min-[1700px]:flex" : "min-[1700px]:hidden",
-			)}
-		>
-			{isDesktopMapOpen && (
-				<div
-					role="separator"
-					aria-label="Resize objective map"
-					aria-orientation="vertical"
-					aria-valuemin={28}
-					aria-valuemax={65}
-					aria-valuenow={Math.round(mapWidthPercent)}
-					tabIndex={0}
-					onPointerDown={(event) => {
-						event.preventDefault();
-						event.currentTarget.setPointerCapture(event.pointerId);
-						setIsResizingMap(true);
-						resizeMapFromPointer(event.clientX);
-					}}
-					onPointerMove={(event) => {
-						if (event.currentTarget.hasPointerCapture(event.pointerId)) resizeMapFromPointer(event.clientX);
-					}}
-					onPointerUp={(event) => {
-						if (event.currentTarget.hasPointerCapture(event.pointerId))
-							event.currentTarget.releasePointerCapture(event.pointerId);
-						setIsResizingMap(false);
-					}}
-					onPointerCancel={() => setIsResizingMap(false)}
-					onKeyDown={(event) => {
-						if (event.key === "ArrowLeft") setMapWidthPercent((current) => Math.min(65, current + 2));
-						if (event.key === "ArrowRight") setMapWidthPercent((current) => Math.max(28, current - 2));
-					}}
-					className={cn(
-						"absolute inset-y-0 left-0 z-30 hidden w-2 -translate-x-1/2 cursor-col-resize touch-none items-center justify-center outline-none transition-colors min-[1700px]:flex",
-						"after:h-14 after:w-px after:bg-highlight/15 after:transition-all hover:bg-brand/10 hover:after:h-24 hover:after:bg-brand focus-visible:bg-brand/10 focus-visible:after:h-24 focus-visible:after:bg-brand",
-						isResizingMap && "bg-brand/15 after:h-24 after:w-0.5 after:bg-brand",
-					)}
-				>
-					<GripVertical size={12} className="absolute text-subtle-foreground" />
-				</div>
-			)}
-			<div className="flex min-h-11 shrink-0 border-b border-highlight/10 bg-[var(--card-bg)]">
-				<button
-					type="button"
-					onClick={() => setIsDesktopMapOpen(false)}
-					className="hidden aspect-square h-full min-h-11 shrink-0 items-center justify-center border-r border-highlight/10 text-subtle-foreground transition-colors hover:bg-highlight/5 hover:text-foreground min-[1700px]:flex"
-					aria-label="Hide objective map"
-					aria-expanded
-					title="Hide objective map"
-				>
-					<ChevronRight size={17} />
-				</button>
-				<div className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2">
-					<div className="min-w-0 shrink-0">
-						<p className="truncate text-xs">
-							{selectedDetailMap.locationCount} mapped location{selectedDetailMap.locationCount === 1 ? "" : "s"} on{" "}
-							{selectedDetailMap.name}
-						</p>
-					</div>
-					{detailMaps.length > 1 && (
-						<div className="ml-auto flex min-w-0 flex-wrap justify-end gap-1" aria-label="Quest objective maps">
-							{detailMaps.map((map) => (
+		<div className="mb-7 h-[clamp(240px,32dvh,340px)]">
+			<section
+				ref={mapSectionRef}
+				aria-label="Objective locations"
+				onToggle={(event) => {
+					if (event.newState === "closed") {
+						event.currentTarget.removeAttribute("popover");
+						setFullscreen(false);
+					}
+				}}
+				className={cn(
+					"flex flex-col overflow-hidden bg-[var(--background)] text-foreground",
+					fullscreen
+						? "fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none border-0 p-0"
+						: mapExpanded
+							? "absolute inset-0 z-50"
+							: "relative h-full rounded-lg border border-highlight/10",
+				)}
+			>
+				<div className="flex shrink-0 items-center gap-1 border-b border-highlight/10 bg-[var(--card-bg)] px-2 py-1.5">
+					<div className="flex min-w-0 flex-1 flex-wrap items-center gap-1" aria-label="Quest objective maps">
+						{detailMaps.length === 1 ? (
+							<span className="truncate px-1 text-xs font-medium">
+								{selectedDetailMap.name} · {selectedDetailMap.locationCount} location
+								{selectedDetailMap.locationCount === 1 ? "" : "s"}
+							</span>
+						) : (
+							detailMaps.map((map) => (
 								<Button
 									key={map.key}
 									size="xs"
 									selected={map.key === selectedDetailMapKey}
 									aria-pressed={map.key === selectedDetailMapKey}
 									onClick={() => selectDetailMap(map.key)}
-									className="h-6 text-[10px] uppercase tracking-wider"
 								>
 									{map.name} · {map.locationCount}
 								</Button>
-							))}
-						</div>
+							))
+						)}
+					</div>
+					{!fullscreen && (
+						<Button
+							iconOnly
+							size="sm"
+							title={panelLabel}
+							aria-label={panelLabel}
+							aria-expanded={mapExpanded}
+							onClick={mapExpanded ? collapseMap : expandMap}
+						>
+							{mapExpanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+						</Button>
 					)}
-					<Button
-						tone="danger"
-						iconOnly
-						onClick={closeCompactMap}
-						className="ml-auto min-[1700px]:hidden"
-						aria-label="Close objective map"
-						title="Close objective map"
-					>
-						<X size={15} />
+					<Button iconOnly size="sm" title={screenLabel} aria-label={screenLabel} onClick={toggleFullscreen}>
+						{fullscreen ? <Shrink size={16} /> : <Fullscreen size={16} />}
 					</Button>
 				</div>
-			</div>
-			<div className="relative min-h-0 flex-1 overflow-hidden bg-[var(--background)]">
-				<LazyQuestObjectivesMap
-					key={`${quest.id}:${selectedDetailMap.key}`}
-					quest={quest}
-					mapKey={selectedDetailMap.key}
-					hoveredObjectiveId={hoveredObjectiveId}
-					focusedObjectiveId={focusedObjectiveId}
-					focusRequestKey={focusRequestKey}
-					onObjectiveSelect={selectMarkerObjective}
-				/>
-			</div>
-		</aside>
+				<div className="relative min-h-0 flex-1 overflow-hidden bg-[var(--background)]">
+					<LazyQuestObjectivesMap
+						key={`${quest.id}:${selectedDetailMap.key}`}
+						quest={quest}
+						mapKey={selectedDetailMap.key}
+						hoveredObjectiveId={hoveredObjectiveId}
+						focusedObjectiveId={focusedObjectiveId}
+						focusRequestKey={focusRequestKey}
+						onObjectiveSelect={selectMarkerObjective}
+					/>
+				</div>
+			</section>
+		</div>
 	);
 }
 
 function MapLoadingPlaceholder({ label }: { label: string }) {
 	return (
-		<div className="flex h-full min-h-72 items-center justify-center bg-[var(--background)] p-8 text-center">
+		<div className="flex h-full items-center justify-center bg-[var(--background)] p-8 text-center">
 			<div>
 				<span className="mx-auto block h-5 w-5 animate-spin rounded-full border-2 border-highlight/10 border-t-brand" />
 				<p className="mt-3 text-xs font-medium text-subtle-foreground">{label}</p>

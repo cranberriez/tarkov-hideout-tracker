@@ -5,11 +5,8 @@ import type { QuestDetailMapData } from "./quest-details-model";
 
 export function useQuestDetailsController(questId: string | null, questMapData: QuestDetailMapData | null) {
 	const [showDebug, setShowDebug] = useState(false);
-	const [isDesktopMapOpen, setIsDesktopMapOpen] = useState(true);
 	const [condensedQuestId, setCondensedQuestId] = useState<string | null>(null);
-	const [compactMapQuestId, setCompactMapQuestId] = useState<string | null>(null);
-	const [mapWidthPercent, setMapWidthPercent] = useState(46);
-	const [isResizingMap, setIsResizingMap] = useState(false);
+	const [expandedMapQuestId, setExpandedMapQuestId] = useState<string | null>(null);
 	const [hoveredObjectiveId, setHoveredObjectiveId] = useState<string | null>(null);
 	const [mapTarget, setMapTarget] = useState<{
 		questId: string;
@@ -20,7 +17,6 @@ export function useQuestDetailsController(questId: string | null, questMapData: 
 	const [mapSelection, setMapSelection] = useState<{ questId: string; objectiveId: string } | null>(null);
 	const mapSectionRef = useRef<HTMLElement>(null);
 	const detailScrollRef = useRef<HTMLDivElement>(null);
-	const detailSplitRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
 		detailScrollRef.current?.scrollTo({ top: 0 });
@@ -36,11 +32,12 @@ export function useQuestDetailsController(questId: string | null, questMapData: 
 		return () => desktop.removeEventListener("change", clearDesktopCondensedHeader);
 	}, []);
 
-	const isCompactMapOpen = compactMapQuestId === questId;
+	const mapExpanded = !!questId && expandedMapQuestId === questId;
+	const collapseMap = useCallback(() => setExpandedMapQuestId(null), []);
 	useEffect(() => {
-		document.body.classList.toggle("quest-objective-map-active", isCompactMapOpen);
+		document.body.classList.toggle("quest-objective-map-active", mapExpanded);
 		return () => document.body.classList.remove("quest-objective-map-active");
-	}, [isCompactMapOpen]);
+	}, [mapExpanded]);
 
 	const detailMaps = questMapData?.maps ?? [];
 	const selectedDetailMapKey =
@@ -74,8 +71,7 @@ export function useQuestDetailsController(questId: string | null, questMapData: 
 				objectiveId,
 				requestKey: (current?.requestKey ?? 0) + 1,
 			}));
-			setIsDesktopMapOpen(true);
-			if (!window.matchMedia("(min-width: 1700px)").matches) setCompactMapQuestId(questId);
+			mapSectionRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
 		},
 		[questId],
 	);
@@ -83,6 +79,7 @@ export function useQuestDetailsController(questId: string | null, questMapData: 
 	const selectDetailMap = useCallback(
 		(mapKey: string) => {
 			if (!questId) return;
+			setMapSelection(null);
 			setMapTarget((current) => ({
 				questId,
 				mapKey,
@@ -93,18 +90,10 @@ export function useQuestDetailsController(questId: string | null, questMapData: 
 		[questId],
 	);
 
-	const openCompactMap = useCallback(() => {
+	const expandMap = useCallback(() => {
 		if (!questId) return;
-		setIsDesktopMapOpen(true);
-		setCompactMapQuestId(questId);
+		setExpandedMapQuestId(questId);
 	}, [questId]);
-
-	const resizeMapFromPointer = useCallback((clientX: number) => {
-		const bounds = detailSplitRef.current?.getBoundingClientRect();
-		if (!bounds || bounds.width === 0) return;
-		const nextWidth = ((bounds.right - clientX) / bounds.width) * 100;
-		setMapWidthPercent(Math.min(65, Math.max(28, nextWidth)));
-	}, []);
 
 	const handleDetailScroll = useCallback(
 		(scrollTop: number) => {
@@ -121,20 +110,13 @@ export function useQuestDetailsController(questId: string | null, questMapData: 
 	return {
 		showDebug,
 		setShowDebug,
-		isDesktopMapOpen,
-		setIsDesktopMapOpen,
 		isHeaderCondensed: condensedQuestId === questId,
-		isCompactMapOpen,
-		closeCompactMap: () => setCompactMapQuestId(null),
-		mapWidthPercent,
-		setMapWidthPercent,
-		isResizingMap,
-		setIsResizingMap,
+		mapExpanded,
+		collapseMap,
 		hoveredObjectiveId,
 		setHoveredObjectiveId,
 		mapSectionRef,
 		detailScrollRef,
-		detailSplitRef,
 		detailMaps,
 		selectedDetailMapKey,
 		selectedDetailMap,
@@ -144,8 +126,7 @@ export function useQuestDetailsController(questId: string | null, questMapData: 
 		selectMarkerObjective,
 		showObjectiveOnMap,
 		selectDetailMap,
-		openCompactMap,
-		resizeMapFromPointer,
+		expandMap,
 		handleDetailScroll,
 	};
 }
