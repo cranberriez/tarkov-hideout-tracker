@@ -6,16 +6,15 @@ import { decodeSearchManifest, searchManifestItems, validateSearchManifest } fro
 import { searchManifestOptions } from "./query";
 import { removeGameDataScope } from "../query/scope";
 import { REMOVED_QUEST_IDS } from "../quests/removed-quests";
-import type { FullQuest } from "../../types/quests";
+import { COLLECTOR_QUEST_ID_BY_MODE } from "../quests/collector";
 
-const quest = (id: string, lightkeeperRequired = false) =>
-	({
-		id,
-		name: id,
-		normalizedName: id,
-		trader: { id: "trader", name: "Trader", normalizedName: "trader" },
-		lightkeeperRequired,
-	}) as FullQuest;
+const quest = (id: string, lightkeeperRequired = false) => ({
+	id,
+	name: id,
+	normalizedName: id,
+	trader: { id: "trader", name: "Trader", normalizedName: "trader" },
+	lightkeeperRequired,
+});
 const items = [
 	{
 		id: "gpu",
@@ -49,6 +48,23 @@ test("round trip keeps identities and short names, omits optional images and exc
 		["keep", "seasonal"],
 	);
 	assert.equal("releaseId" in seasonal, false);
+});
+
+test("search accepts identity-only rows for quests with reviewed prerequisites", () => {
+	for (const mode of ["regular", "pve", "pvp-season"] as const) {
+		const id = mode === "pvp-season" ? "6b23954a94fc85aa490af7d4" : "675c15fbf7da9792a4059871";
+		const manifest = buildSearchManifest(mode, items, [quest(id)], traders);
+		assert.ok(manifest.quests.some((row) => row.id === id));
+	}
+});
+
+test("compact Collector rows without objectives keep quests and items searchable", () => {
+	for (const mode of ["regular", "pve", "pvp-season"] as const) {
+		const id = COLLECTOR_QUEST_ID_BY_MODE[mode];
+		const manifest = buildSearchManifest(mode, items, [quest(id)], traders);
+		assert.ok(manifest.quests.some((entry) => entry.id === id));
+		assert.equal(manifest.items[0].id, "gpu");
+	}
 });
 
 test("malformed, empty, duplicate and cross-scope manifests are rejected", () => {

@@ -271,6 +271,8 @@ export interface FullQuest {
 	objectives: FullQuestObjective[];
 }
 
+export type QuestIdentity = Pick<FullQuest, "id" | "name" | "normalizedName" | "trader" | "lightkeeperRequired">;
+
 /** List/progression metadata. Full objectives and rewards are fetched by quest ID on demand. */
 export interface QuestSummary extends Omit<
 	FullQuest,
