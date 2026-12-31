@@ -32,6 +32,40 @@
 			]
 		},
 		{
+			"id": "custom-guiding-hand-the-mark",
+			"anchor": "5d24b81486f77439c92d6ba8",
+			"fallbackOnly": true,
+			"name": "The Guiding Hand - The Mark",
+			"trader": "jaeger",
+			"source": "https://escapefromtarkov.fandom.com/wiki/The_Guiding_Hand_-_The_Mark",
+			"note": "Temporary quest ID. Positions estimated from the wiki map arrows relative to Mountain Pass, Cliff Descent and Climber's Trail. Heights approximate nearby terrain.",
+			"requires": ["6afff81825e7cd0e1237ebbb"],
+			"experience": 28000,
+			"objectives": [
+				{
+					"type": "plantItem",
+					"description": "Lighthouse — Stash a Killer's knife at the sandbags beside the wooden crates near Mountain Pass (approximate marker).",
+					"maps": ["lighthouse"],
+					"itemIds": ["6afee583485e0a6ca804e6bc"],
+					"position": { "x": -176, "y": 34, "z": -54 }
+				},
+				{
+					"type": "plantItem",
+					"description": "Reserve — Stash a Killer's knife at the red sand box by the concrete steps and metal stairs near Cliff Descent (approximate marker).",
+					"maps": ["reserve"],
+					"itemIds": ["6afee583485e0a6ca804e6bc"],
+					"position": { "x": -14, "y": 20, "z": 196 }
+				},
+				{
+					"type": "plantItem",
+					"description": "Shoreline — Stash a Killer's knife at the spruce by the rocks across the stream from Climber's Trail (approximate marker).",
+					"maps": ["shoreline"],
+					"itemIds": ["6afee583485e0a6ca804e6bc"],
+					"position": { "x": -168, "y": -11, "z": -358 }
+				}
+			]
+		},
+		{
 			"id": "6afff81825e7cd0e1237ebe3",
 			"anchor": "5d24b81486f77439c92d6ba8",
 			"fallbackOnly": true,

@@ -4,6 +4,7 @@ import type { FullQuest } from "@/types/quests";
 import pveTasks from "../data/tasks-pve.json";
 import pvpSeasonTasks from "../data/tasks-pvp-season.json";
 import regularTasks from "../data/tasks-regular.json";
+import { toQuestSummary } from "./quest-summary";
 import {
 	applyCustomQuests,
 	CUSTOM_QUEST_MANIFEST,
@@ -116,6 +117,27 @@ test("Trails uses three single-map markers until the provider supplies the quest
 	assert.deepEqual(
 		applyCustomQuests([anchor, real], "regular").filter((q) => q.id === id),
 		[real],
+	);
+});
+
+test("The Mark consumes one knife at each placement and retires on a same-name release", () => {
+	const anchor = quest("5d24b81486f77439c92d6ba8", "Acquaintance");
+	const mark = applyCustomQuests([anchor], "regular").find((q) => q.id === "custom-guiding-hand-the-mark")!;
+	assert.deepEqual(
+		mark.taskRequirements.map((r) => r.task.id),
+		["6afff81825e7cd0e1237ebbb"],
+	);
+	assert.deepEqual(
+		mark.objectives.map((o) => o.locations?.[0]?.map.normalizedName),
+		["lighthouse", "reserve", "shoreline"],
+	);
+	assert.ok(mark.objectives.every((o) => o.type === "plantItem" && o.count === 1 && o.locations?.[0]?.position));
+	assert.ok(mark.objectives.every((o) => o.locations?.[0]?.source === "estimate"));
+	assert.deepEqual(toQuestSummary(mark).itemNeeds, [{ itemId: "6afee583485e0a6ca804e6bc", count: 3, firCount: 0 }]);
+	const official = quest("official", mark.name);
+	assert.deepEqual(
+		applyCustomQuests([anchor, official], "regular").filter((q) => q.name === mark.name),
+		[official],
 	);
 });
 

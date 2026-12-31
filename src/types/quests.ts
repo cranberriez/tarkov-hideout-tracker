@@ -77,7 +77,7 @@ export interface QuestMapLocation {
 	outline: MapPoint3D[];
 	top?: number;
 	bottom?: number;
-	source: "zone" | "possibleLocation";
+	source: "zone" | "possibleLocation" | "estimate";
 }
 
 export type QuestItemObjectiveScope = "specific" | "anyOf" | "broadAny";

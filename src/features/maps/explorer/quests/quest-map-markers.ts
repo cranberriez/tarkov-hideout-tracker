@@ -94,6 +94,7 @@ export function buildQuestMarkers(
 					label: quest.name,
 					tags: [
 						OBJECTIVE_CATEGORY_SHORT_LABELS[category],
+						...(location.source === "estimate" ? ["Approximate location"] : []),
 						...(location.source === "possibleLocation" ? ["Possible spawn"] : []),
 					],
 					details: [{ label: "Objective", value: objective.description }],

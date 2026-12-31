@@ -113,7 +113,7 @@ function expandObjective(questId: string, index: number, def: CustomObjectiveDef
 		maps,
 		locations:
 			def.position && maps.length === 1
-				? [{ map: maps[0], position: def.position, outline: [], source: "possibleLocation" as const }]
+				? [{ map: maps[0], position: def.position, outline: [], source: "estimate" as const }]
 				: [],
 		...(def.count === undefined ? {} : { count: def.count }),
 	};
