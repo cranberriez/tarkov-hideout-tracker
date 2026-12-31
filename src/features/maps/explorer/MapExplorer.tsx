@@ -285,7 +285,9 @@ export function MapExplorer({
 
 	// Floors: the followed player's, else the chosen floor, or all floors (null). A pinned marker shows its own floor until unpinned.
 	const floors = useMemo(() => (calibration?.layers.length ? floorsOf(calibration) : []), [calibration]);
-	const [chosenFloor, setChosenFloor] = useState<FloorSelection>(null);
+	const [chosenFloor, setChosenFloor] = useState<FloorSelection>(() =>
+		calibration?.key === "icebreaker" ? baseFloor(calibration).id : null,
+	);
 	const followedFloor = calibration && floors.length && newestPosition ? floorAt(calibration, newestPosition).id : null;
 	const pinnedMarker = pinned ? overlayById.get(pinned) : undefined;
 	const pinFloor =

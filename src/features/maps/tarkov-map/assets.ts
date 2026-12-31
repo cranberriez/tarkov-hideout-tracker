@@ -14,7 +14,7 @@ export type MapAssets = {
 
 /** Straight from tarkov.dev. */
 export const webAssets: MapAssets = {
-  tile: (path) => TILE_HOST + path,
+  tile: (path) => (path.startsWith("icebreaker/") ? "https://maps.tarkov.dev/" : TILE_HOST) + path,
   item: (id) => `${ASSET_HOST}${id}-512.webp`,
   link: (url) => url,
 };

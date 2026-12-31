@@ -108,8 +108,7 @@ Objectives without coordinates stay textual.
 
 ## Assets
 
-Vector art and icons are served from `public/maps/`; tiles come from the configured tile
-host. A map without art draws a plain metric grid. Keep author attribution and licenses
+Vector art and icons are served from `public/maps/`; tiles come from the [configured hosts](../src/features/maps/tarkov-map/assets.ts). Icebreaker uses the updated deck tiles and matching transform pinned separately in [calibration](../src/features/maps/tarkov-map/calibration.json). A map without art draws a plain metric grid. Keep author attribution and licenses
 visible (see the library's [attribution](../src/features/maps/tarkov-map/ATTRIBUTION.md)).
 
 ## Battle-pass document maps

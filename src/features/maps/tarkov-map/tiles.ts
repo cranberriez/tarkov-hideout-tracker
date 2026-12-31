@@ -25,7 +25,8 @@ export function tileRange(map: MapCalibration, z: number, rect: PlaneRect = tile
   if (right < left || bottom < top) return null;
   // Half-open: an edge exactly on a tile boundary does not pull in the next tile.
   const last = (edge: number, first: number) => Math.max(first, Math.ceil(edge / size - 1e-9) - 1);
-  const x0 = Math.floor(left / size), y0 = Math.floor(top / size);
+  // Rotation can leave an exact zero just negative and request a non-existent tile at -1.
+  const x0 = Math.floor(left / size + 1e-9), y0 = Math.floor(top / size + 1e-9);
   return { x0, x1: last(right, x0), y0, y1: last(bottom, y0), size };
 }
 

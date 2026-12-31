@@ -98,7 +98,12 @@ export function QuestObjectivesMap({
 
 	// A pinned marker shows its own floor until unpinned; picking a floor takes over.
 	const floors = useMemo(() => (calibration?.layers.length ? floorsOf(calibration) : []), [calibration]);
-	const [chosenFloor, setChosenFloor] = useState<FloorSelection>(null);
+	const [chosenFloor, setChosenFloor] = useState<FloorSelection>(() => {
+		// Stacking every deck obscures the rooms underneath a quest marker.
+		if (calibration?.key !== "icebreaker") return null;
+		const decks = new Set(markers.map((marker) => floorOf(calibration, marker).id));
+		return decks.size === 1 ? floorOf(calibration, markers[0]).id : null;
+	});
 	const [floorsOpen, setFloorsOpen] = useState(false);
 	const pinnedMarker = pinned ? markersById.get(pinned) : undefined;
 	const pinFloor =

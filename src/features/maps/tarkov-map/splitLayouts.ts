@@ -15,17 +15,8 @@ export type SplitLayout = {
 export const DEFAULT_SPLIT_LAYOUT: SplitLayout = { columnWidth: 1, columnGap: 0.08, floorWidths: {} };
 
 export const splitLayouts: Record<string, Partial<SplitLayout>> = {
-  // Each deck's art, measured from its tiles (width in 256px of the zoom 0 tile, plus a little).
-  icebreaker: {
-    columnWidth: 0.2, columnGap: 0.02,
-    label: { x: 127.5, y: 0 },
-    floorWidths: {
-      "Infirmary": 0.21, "Helipad": 0.21, "Gym/Canteen": 0.19, "Accommodation (lower)": 0.16, "Accommodation (mid)": 0.16,
-      "Accommodation (upper)": 0.16, "Officers' Deck": 0.16, "Stairs (blocked)": 0.18, "Bridge": 0.22, "Bridge Roof": 0.21,
-      "Control Room": 0.08, "Engine Room": 0.12, "Engine Room (upper)": 0.15, "Fuel Pumps (lower)": 0.2, "Fuel Pumps": 0.15,
-      "Storage/Security": 0.21,
-    },
-  },
+  // Icebreaker tiles now fit the narrow deck bounds.
+  icebreaker: { columnWidth: 1, columnGap: 0.12, label: { x: 31, y: 0 } },
 };
 
 export const splitLayoutFor = (key: string): SplitLayout => ({ ...DEFAULT_SPLIT_LAYOUT, ...splitLayouts[key] });

@@ -2,7 +2,8 @@
  "source": {
   "svg": "the-hideout/tarkov-dev-svg-maps@5a8b6115d1c0cf56f2ebaac1a96fa5ae3074d178",
   "calibration": "the-hideout/tarkov-dev@97ff6e7a43d03c10f3f7a3165c8dbcdf2193d6b9",
-  "aliases": "https://json.tarkov.dev/pve/maps"
+  "aliases": "https://json.tarkov.dev/pve/maps",
+  "icebreaker": "the-hideout/tarkov-dev@c42ebba05d24e6442b90a58513cd57c02436f2a6"
  },
  "games": [
   {
@@ -1156,7 +1157,7 @@
       },
       {
        "height": [
-        8.0,
+        8,
         11.1
        ],
        "bounds": [
@@ -1813,234 +1814,195 @@
   "icebreaker": {
    "key": "icebreaker",
    "transform": [
-    1.5,
-    127,
-    1.5,
-    128
+    1.4151464897733554,
+    30.99170812603648,
+    1.4151464897733554,
+    128.35378662244335
    ],
    "coordinateRotation": 180,
    "bounds": [
     [
-     84.7,
-     -85.3
+     21.9,
+     -90.7
     ],
     [
-     -86,
-     85.3
+     -22.099420166015626,
+     90.2
     ]
    ],
    "heightRange": [
-    18.92,
-    19.56
+    18.2,
+    20.8
    ],
-   "tilePath": "icebreaker/06_infirmary/{z}/{x}/{y}.png",
+   "tilePath": "icebreaker/0_infirmary/{z}/{x}/{y}.png",
    "tileSize": 256,
-   "maxZoom": 5,
+   "maxZoom": 6,
    "layers": [
     {
-     "name": "Infirmary",
-     "tilePath": "icebreaker/06_infirmary/{z}/{x}/{y}.png",
+     "name": "Infirmary (0)",
+     "tilePath": "icebreaker/0_infirmary/{z}/{x}/{y}.png",
      "show": true,
      "extents": [
       {
        "height": [
-        18.92,
-        19.56
+        18.2,
+        20.8
        ]
       }
      ]
     },
     {
-     "name": "Helipad",
-     "tilePath": "icebreaker/07_helipad/{z}/{x}/{y}.png",
+     "name": "Helipad (1)",
+     "tilePath": "icebreaker/1_helipad/{z}/{x}/{y}.png",
      "show": false,
      "extents": [
       {
        "height": [
-        19.57,
-        22.1
+        20.8,
+        23.5
        ]
       }
      ]
     },
     {
-     "name": "Gym/Canteen",
-     "tilePath": "icebreaker/08_gym-canteen/{z}/{x}/{y}.png",
+     "name": "Gym/Canteen (2)",
+     "tilePath": "icebreaker/2_gym_canteen/{z}/{x}/{y}.png",
      "show": false,
      "extents": [
       {
        "height": [
-        22.2,
-        25.2
+        23.5,
+        26.4
        ]
       }
      ]
     },
     {
-     "name": "Accommodation (lower)",
-     "tilePath": "icebreaker/09_accommodation_lower/{z}/{x}/{y}.png",
+     "name": "Archives (3)",
+     "tilePath": "icebreaker/3_archives/{z}/{x}/{y}.png",
      "show": false,
      "extents": [
       {
        "height": [
-        25.3,
-        28.2
+        26.4,
+        29.1
        ]
       }
      ]
     },
     {
-     "name": "Accommodation (mid)",
-     "tilePath": "icebreaker/10_accommodation_mid/{z}/{x}/{y}.png",
+     "name": "Conference Room (4)",
+     "tilePath": "icebreaker/4_conference_room/{z}/{x}/{y}.png",
      "show": false,
      "extents": [
       {
        "height": [
-        28.3,
-        31.3
+        29.1,
+        31.6
        ]
       }
      ]
     },
     {
-     "name": "Accommodation (upper)",
-     "tilePath": "icebreaker/11_accommodation_upper/{z}/{x}/{y}.png",
+     "name": "Cabins (5)",
+     "tilePath": "icebreaker/5_cabins/{z}/{x}/{y}.png",
      "show": false,
      "extents": [
       {
        "height": [
-        31.4,
+        31.6,
         34.4
        ]
       }
      ]
     },
     {
-     "name": "Officers' Deck",
-     "tilePath": "icebreaker/12_officers_deck/{z}/{x}/{y}.png",
+     "name": "Officers' Deck (6)",
+     "tilePath": "icebreaker/6_officers_deck/{z}/{x}/{y}.png",
      "show": false,
      "extents": [
       {
        "height": [
-        34.5,
-        37.5
+        34.4,
+        37.1
        ]
       }
      ]
     },
     {
-     "name": "Stairs (blocked)",
-     "tilePath": "icebreaker/13_stairs_blocked/{z}/{x}/{y}.png",
+     "name": "Stairs (blocked) (7)",
+     "tilePath": "icebreaker/7_stairs_blocked/{z}/{x}/{y}.png",
      "show": false,
      "extents": [
       {
        "height": [
-        37.6,
-        40.6
+        37.1,
+        39.8
        ]
       }
      ]
     },
     {
-     "name": "Bridge",
-     "tilePath": "icebreaker/14_bridge/{z}/{x}/{y}.png",
+     "name": "Bridge (8)",
+     "tilePath": "icebreaker/8_bridge/{z}/{x}/{y}.png",
      "show": false,
      "extents": [
       {
        "height": [
-        40.7,
-        43.7
+        39.8,
+        43
        ]
       }
      ]
     },
     {
-     "name": "Bridge Roof",
-     "tilePath": "icebreaker/15_bridge_roof/{z}/{x}/{y}.png",
+     "name": "Bridge Roof (9)",
+     "tilePath": "icebreaker/9_bridge_roof/{z}/{x}/{y}.png",
      "show": false,
      "extents": [
       {
        "height": [
-        43.8,
+        43,
         10000
        ]
       }
      ]
     },
     {
-     "name": "Control Room",
-     "tilePath": "icebreaker/00_control_room/{z}/{x}/{y}.png",
+     "name": "Engine Room (-3)",
+     "tilePath": "icebreaker/-3_engine_room/{z}/{x}/{y}.png",
      "show": false,
      "extents": [
       {
        "height": [
-        -10000,
-        3.5
+        -100,
+        12.9
        ]
       }
      ]
     },
     {
-     "name": "Engine Room",
-     "tilePath": "icebreaker/01_engine_room/{z}/{x}/{y}.png",
-     "show": false,
-     "extents": [
-      {
-       "height": [
-        3.6,
-        5.6
-       ]
-      }
-     ]
-    },
-    {
-     "name": "Engine Room (upper)",
-     "tilePath": "icebreaker/02_engine_room_upper/{z}/{x}/{y}.png",
+     "name": "Fuel Pumps (-2)",
+     "tilePath": "icebreaker/-2_fuel_pumps/{z}/{x}/{y}.png",
      "show": false,
      "extents": [
       {
        "height": [
         5.7,
-        8.7
+        15.6
        ]
       }
      ]
     },
     {
-     "name": "Fuel Pumps (lower)",
-     "tilePath": "icebreaker/03_fuel_pumps_lower/{z}/{x}/{y}.png",
+     "name": "Storage/Security (-1)",
+     "tilePath": "icebreaker/-1_storage_security/{z}/{x}/{y}.png",
      "show": false,
      "extents": [
       {
        "height": [
-        8.8,
-        11.8
-       ]
-      }
-     ]
-    },
-    {
-     "name": "Fuel Pumps",
-     "tilePath": "icebreaker/04_fuel_pumps/{z}/{x}/{y}.png",
-     "show": false,
-     "extents": [
-      {
-       "height": [
-        11.9,
-        14.9
-       ]
-      }
-     ]
-    },
-    {
-     "name": "Storage/Security",
-     "tilePath": "icebreaker/05_storage_ecurity/{z}/{x}/{y}.png",
-     "show": false,
-     "extents": [
-      {
-       "height": [
-        15,
-        18.93
+        15.6,
+        18.2
        ]
       }
      ]
