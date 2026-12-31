@@ -12,8 +12,9 @@ holds only the cross-cutting structure.
 ### Mode-scoped routes
 
 Data pages live under a game-mode segment, `/<mode>/...` with slugs `pvp`, `pve`
-and `kord` (`slug` in [GAME_MODE_CONFIG](../src/lib/game-mode.ts)); every mode is
-prefixed, PVP included. The scoped roots (Hideout, Items, Quests, Maps, Games and
+and `untar` (`slug` in [GAME_MODE_CONFIG](../src/lib/game-mode.ts)); every mode is
+prefixed, PVP included. [Legacy redirects](../next.config.ts) keep `/kord` links working.
+The seasonal slug changes independently of the stable KORD profile key and `pvp-season` dataset. The scoped roots (Hideout, Items, Quests, Maps, Games and
 the Loot Scanner) sit under [`(data)/[mode]`](<../src/app/(data)/[mode]/layout.tsx>).
 Settings, Story, Sync, News, Seasons, Battle Pass and Dev stay unprefixed.
 

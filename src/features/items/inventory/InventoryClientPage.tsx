@@ -24,13 +24,14 @@ import {
 import { InventoryRow } from "./InventoryRow";
 import { useProfileStorageScope } from "@/lib/seasons/useProfileStorageScope";
 
-export function InventoryClientPage() {
+export function InventoryClientPage({ dataMode }: { dataMode: TarkovJsonGameMode }) {
 	const hydrated = useUserStoreHydrated();
 	const gameMode = useUserStore((state) => state.gameMode);
 	const profileScope = useProfileStorageScope(gameMode);
 	if (!hydrated) return <RouteLoader page="items" title="Inventory" />;
 	// Rows kept at zero belong to one character's visit, including past seasons.
-	return <InventoryView key={profileScope} mode={toTarkovJsonGameMode(gameMode)} />;
+	if (dataMode !== toTarkovJsonGameMode(gameMode)) return null;
+	return <InventoryView key={profileScope} mode={dataMode} />;
 }
 
 function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {

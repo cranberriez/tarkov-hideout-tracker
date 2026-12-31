@@ -2,7 +2,7 @@ import { GAME_MODE_CONFIG, gameModeFromSlug, type GameMode } from "./game-mode";
 
 /**
  * Canonical routes for mode-scoped pages. Every data page lives under its game
- * mode's URL slug (`/pvp/hideout`, `/kord/quests/<id>`), so the server renders
+ * mode's URL slug (`/pvp/hideout`, `/untar/quests/<id>`), so the server renders
  * one cacheable response per mode. IDs are stable Tarkov entity IDs.
  */
 

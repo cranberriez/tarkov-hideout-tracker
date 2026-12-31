@@ -15,7 +15,7 @@ import { useUserStore } from "@/lib/stores/useUserStore";
 function canFollowRoute(mode: GameMode, state: ReturnType<typeof useUserStore.getState>) {
 	if (mode !== "KORD") return true;
 	const current = getCurrentSeason();
-	return !!((current && state.seasonalProfiles[current.id]) ?? state.seasonalProfiles[state.selectedSeasonId]);
+	return !!state.seasonalProfiles[current?.id ?? state.selectedSeasonId];
 }
 
 /** Set by callers that switch profile and navigate themselves, so the sync does not navigate a second time. */
@@ -73,7 +73,7 @@ export function RouteGameModeSync({ mode }: { mode: GameMode }) {
 				<div className="flex items-start gap-2 text-sm text-foreground sm:items-center">
 					<Layers aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand sm:mt-0" />
 					<p className="leading-5">
-						<span className="font-semibold">This page shows {GAME_MODE_CONFIG[mode].label} data.</span>{" "}
+						<span className="font-semibold">This page uses {season?.name ?? "seasonal"} data.</span>{" "}
 						{season ? `You don't have a ${season.name} character yet.` : "PvP Season is between seasons."}
 					</p>
 				</div>

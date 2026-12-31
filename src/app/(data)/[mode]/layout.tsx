@@ -5,7 +5,7 @@ import { DEFAULT_GAME_MODE, GAME_MODE_CONFIG, GAME_MODES } from "@/lib/game-mode
 import { readRouteGameMode, type ModeRouteParams } from "@/server/route-game-mode";
 
 /**
- * Mode-scoped data pages (`/pvp/hideout`, `/kord/quests/<id>`). The mode comes
+ * Mode-scoped data pages (`/pvp/hideout`, `/untar/quests/<id>`). The mode comes
  * from the URL only, so every mode × page can be shared by the CDN. Catalog
  * pages set their own revalidation; client-data shells need no periodic rebuild. Unknown
  * slugs 404 from the render instead of `dynamicParams = false`, so that setting

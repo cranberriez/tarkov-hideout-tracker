@@ -39,6 +39,8 @@ const nextConfig: NextConfig = {
 	},
 	async redirects() {
 		return [
+			{ source: "/:season(kord|untar)/inventory", destination: "/untar/items/inventory", permanent: false },
+			{ source: "/kord/:path*", destination: "/untar/:path*", permanent: false },
 			{ source: "/seasons", destination: "/season", permanent: true },
 			{ source: "/preview/end-of-the-line", destination: "/season/2", permanent: false },
 			{ source: "/season/preview/end-of-the-line", destination: "/season/2", permanent: false },

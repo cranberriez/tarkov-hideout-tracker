@@ -5,14 +5,14 @@ import { getLegacyQuestHashId, isQuestWorkspaceUrl, questHref, questNotFoundInde
 
 test("quest hrefs are mode-scoped, encode IDs and keep the development fixture query", () => {
 	assert.equal(questHref("PVP", "5936d90786f7742b1420ba5b"), "/pvp/quests/5936d90786f7742b1420ba5b");
-	assert.equal(questHref("KORD", "a/b"), "/kord/quests/a%2Fb");
+	assert.equal(questHref("KORD", "a/b"), "/untar/quests/a%2Fb");
 	assert.equal(questHref("PVE", "dev-test-quest", "dev-test"), "/pve/quests/dev-test-quest?q=dev-test");
 });
 
 test("only mode-scoped paths get a mode prefix, and switching keeps the path and query", () => {
 	assert.equal(modeHref("PVE", "/items?x=1"), "/pve/items?x=1");
 	assert.equal(modeHref("PVE", "/settings"), "/settings");
-	assert.deepEqual(splitModePath("/kord/hideout/stations/a"), { mode: "KORD", path: "/hideout/stations/a" });
+	assert.deepEqual(splitModePath("/untar/hideout/stations/a"), { mode: "KORD", path: "/hideout/stations/a" });
 	assert.deepEqual(splitModePath("/settings"), { mode: null, path: "/settings" });
 	assert.equal(switchModeHref("/pvp/maps/customs", "?preset=documents", "PVE"), "/pve/maps/customs?preset=documents");
 });

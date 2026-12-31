@@ -19,7 +19,7 @@ test("summary requirements stay mode-scoped and never request items or prices", 
 			},
 		},
 	} as unknown as TarkovDataRepository;
-	for (const mode of ["regular", "pve", "kord"] as const) {
+	for (const mode of ["regular", "pve", "pvp-season"] as const) {
 		await getUploaderSummaryData(mode, repository);
 	}
 	assert.deepEqual(calls, [
@@ -27,8 +27,8 @@ test("summary requirements stay mode-scoped and never request items or prices", 
 		"quests:regular",
 		"hideout:pve",
 		"quests:pve",
-		"hideout:kord",
-		"quests:kord",
+		"hideout:pvp-season",
+		"quests:pvp-season",
 	]);
 });
 

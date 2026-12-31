@@ -2,7 +2,7 @@ export type GameMode = "PVP" | "PVE" | "KORD";
 export type TarkovJsonGameMode = "regular" | "pve" | "pvp-season";
 /** Raid-mode tag written to the game's quest logs. */
 export type RaidMode = "pvp" | "pve" | "kord";
-export type GameModeSlug = "pvp" | "pve" | "kord";
+export type GameModeSlug = "pvp" | "pve" | "untar";
 
 export interface GameModeDefinition {
 	/** Tarkov JSON / catalog dataset for this profile. */
@@ -39,7 +39,7 @@ export const GAME_MODE_CONFIG: Readonly<Record<GameMode, GameModeDefinition>> = 
 	},
 	KORD: {
 		dataMode: "pvp-season",
-		slug: "kord",
+		slug: "untar",
 		raidMode: "kord",
 		label: "KORD",
 		questImportTitle: "Seasonal Quests",
@@ -89,8 +89,12 @@ export function getGameModeForDataMode(dataMode: TarkovJsonGameMode): GameModeDe
 export function parseGameMode(value: string | null | undefined): GameMode {
 	const normalized = value?.toUpperCase();
 	return (
-		GAME_MODES.find((mode) => mode === normalized || GAME_MODE_CONFIG[mode].dataMode.toUpperCase() === normalized) ??
-		DEFAULT_GAME_MODE
+		GAME_MODES.find(
+			(mode) =>
+				mode === normalized ||
+				GAME_MODE_CONFIG[mode].slug.toUpperCase() === normalized ||
+				GAME_MODE_CONFIG[mode].dataMode.toUpperCase() === normalized,
+		) ?? DEFAULT_GAME_MODE
 	);
 }
 
