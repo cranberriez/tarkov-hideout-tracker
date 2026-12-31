@@ -44,7 +44,7 @@ async function build(mode: TarkovDataMode, contentVersion: string, database: Pos
 			const traderRows = await db
 				.select({
 					id: traders.id,
-					name: sql`case when ${traderModes.displayOverride} is null then ${traders.name} else ${traderModes.displayOverride}->>'name' end`.as(
+					name: sql<string>`case when ${traderModes.displayOverride} is null then ${traders.name} else ${traderModes.displayOverride}->>'name' end`.as(
 						"name",
 					),
 					imageLink:
@@ -58,21 +58,21 @@ async function build(mode: TarkovDataMode, contentVersion: string, database: Pos
 			const questRows = await db
 				.select({
 					id: quests.id,
-					name: sql`case when ${questModes.displayOverride} is null then ${quests.name} else ${questModes.displayOverride}->>'name' end`.as(
+					name: sql<string>`case when ${questModes.displayOverride} is null then ${quests.name} else ${questModes.displayOverride}->>'name' end`.as(
 						"name",
 					),
 					normalizedName:
-						sql`case when ${questModes.displayOverride} is null then ${quests.normalizedName} else ${questModes.displayOverride}->>'normalizedName' end`.as(
+						sql<string>`case when ${questModes.displayOverride} is null then ${quests.normalizedName} else ${questModes.displayOverride}->>'normalizedName' end`.as(
 							"normalized_name",
 						),
 					lightkeeperRequired: questModes.lightkeeperRequired,
 					traderId: questModes.traderId,
 					traderName:
-						sql`case when ${traderModes.displayOverride} is null then ${traders.name} else ${traderModes.displayOverride}->>'name' end`.as(
+						sql<string>`case when ${traderModes.displayOverride} is null then ${traders.name} else ${traderModes.displayOverride}->>'name' end`.as(
 							"trader_name",
 						),
 					traderNormalizedName:
-						sql`case when ${traderModes.displayOverride} is null then ${traders.normalizedName} else ${traderModes.displayOverride}->>'normalizedName' end`.as(
+						sql<string>`case when ${traderModes.displayOverride} is null then ${traders.normalizedName} else ${traderModes.displayOverride}->>'normalizedName' end`.as(
 							"trader_normalized_name",
 						),
 				})
@@ -87,7 +87,7 @@ async function build(mode: TarkovDataMode, contentVersion: string, database: Pos
 				normalizedName: quest.normalizedName,
 				trader: { id: quest.traderId ?? "", name: quest.traderName, normalizedName: quest.traderNormalizedName },
 				lightkeeperRequired: quest.lightkeeperRequired,
-			})) as never;
+			}));
 			const compactItems = itemRows.map(({ categoryId, itemTypes, ...item }) => ({
 				...item,
 				itemTypes: itemTypes ?? undefined,

@@ -1,4 +1,4 @@
-import type { FullQuest } from "@/types/quests";
+import type { QuestIdentity } from "@/types/quests";
 import { getGameModeForDataMode, type TarkovJsonGameMode } from "../game-mode";
 import seriesData from "../data/quest-series.json";
 import { isEssentialQuestOverride } from "./quest-trader-tab-overrides";
@@ -56,7 +56,7 @@ export function isEssentialQuest(questId: string) {
 /**
  * Apply reviewed series metadata without mutating provider or cached quest data.
  */
-export function applyQuestSeriesMetadata(quests: FullQuest[]) {
+export function applyQuestSeriesMetadata<T extends QuestIdentity>(quests: T[]) {
 	return quests.map((quest) => {
 		const membership = getQuestSeriesMembership(quest.id);
 		if (!membership?.series.lightkeeperRequired || quest.lightkeeperRequired) return quest;
@@ -64,7 +64,7 @@ export function applyQuestSeriesMetadata(quests: FullQuest[]) {
 	});
 }
 
-function isLightkeeperTrader(quest: FullQuest) {
+function isLightkeeperTrader(quest: QuestIdentity) {
 	return quest.trader.normalizedName === "lightkeeper" || quest.trader.name.trim().toLowerCase() === "lightkeeper";
 }
 
@@ -73,7 +73,7 @@ function isLightkeeperTrader(quest: FullQuest) {
  * prerequisite series marked as Lightkeeper progression before building any
  * display or item demand indexes.
  */
-export function prepareQuestSeriesForGameMode(quests: FullQuest[], gameMode: TarkovJsonGameMode) {
+export function prepareQuestSeriesForGameMode<T extends QuestIdentity>(quests: T[], gameMode: TarkovJsonGameMode) {
 	const prepared = applyQuestSeriesMetadata(quests);
 	if (getGameModeForDataMode(gameMode).hasLightkeeper) return prepared;
 	return prepared.filter((quest) => !quest.lightkeeperRequired && !isLightkeeperTrader(quest));

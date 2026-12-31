@@ -1,8 +1,9 @@
 import type { TarkovJsonGameMode } from "../game-mode";
 import type { ItemSummary } from "../../types/items";
-import type { FullQuest } from "../../types/quests";
+import type { QuestIdentity } from "../../types/quests";
 import type { Trader } from "../../types/traders";
-import { prepareQuestDataForMode } from "../quests/quest-preparation";
+import { applyCustomQuests } from "../quests/custom-quests";
+import { prepareQuestSeriesForGameMode } from "../quests/quest-series";
 import { excludeRemovedQuests } from "../quests/removed-quests";
 import { validateSearchManifest } from "./manifest";
 import { standardItemImageUrl } from "../utils/item-images";
@@ -19,7 +20,7 @@ export function isQuestOnlyItem(item: Pick<ItemSummary, "itemTypes">): boolean {
 export function buildSearchManifest(
 	mode: TarkovJsonGameMode,
 	items: ItemSummary[],
-	quests: FullQuest[],
+	quests: QuestIdentity[],
 	traders: Trader[],
 ) {
 	const categories = [...new Set(items.flatMap((item) => (item.category?.id ? [item.category.id] : [])))].sort();
@@ -40,12 +41,14 @@ export function buildSearchManifest(
 				...(isQuestOnlyItem(item) ? { q: 1 as const } : {}),
 			})),
 			categories,
-			quests: excludeRemovedQuests(prepareQuestDataForMode(quests, mode)).map((quest) => ({
-				id: quest.id,
-				nn: quest.normalizedName,
-				n: quest.name,
-				ti: quest.trader.id,
-			})),
+			quests: excludeRemovedQuests(prepareQuestSeriesForGameMode(applyCustomQuests(quests, mode), mode)).map(
+				(quest) => ({
+					id: quest.id,
+					nn: quest.normalizedName,
+					n: quest.name,
+					ti: quest.trader.id,
+				}),
+			),
 			traders: Object.fromEntries(
 				traders.map((trader) => [trader.id, { n: trader.name, ...(trader.imageLink ? { ic: trader.imageLink } : {}) }]),
 			),
