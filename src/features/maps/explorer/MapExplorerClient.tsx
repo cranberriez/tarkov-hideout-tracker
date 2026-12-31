@@ -11,14 +11,19 @@ const LazyMapExplorer = dynamic(
 	() =>
 		import("./MapExplorer").then(({ MapExplorer }) => {
 			function RoutedMapExplorer({ mapKey }: { mapKey: MapExplorerMapKey }) {
-				const initialPreset = parseMapVisibilityPreset(useSearchParams().get("preset"));
-				return <MapExplorer mapKey={mapKey} initialPreset={initialPreset} />;
+				const params = useSearchParams();
+				const initialPreset = parseMapVisibilityPreset(params.get("preset"));
+				return <MapExplorer openQuests={params.get("quests") === "1"} mapKey={mapKey} initialPreset={initialPreset} />;
 			}
 			return RoutedMapExplorer;
 		}),
 	{
 		ssr: false,
-		loading: () => <main className="flex flex-1 items-center justify-center bg-[#131416] text-sm text-muted-foreground">Loading map…</main>,
+		loading: () => (
+			<main className="flex flex-1 items-center justify-center bg-[#131416] text-sm text-muted-foreground">
+				Loading map…
+			</main>
+		),
 	},
 );
 

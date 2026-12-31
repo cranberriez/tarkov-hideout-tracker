@@ -2,6 +2,8 @@
 
 import {
 	ChevronUp,
+	CalendarDays,
+	Route,
 	CircleDot,
 	Columns3,
 	GitBranch,
@@ -11,6 +13,7 @@ import {
 	Menu,
 	Pin,
 	SlidersHorizontal,
+	ArrowDownWideNarrow,
 	UserRound,
 	type LucideIcon,
 } from "lucide-react";
@@ -23,13 +26,16 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { useQuestWorkspace, type QuestFilterSection } from "./QuestWorkspaceContext";
+import { useQuestWorkspace, type QuestListMode, type QuestFilterSection } from "./QuestWorkspaceContext";
 
 type FilterSection = Exclude<QuestFilterSection, null>;
-type MenuView = "log" | "history" | "board" | "visualizer";
+type MenuView = QuestListMode | "board" | "visualizer";
 
 const VIEWS: { view: MenuView; label: string; icon: LucideIcon }[] = [
-	{ view: "log", label: "Quest log", icon: List },
+	{ view: "quests", label: "Quest log", icon: List },
+	{ view: "maps", label: "Raid maps", icon: Map },
+	{ view: "events", label: "Events & seasons", icon: CalendarDays },
+	{ view: "lines", label: "Questlines", icon: Route },
 	{ view: "history", label: "History", icon: History },
 	{ view: "board", label: "Trader board", icon: Columns3 },
 	{ view: "visualizer", label: "Visualizer", icon: GitBranch },
@@ -39,7 +45,8 @@ const FILTERS: { section: FilterSection; label: string; icon: LucideIcon }[] = [
 	{ section: "traders", label: "Traders", icon: UserRound },
 	{ section: "maps", label: "Maps", icon: Map },
 	{ section: "status", label: "Status", icon: CircleDot },
-	{ section: "filters", label: "Filters and sort", icon: SlidersHorizontal },
+	{ section: "filters", label: "Filters", icon: SlidersHorizontal },
+	{ section: "sort", label: "Sort", icon: ArrowDownWideNarrow },
 ];
 
 /**
@@ -54,32 +61,32 @@ export function QuestMobileMenu() {
 		traders: workspace.selectedTraderIds.size > 0,
 		maps: workspace.selectedMapKeys.size > 0,
 		status: workspace.selectedStatuses.size !== 1 || !workspace.selectedStatuses.has("active"),
+		sort: workspace.sortMode !== "unlockOrder",
 		filters:
 			!workspace.filterByTraderRequirements ||
 			workspace.showHiddenQuests ||
+			workspace.groupByMap ||
 			!workspace.groupByTrader ||
 			!workspace.groupByLoyaltyLevel ||
-			workspace.sortMode !== "unlockOrder" ||
 			workspace.selectedObjectiveCategories.size > 0,
 	};
 	const anyFilterModified = workspace.showPinnedOnly || Object.values(modifiedFilters).some(Boolean);
 	const currentFilter = mode === "details" ? FILTERS.find((filter) => filter.section === openFilter) : undefined;
-	const currentViewId: MenuView = mode === "details" ? (listMode === "history" ? "history" : "log") : mode;
+	const currentViewId: MenuView = mode === "details" ? listMode : mode;
 	const currentView = VIEWS.find((view) => view.view === currentViewId) ?? VIEWS[0];
 	const currentLabel = (currentFilter ?? currentView).label;
 
 	// On mobile the list pane only shows on the index route in Details mode.
-	const showListPane = (nextListMode: "quests" | "history", filter: QuestFilterSection) => {
+	const showListPane = (nextListMode: QuestListMode, filter: QuestFilterSection) => {
 		setMode("details");
 		setListMode(nextListMode);
 		setOpenFilter(filter);
 		if (selectedQuestId) setSelectedQuestId(null);
 	};
 	const selectView = (view: MenuView) => {
-		if (view === "log") showListPane("quests", null);
-		else if (view === "history") showListPane("history", null);
-		else if (view === "visualizer") workspace.showQuestVisualizerIndex();
-		else setMode(view);
+		if (view === "visualizer") workspace.showQuestVisualizerIndex();
+		else if (view === "board") setMode(view);
+		else showListPane(view, null);
 	};
 
 	return (

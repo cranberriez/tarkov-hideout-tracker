@@ -25,6 +25,8 @@ import {
 } from "../quest-routes";
 import { useShallow } from "zustand/react/shallow";
 import type { QuestWorkspaceQuest } from "@/types/quests";
+import { visibleForSeason } from "./quest-hub";
+import { GAME_MODE_CONFIG } from "@/lib/game-mode";
 import type { QuestDataIndex } from "../quest-data-index";
 import { useUserStore, type QuestSortMode, type QuestWorkspaceLockedFilterSettings } from "@/lib/stores/useUserStore";
 import {
@@ -48,9 +50,9 @@ import {
 export const storyQuestRequirements = buildStoryQuestRequirements(STORY_CHAPTERS);
 export const storyQuestFailures = buildStoryQuestFailures(STORY_CHAPTERS);
 
-export type QuestWorkspaceMode = "details" | QuestView;
-export type QuestListMode = "quests" | "history";
-export type QuestFilterSection = "traders" | "maps" | "status" | "filters" | null;
+export type QuestWorkspaceMode = "details" | Extract<QuestView, "board" | "visualizer">;
+export type QuestListMode = "quests" | "history" | "maps" | "events" | "lines";
+export type QuestFilterSection = "traders" | "maps" | "status" | "filters" | "sort" | null;
 
 interface QuestWorkspaceContextValue {
 	quests: QuestWorkspaceQuest[];
@@ -79,6 +81,8 @@ interface QuestWorkspaceContextValue {
 	showHiddenQuests: boolean;
 	showPinnedOnly: boolean;
 	pinnedQuests: Record<string, boolean>;
+	groupByMap: boolean;
+	setGroupByMap: (enabled: boolean) => void;
 	groupByTrader: boolean;
 	groupByLoyaltyLevel: boolean;
 	sortMode: QuestSortMode;
@@ -98,7 +102,6 @@ interface QuestWorkspaceContextValue {
 	/** True once for a selection started inside the workspace; false for Back/Forward and external links. */
 	consumeInternalSelection: (questId: string | null) => boolean;
 	toggleTrader: (traderId: string) => void;
-	showOnlyTrader: (traderId: string) => void;
 	clearTraders: () => void;
 	setFilterByTraderRequirements: (enabled: boolean) => void;
 	toggleMap: (mapKey: string) => void;
@@ -124,6 +127,27 @@ interface QuestWorkspaceContextValue {
 
 const QuestWorkspaceContext = createContext<QuestWorkspaceContextValue | null>(null);
 
+// Selection is passed to rows as a boolean. Keep the URL and pane state out of their subscription.
+type QuestRowData = Pick<
+	QuestWorkspaceContextValue,
+	| "questsById"
+	| "statusByQuestId"
+	| "upcomingLockedQuestIds"
+	| "branchLineByQuestId"
+	| "questHref"
+	| "markInternalSelection"
+	| "retainQuestAfterCompletion"
+	| "targetEnding"
+	| "endingQuestIds"
+>;
+const QuestRowContext = createContext<QuestRowData | null>(null);
+
+export function useQuestRowData() {
+	const data = useContext(QuestRowContext);
+	if (!data) throw new Error("Quest rows must be inside QuestWorkspaceProvider");
+	return data;
+}
+
 function toggleSetValue<T>(current: Set<T>, value: T) {
 	const next = new Set(current);
 	if (next.has(value)) next.delete(value);
@@ -132,7 +156,7 @@ function toggleSetValue<T>(current: Set<T>, value: T) {
 }
 
 export function QuestWorkspaceProvider({
-	quests,
+	quests: catalog,
 	questDataIndex,
 	devQuery = null,
 	children,
@@ -159,6 +183,11 @@ export function QuestWorkspaceProvider({
 	);
 	const [viewParam, setViewParam] = useState<string | null>(null);
 	const { mode: routeMode } = useModeRoute();
+	const season = useUserStore((state) => (GAME_MODE_CONFIG[routeMode].seasonal ? state.selectedSeasonId : null));
+	const quests = useMemo(
+		() => (season ? catalog.filter((q) => visibleForSeason(q, season)) : catalog),
+		[catalog, season],
+	);
 	// The URL selects the quest; in-workspace selection only pushes history, so the routed
 	// page segment (`routedQuestId`) can lag behind it. See QuestWorkspace's detail outlet.
 	const selectedQuestId = selectedQuestIdFromPath(usePathname());
@@ -169,6 +198,7 @@ export function QuestWorkspaceProvider({
 	const [searchQuery, setSearchQuery] = useState("");
 	const [mode, setMode] = useState<QuestWorkspaceMode>("details");
 	const [listMode, setListMode] = useState<QuestListMode>("quests");
+	const [groupByMap, setGroupByMap] = useState(false);
 	const [groupByTrader, setGroupByTrader] = useState(true);
 	const [groupByLoyaltyLevel, setGroupByLoyaltyLevel] = useState(true);
 	const [retainedCompletedQuestIds, setRetainedCompletedQuestIds] = useState<Set<string>>(() => new Set());
@@ -264,7 +294,7 @@ export function QuestWorkspaceProvider({
 	const onlyActiveSelected = selectedStatuses.size === 1 && selectedStatuses.has("active");
 	const selection = useMemo(
 		() =>
-			selectWorkspaceQuests(quests, questsById, profile, {
+			selectWorkspaceQuests(catalog, questsById, profile, {
 				selectedTraderIds,
 				filterByTraderRequirements,
 				selectedMapKeys,
@@ -281,7 +311,7 @@ export function QuestWorkspaceProvider({
 		[
 			filterByTraderRequirements,
 			profile,
-			quests,
+			catalog,
 			questsById,
 			retainedCompletedQuestIds,
 			searchQuery,
@@ -298,8 +328,12 @@ export function QuestWorkspaceProvider({
 	);
 	const { statusByQuestId, upcomingLockedQuestIds } = selection;
 	const filteredQuests = useMemo(
-		() => selection.filteredQuestIds.flatMap((questId) => questsById.get(questId) ?? []),
-		[questsById, selection.filteredQuestIds],
+		() =>
+			selection.filteredQuestIds.flatMap((questId) => {
+				const q = questsById.get(questId);
+				return q && visibleForSeason(q, season) ? [q] : [];
+			}),
+		[questsById, selection.filteredQuestIds, season],
 	);
 
 	useEffect(() => {
@@ -316,10 +350,13 @@ export function QuestWorkspaceProvider({
 	}, [onlyActiveSelected, profile.completedQuests, quests]);
 
 	const clearRetainedCompletedQuests = () => setRetainedCompletedQuestIds(new Set());
-	const retainQuestAfterCompletion = (questId: string) => {
-		if (!onlyActiveSelected) return;
-		setRetainedCompletedQuestIds((current) => new Set(current).add(questId));
-	};
+	const retainQuestAfterCompletion = useCallback(
+		(questId: string) => {
+			if (!onlyActiveSelected) return;
+			setRetainedCompletedQuestIds((current) => new Set(current).add(questId));
+		},
+		[onlyActiveSelected],
+	);
 
 	const questHref = useCallback(
 		(questId: string) => buildQuestHref(routeMode, questId, devQuery),
@@ -329,6 +366,30 @@ export function QuestWorkspaceProvider({
 	const markInternalSelection = useCallback((questId: string | null) => {
 		internalSelection.current = { questId };
 	}, []);
+	const rowData = useMemo(
+		() => ({
+			questsById,
+			statusByQuestId,
+			upcomingLockedQuestIds,
+			branchLineByQuestId,
+			questHref,
+			markInternalSelection,
+			retainQuestAfterCompletion,
+			targetEnding,
+			endingQuestIds,
+		}),
+		[
+			questsById,
+			statusByQuestId,
+			upcomingLockedQuestIds,
+			branchLineByQuestId,
+			questHref,
+			markInternalSelection,
+			retainQuestAfterCompletion,
+			targetEnding,
+			endingQuestIds,
+		],
+	);
 	const consumeInternalSelection = useCallback((questId: string | null) => {
 		const pending = internalSelection.current;
 		internalSelection.current = null;
@@ -365,7 +426,11 @@ export function QuestWorkspaceProvider({
 			setVisualizerLineId(null);
 			setVisualizerFocusQuestId(null);
 		}
-		if (view) setMode(view);
+		if (view === "events" || view === "lines" || view === "maps") {
+			setMode("details");
+			setListMode(view);
+			setOpenFilter(null);
+		} else if (view) setMode(view);
 	}
 	useEffect(() => {
 		if (requestedView === null) return;
@@ -407,6 +472,8 @@ export function QuestWorkspaceProvider({
 				showHiddenQuests: store.showHiddenQuests,
 				pinnedQuests: store.pinnedQuests,
 				showPinnedOnly: store.showPinnedOnly,
+				groupByMap,
+				setGroupByMap,
 				groupByTrader,
 				groupByLoyaltyLevel,
 				sortMode: store.sortMode,
@@ -426,11 +493,7 @@ export function QuestWorkspaceProvider({
 					clearRetainedCompletedQuests();
 					store.setSelectedTraderIds([...toggleSetValue(selectedTraderIds, id)]);
 				},
-				showOnlyTrader: (id) => {
-					clearRetainedCompletedQuests();
-					store.setSelectedTraderIds([id]);
-					setOpenFilter(null);
-				},
+
 				clearTraders: () => {
 					clearRetainedCompletedQuests();
 					store.setSelectedTraderIds([]);
@@ -489,7 +552,7 @@ export function QuestWorkspaceProvider({
 			<Suspense fallback={null}>
 				<SearchParamListener name={QUEST_VIEW_PARAM} onChange={setViewParam} />
 			</Suspense>
-			{children}
+			<QuestRowContext.Provider value={rowData}>{children}</QuestRowContext.Provider>
 		</QuestWorkspaceContext.Provider>
 	);
 }

@@ -55,7 +55,7 @@ The [quests layout](<../src/app/(data)/[mode]/quests/layout.tsx>) renders
 [QuestsClientPage](../src/features/quests/QuestsClientPage.tsx), which enters the current
 [QuestWorkspace](../src/features/quests/workspace/QuestWorkspace.tsx), backed by
 [QuestWorkspaceContext](../src/features/quests/workspace/QuestWorkspaceContext.tsx).
-The URL is the only selection source: `/quests` shows a selection prompt and
+The URL is the only selection source. `/quests` shows the full list and
 `/quests/[questId]` renders [QuestDetailRoute](../src/features/quests/workspace/QuestDetailRoute.tsx),
 which uses the selected quest's scoped detail query (independent of list filters),
 with loading/retry and in-pane not-found states. Direct visits and reloads render the
@@ -68,8 +68,8 @@ and keeps the tab title in step. Search, filters, group collapse, and list scrol
 persist across selection, and Back/Forward select the matching quest. Modified clicks
 and new tabs use the routes. Links to the quest index elsewhere do not prefetch the route. Workspace-initiated selection keeps an open visualizer; Back/Forward,
 search, and shared links switch to Details. Completing a quest does not navigate.
-Workspace mode (Details, Trader board, Visualizer) is session state. The
-Quests nav entries link to `/quests?view=board|visualizer`; the provider applies
+The [hub model](../src/features/quests/workspace/quest-hub.ts) groups the current mode's index independently of trader filters so cross-trader lines stay together. Winter tasks use reviewed IDs. KORD seasons share a provider feed, so the workspace applies the selected character’s season to reviewed exclusions and named seasonal lines. [Supplemental steps](../src/features/quests/workspace/quest-supplements.ts) are display-only. Matching published names retire individual references without creating synthetic IDs or affecting progression. Raid maps include objective maps and merge explorer variants, while location questlines include access steps and exclude incidental multi-map objectives.
+Workspace views are session state. For `/quests?view=board|visualizer|maps|events|lines` the provider applies
 the parameter to the mode once and strips it with `history.replaceState`, deferred a task
 so Next's history patch is installed on a full page load.
 On mobile the list hides while a quest route is active and "Back to quests" links to

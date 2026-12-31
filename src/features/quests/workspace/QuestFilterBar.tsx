@@ -1,6 +1,24 @@
 "use client";
 
-import { Check, CircleDot, Settings, X } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+	Check,
+	CircleDot,
+	Settings,
+	X,
+	Map,
+	SlidersHorizontal,
+	ArrowDownWideNarrow,
+	Users,
+	type LucideIcon,
+} from "lucide-react";
+import { Tooltip } from "@/components/ui/floating-preview";
 import { cn } from "@/lib/utils";
 import { FilterGroupTitle, FilterOptionRow, FilterSwitchRow } from "@/components/ui/filter-bar";
 import { useUserStore } from "@/lib/stores/useUserStore";
@@ -12,34 +30,161 @@ import { QuestMobileMenuSpacer } from "./QuestMobileMenu";
 import { getQuestObjectiveCategories, OBJECTIVE_CATEGORY_LABELS, STATUS_OPTIONS } from "./quest-workspace-utils";
 
 function FilterTrigger({
+	expanded,
 	section,
 	label,
-	summary,
+	icon: Icon,
+	modified = false,
 }: {
-	section: Exclude<QuestFilterSection, null>;
+	expanded: boolean;
+	section: NonNullable<QuestFilterSection>;
 	label: string;
-	summary: React.ReactNode;
+	icon: LucideIcon;
+	modified?: boolean;
 }) {
 	const { openFilter, setOpenFilter } = useQuestWorkspace();
 	const open = openFilter === section;
 	return (
-		<div className="min-w-0 flex-1">
-			<button
-				type="button"
-				aria-expanded={open}
-				onClick={() => setOpenFilter(open ? null : section)}
-				className={cn(
-					"flex h-14 w-full min-w-0 cursor-pointer items-center gap-2 px-3 text-left transition-colors hover:bg-highlight/5",
-					open && "bg-highlight/7 text-foreground",
-				)}
-			>
-				<span className="min-w-0 flex-1">
-					<span className="block text-[9px] font-semibold uppercase tracking-[0.18em] text-subtle-foreground">
-						{label}
-					</span>
-					<span className="block truncate text-xs font-medium text-foreground">{summary}</span>
-				</span>
-			</button>
+		<Tooltip content={label} placement="right">
+			{(props) => (
+				<button
+					{...props}
+					type="button"
+					aria-label={label}
+					aria-expanded={open}
+					onClick={() => setOpenFilter(open ? null : section)}
+					className={cn(
+						expanded ? "w-full justify-start px-3 gap-3 text-xs" : "w-9 justify-center",
+						"relative flex h-9 shrink-0 cursor-pointer items-center rounded-md text-muted-foreground transition-colors hover:bg-highlight/5 hover:text-foreground focus-visible:outline-brand aria-expanded:bg-brand/10 aria-expanded:text-brand",
+					)}
+				>
+					<Icon size={17} aria-hidden="true" />
+					{expanded && <span className="min-w-0 truncate">{label}</span>}
+					{modified && <span aria-hidden="true" className="absolute right-1 top-1 size-1.5 rounded-full bg-brand" />}
+				</button>
+			)}
+		</Tooltip>
+	);
+}
+
+export function QuestFilterSummary() {
+	const available = useRef<HTMLDivElement>(null);
+	const row = useRef<HTMLDivElement>(null);
+	const [collapsed, setCollapsed] = useState(false);
+	useLayoutEffect(() => {
+		const container = available.current!;
+		const chips = row.current!;
+		const measure = () => setCollapsed(chips.offsetWidth > container.clientWidth);
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(container);
+		observer.observe(chips);
+		return () => observer.disconnect();
+	}, []);
+	const {
+		selectedTraderIds,
+		traders,
+		maps,
+		selectedMapKeys,
+		selectedStatuses,
+		lockedFilters: locked,
+		selectedObjectiveCategories,
+		filterByTraderRequirements,
+		showHiddenQuests,
+		showPinnedOnly,
+		setShowPinnedOnly,
+		sortMode,
+		setOpenFilter,
+	} = useQuestWorkspace();
+	const statuses = STATUS_OPTIONS.filter((o) => selectedStatuses.has(o.id)).map((o) => o.label);
+	const reasons = [
+		locked.showPlayerLevel && (locked.playerLevelUpcomingOnly ? "Level +" + locked.playerLevelLookahead : "Level"),
+		locked.showTaskCount && (locked.taskCountUpcomingOnly ? "Next task count" : "Task count"),
+		locked.showPrerequisite &&
+			(locked.prerequisiteUpcomingOnly ? "Prerequisites ≤ " + locked.prerequisiteLookahead : "Prerequisites"),
+		locked.showFaction && "Faction",
+	].filter(Boolean);
+	const summaries = (
+		[
+			["status", statuses.length === STATUS_OPTIONS.length ? "All states" : statuses.join(", ") || "No states"],
+			[
+				"status",
+				selectedStatuses.has("locked") &&
+					!locked.showAll &&
+					"Locked gates · " + (reasons.join(", ") || "Other gates only"),
+			],
+			[
+				"traders",
+				traders
+					.filter((t) => selectedTraderIds.has(t.id))
+					.map((t) => t.name)
+					.join(", "),
+			],
+			[
+				"maps",
+				maps
+					.filter((m) => selectedMapKeys.has(m.key))
+					.map((m) => m.name)
+					.join(", "),
+			],
+			["filters", [...selectedObjectiveCategories].map((c) => OBJECTIVE_CATEGORY_LABELS[c]).join(", ")],
+			["filters", filterByTraderRequirements && "Reputation"],
+			["filters", showHiddenQuests && "Include hidden"],
+			["sort", SORT_OPTIONS.find((o) => o.id === sortMode)?.label],
+		] as const
+	).filter(([, text]) => Boolean(text));
+	const count = summaries.filter(([section]) => section !== "sort").length + Number(showPinnedOnly);
+	const labels = [...(showPinnedOnly ? ["Pinned only"] : []), ...summaries.map(([, text]) => text)];
+	return (
+		<div
+			aria-label="Applied quest filters"
+			role="group"
+			ref={available}
+			className="relative flex min-w-0 flex-1 items-center overflow-clip whitespace-nowrap text-[11px] text-muted-foreground"
+		>
+			{collapsed && (
+				<DropdownMenu>
+					<DropdownMenuTrigger
+						title={labels.join(" · ")}
+						className="flex min-w-0 items-center gap-1 rounded bg-highlight/5 px-2 py-0.5 hover:bg-highlight/10 hover:text-brand focus-visible:outline-brand focus-visible:-outline-offset-1"
+					>
+						<SlidersHorizontal size={12} aria-hidden="true" />
+						<span className="truncate">
+							{count} {count === 1 ? "filter" : "filters"}
+						</span>
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align="start" collisionPadding={8} className="max-w-[min(20rem,calc(100vw-1rem))]">
+						{showPinnedOnly && (
+							<DropdownMenuItem onSelect={() => setShowPinnedOnly(false)}>
+								Pinned only <X size={12} />
+							</DropdownMenuItem>
+						)}
+						{summaries.map(([section, text]) => (
+							<DropdownMenuItem
+								key={section + text}
+								onSelect={() => setOpenFilter(section)}
+								className="cursor-pointer text-xs"
+							>
+								{section === "sort" ? `Sort by ${text}` : text}
+							</DropdownMenuItem>
+						))}
+					</DropdownMenuContent>
+				</DropdownMenu>
+			)}
+			{/* Keep the natural width measurable when the list pane or the selected filters change. */}
+			<div ref={row} className={cn("flex w-max shrink-0 items-center gap-1", collapsed && "invisible absolute")}>
+				{showPinnedOnly && <span className="px-1 text-brand">Pinned only</span>}
+				{summaries.map(([section, text]) => (
+					<button
+						key={section + text}
+						type="button"
+						onClick={() => setOpenFilter(section)}
+						className="shrink-0 rounded bg-highlight/5 px-2 py-0.5 text-left hover:bg-highlight/10 hover:text-brand"
+					>
+						{text}
+					</button>
+				))}
+			</div>
 		</div>
 	);
 }
@@ -56,124 +201,125 @@ function AnyRow({ active, onClick, count }: { active: boolean; onClick: () => vo
 	);
 }
 
-export function QuestFilterBar() {
-	const { maps, selectedMapKeys, selectedStatuses, selectedObjectiveCategories, groupByTrader, groupByLoyaltyLevel } =
-		useQuestWorkspace();
-	const selectedMapNames = maps.filter((map) => selectedMapKeys.has(map.key)).map((map) => map.name);
-	const statusSummary = STATUS_OPTIONS.filter((option) => selectedStatuses.has(option.id)).map(
-		(option) => option.label,
-	);
-
+export function QuestFilterBar({ expanded }: { expanded: boolean }) {
+	const {
+		maps,
+		selectedMapKeys,
+		selectedStatuses,
+		selectedObjectiveCategories,
+		showHiddenQuests,
+		filterByTraderRequirements,
+		sortMode,
+	} = useQuestWorkspace();
+	const mapNames = maps.filter((map) => selectedMapKeys.has(map.key)).map((map) => map.name);
+	const statuses = STATUS_OPTIONS.filter((option) => selectedStatuses.has(option.id)).map((option) => option.label);
 	return (
-		<div className="hidden divide-x divide-highlight/8 border-b border-highlight/10 bg-[var(--card-bg)] lg:flex">
+		<div className="flex shrink-0 flex-col items-center px-1 py-1">
 			<FilterTrigger
-				section="maps"
-				label="Map"
-				summary={
-					selectedMapNames.length === 0
-						? "Any map"
-						: selectedMapNames.length === 1
-							? selectedMapNames[0]
-							: `${selectedMapNames.length} selected`
-				}
-			/>
-			<FilterTrigger
-				section="status"
-				label="Status"
-				summary={
-					statusSummary.length === STATUS_OPTIONS.length
-						? "All states"
-						: statusSummary.length
-							? statusSummary.join(", ")
-							: "None"
-				}
-			/>
-			<FilterTrigger
+				expanded={expanded}
 				section="filters"
-				label="Filter / sort"
-				summary={
-					groupByTrader && groupByLoyaltyLevel
-						? "Trader + loyalty level"
-						: selectedObjectiveCategories.size > 0
-							? `${selectedObjectiveCategories.size} quest types`
-							: "Customise view"
-				}
+				icon={SlidersHorizontal}
+				label="Filters & grouping"
+				modified={showHiddenQuests || !filterByTraderRequirements || selectedObjectiveCategories.size > 0}
+			/>
+			<FilterTrigger
+				expanded={expanded}
+				section="maps"
+				icon={Map}
+				label={"Map · " + (mapNames.join(", ") || "Any map")}
+				modified={mapNames.length > 0}
+			/>
+			<FilterTrigger
+				expanded={expanded}
+				section="sort"
+				icon={ArrowDownWideNarrow}
+				label={"Sort · " + SORT_OPTIONS.find((option) => option.id === sortMode)?.label}
+				modified={sortMode !== "unlockOrder"}
+			/>
+			<FilterTrigger
+				expanded={expanded}
+				section="status"
+				icon={CircleDot}
+				label={"Status · " + (statuses.length === STATUS_OPTIONS.length ? "All states" : statuses.join(", ") || "None")}
+				modified={statuses.length !== 1 || !selectedStatuses.has("active")}
 			/>
 		</div>
 	);
 }
 
-export function QuestTraderBar() {
-	const { traders, selectedTraderIds, clearTraders, showOnlyTrader, openFilter, setOpenFilter } = useQuestWorkspace();
-	const orderedTraders = orderTraders(traders);
+export function QuestTraderBar({ expanded }: { expanded: boolean }) {
+	const { traders, selectedTraderIds, clearTraders, toggleTrader, setOpenFilter } = useQuestWorkspace();
 	const allSelected = selectedTraderIds.size === 0;
-
-	const buttonClass = (selected: boolean) =>
-		cn(
-			"relative flex h-12 min-w-0 flex-1 cursor-pointer items-center justify-center overflow-hidden border-r border-highlight/8 bg-[var(--card-bg)] text-subtle-foreground transition-colors hover:bg-highlight/7 hover:text-foreground focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand lg:h-auto lg:aspect-square",
-			selected && "z-[1] bg-brand/10 text-brand shadow-[inset_0_-2px_0_var(--brand)]",
-		);
-
+	const buttonClass = cn(
+		expanded ? "w-full gap-3 rounded-md px-1.5 text-xs" : "w-9 justify-center rounded-full",
+		"group relative flex h-9 shrink-0 cursor-pointer items-center text-muted-foreground transition-colors hover:bg-highlight/5 hover:text-foreground focus-visible:outline-brand aria-pressed:bg-brand/10 aria-pressed:text-brand",
+	);
 	return (
-		<div className="hidden w-full shrink-0 border-b border-highlight/8 bg-[var(--card-bg)] lg:flex">
-			<button
-				type="button"
-				aria-label="Show quests from all traders"
-				aria-pressed={allSelected}
-				title="All traders"
-				onClick={() => {
-					clearTraders();
-					setOpenFilter(null);
-				}}
-				className={buttonClass(allSelected)}
-			>
-				<span className="text-[10px] font-semibold uppercase tracking-[0.08em]">All</span>
-			</button>
-			{orderedTraders.map((trader) => {
-				const selected = selectedTraderIds.has(trader.id);
-				const traderImage = trader.image4xLink ?? trader.imageLink;
-				return (
+		<div className="flex flex-col items-center gap-0.5 px-1 py-1">
+			<Tooltip content="All traders" placement="right">
+				{(props) => (
 					<button
-						key={trader.id}
+						{...props}
 						type="button"
-						aria-label={`Show ${trader.name} quests`}
-						aria-pressed={selected}
-						title={trader.name}
-						onClick={() => showOnlyTrader(trader.id)}
-						className={buttonClass(selected)}
+						aria-label="Show quests from all traders"
+						aria-pressed={allSelected}
+						className={buttonClass}
+						onClick={() => {
+							clearTraders();
+							setOpenFilter(null);
+						}}
 					>
-						{traderImage ? (
-							<img
-								src={traderImage}
-								alt=""
-								className={cn(
-									"h-full w-full object-cover grayscale-[20%] transition-[filter,opacity]",
-									selected ? "opacity-100 grayscale-0" : "opacity-65 hover:opacity-100",
-								)}
-							/>
-						) : (
-							<CircleDot className="h-[38%] w-[38%]" aria-hidden="true" />
-						)}
-						<span
-							aria-hidden="true"
-							className={cn(
-								"pointer-events-none absolute inset-0.5 z-1 ring-1 ring-inset ring-transparent transition-shadow",
-								selected && "ring-2 ring-brand",
-							)}
-						/>
+						<Users size={17} className={expanded ? "mx-2" : undefined} />
+						{expanded && "All traders"}
 					</button>
+				)}
+			</Tooltip>
+			{orderTraders(traders).map((trader) => {
+				const selected = selectedTraderIds.has(trader.id);
+				const image = trader.image4xLink ?? trader.imageLink;
+				return (
+					<Tooltip key={trader.id} content={trader.name} placement="right">
+						{(props) => (
+							<button
+								{...props}
+								type="button"
+								aria-pressed={selected}
+								aria-label={"Show " + trader.name + " quests"}
+								className={buttonClass}
+								onClick={() => {
+									toggleTrader(trader.id);
+									setOpenFilter(null);
+								}}
+							>
+								{image ? (
+									<img
+										src={image}
+										alt=""
+										className={cn(
+											"size-8 rounded-full object-cover transition-opacity group-hover:opacity-100",
+											!selected && !allSelected && "opacity-55",
+										)}
+									/>
+								) : (
+									<CircleDot size={16} />
+								)}
+								{expanded && trader.name}
+								{selected && (
+									<span
+										className={cn(
+											expanded ? "ml-auto mr-2" : "absolute bottom-0 right-0",
+											"flex size-3.5 items-center justify-center rounded-full bg-brand text-inverse",
+										)}
+									>
+										<Check size={10} strokeWidth={3} />
+									</span>
+								)}
+							</button>
+						)}
+					</Tooltip>
 				);
 			})}
-			<button
-				type="button"
-				aria-label="Adjust trader filters and loyalty levels"
-				aria-expanded={openFilter === "traders"}
-				title="Trader settings"
-				onClick={() => setOpenFilter(openFilter === "traders" ? null : "traders")}
-				className={buttonClass(openFilter === "traders")}
-			>
-				<Settings className="h-[42%] w-[42%]" aria-hidden="true" />
-			</button>
+			<FilterTrigger expanded={expanded} section="traders" label="Traders & loyalty" icon={Settings} />
 		</div>
 	);
 }
@@ -248,6 +394,8 @@ export function QuestFilterSelectionPane({ section }: { section: Exclude<QuestFi
 		statusByQuestId,
 		setOpenFilter,
 		groupByTrader,
+		groupByMap,
+		setGroupByMap,
 		groupByLoyaltyLevel,
 		sortMode,
 		showHiddenQuests,
@@ -261,7 +409,8 @@ export function QuestFilterSelectionPane({ section }: { section: Exclude<QuestFi
 		traders: "Select traders",
 		maps: "Select maps",
 		status: "Select quest status",
-		filters: "Filter / sort",
+		filters: "Quest filters",
+		sort: "Sort quests",
 	};
 	const orderedTraders = orderTraders(traders);
 
@@ -402,6 +551,20 @@ export function QuestFilterSelectionPane({ section }: { section: Exclude<QuestFi
 						)}
 					</>
 				)}
+				{section === "sort" && (
+					<>
+						<FilterGroupTitle>Sort</FilterGroupTitle>
+						{SORT_OPTIONS.map((option) => (
+							<FilterOptionRow
+								key={option.id}
+								selected={sortMode === option.id}
+								onClick={() => setSortMode(option.id)}
+								label={option.label}
+								description={option.description}
+							/>
+						))}
+					</>
+				)}
 				{section === "filters" && (
 					<>
 						<FilterGroupTitle>Visibility</FilterGroupTitle>
@@ -422,6 +585,12 @@ export function QuestFilterSelectionPane({ section }: { section: Exclude<QuestFi
 
 						<FilterGroupTitle>Grouping</FilterGroupTitle>
 						<FilterSwitchRow
+							checked={groupByMap}
+							onCheckedChange={setGroupByMap}
+							label="Group by map"
+							description="Group by destination before trader and loyalty level"
+						/>
+						<FilterSwitchRow
 							checked={groupByTrader}
 							onCheckedChange={setGroupByTrader}
 							label="Group by trader"
@@ -433,17 +602,6 @@ export function QuestFilterSelectionPane({ section }: { section: Exclude<QuestFi
 							label="Group by loyalty level"
 							description="Separate quests by the issuing trader's required LL"
 						/>
-
-						<FilterGroupTitle>Sort</FilterGroupTitle>
-						{SORT_OPTIONS.map((option) => (
-							<FilterOptionRow
-								key={option.id}
-								selected={sortMode === option.id}
-								onClick={() => setSortMode(option.id)}
-								label={option.label}
-								description={option.description}
-							/>
-						))}
 
 						<FilterGroupTitle>Quest types</FilterGroupTitle>
 						<AnyRow

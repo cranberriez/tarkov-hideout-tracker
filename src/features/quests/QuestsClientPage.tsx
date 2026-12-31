@@ -11,6 +11,7 @@ import { buildQuestDataIndex } from "./quest-data-index";
 
 interface QuestsClientPageProps {
 	quests: QuestSummary[];
+	itemById?: Readonly<Record<string, ItemSummary>>;
 	devQuery: string | null;
 	/** The routed detail pane (`/quests` prompt or `/quests/[questId]`). */
 	children: ReactNode;
@@ -18,11 +19,11 @@ interface QuestsClientPageProps {
 
 const NO_ITEMS: Readonly<Record<string, ItemSummary>> = {};
 
-export function QuestsClientPage({ quests, devQuery, children }: QuestsClientPageProps) {
+export function QuestsClientPage({ quests, devQuery, children, itemById = NO_ITEMS }: QuestsClientPageProps) {
 	const questDataIndex = useMemo(() => buildQuestDataIndex(quests), [quests]);
 
 	return (
-		<QuestActionsProvider questDataIndex={questDataIndex} itemById={NO_ITEMS}>
+		<QuestActionsProvider questDataIndex={questDataIndex} itemById={itemById}>
 			<QuestWorkspaceProvider quests={quests} questDataIndex={questDataIndex} devQuery={devQuery}>
 				<QuestWorkspace quests={quests}>{children}</QuestWorkspace>
 			</QuestWorkspaceProvider>

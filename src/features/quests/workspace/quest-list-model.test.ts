@@ -161,3 +161,32 @@ test("sorted list model uses canonical manifest order as the stable tie-breaker"
 		{ kind: "quest", questId: "first" },
 	]);
 });
+
+test("map groups nest trader and loyalty groups while preserving unique quest rows", () => {
+	const map = { id: "a", name: "Factory", normalizedName: "factory" };
+	const quests = [
+		{ ...makeQuest("a", prapor), map },
+		{ ...makeQuest("b", therapist), map: { ...map, normalizedName: "night-factory" } },
+		makeQuest("c", therapist),
+	];
+	const result = buildQuestListModel({
+		quests,
+		allQuests: quests,
+		statusByQuestId: new Map(),
+		groupByMap: true,
+		groupByTrader: true,
+		groupByLoyaltyLevel: true,
+	});
+	assert.equal(result.questCount, 3);
+	const factory = result.entries.find((e) => e.kind === "group" && e.label === "Factory");
+	assert.ok(factory?.kind === "group");
+	assert.equal(factory.count, 2);
+	assert.deepEqual(
+		factory.entries.map((t) => t.kind === "group" && t.id),
+		["map:factory:trader:prapor", "map:factory:trader:therapist"],
+	);
+	const first = factory.entries[0];
+	assert.ok(
+		first.kind === "group" && first.entries[0].kind === "group" && first.entries[0].label === "Loyalty level 1",
+	);
+});

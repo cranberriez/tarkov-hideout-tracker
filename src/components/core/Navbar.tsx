@@ -124,7 +124,7 @@ function NavbarContent({ syncEnabled }: { syncEnabled: boolean }) {
 		<>
 			<nav data-main-nav className="border-b bg-card">
 				<div className="container mx-auto px-3 py-3 sm:px-6 sm:py-4">
-					<div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+					<div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-2 xl:gap-4 2xl:gap-6">
 						<div className="flex items-center justify-between gap-2 sm:gap-3">
 							<NavLink href="/hideout" className="min-w-0 shrink-0">
 								<div className="group flex min-w-0 items-center gap-3">
@@ -138,7 +138,7 @@ function NavbarContent({ syncEnabled }: { syncEnabled: boolean }) {
 											loading="eager"
 										/>
 									</div>
-									<div className="hidden min-w-0 flex-col leading-none lg:flex">
+									<div className="hidden min-w-0 flex-col leading-none xl:flex">
 										<span className="truncate text-base font-bold tracking-tight text-foreground sm:text-lg sm:tracking-wide">
 											TARKOV HIDEOUT
 										</span>
@@ -176,7 +176,7 @@ function NavbarContent({ syncEnabled }: { syncEnabled: boolean }) {
 							</div>
 						</div>
 
-						<div className="hidden flex-wrap items-center gap-4 text-sm font-medium text-muted-foreground lg:flex">
+						<div className="hidden flex-nowrap items-center gap-1 whitespace-nowrap text-sm font-medium text-muted-foreground lg:flex xl:gap-2 2xl:gap-4">
 							<button
 								onClick={() => setQuickAddOpen(true)}
 								className={cn(
@@ -281,7 +281,7 @@ function DesktopNavMenu({ menu, currentPage }: { menu: NavMenu; currentPage: str
 				href={menu.href}
 				aria-haspopup={hasChildren ? "menu" : undefined}
 				className={cn(
-					"flex items-center gap-2 rounded px-3 py-2 transition-colors",
+					"flex items-center gap-1 rounded px-2 py-2 transition-colors xl:gap-2 xl:px-3",
 					isActive ? "bg-brand text-inverse" : "hover:text-foreground",
 				)}
 			>

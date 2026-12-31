@@ -1,11 +1,11 @@
 "use client";
 
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useAppPreferencesStore } from "@/lib/stores/useAppPreferencesStore";
 import type { QuestWorkspaceQuest } from "@/types/quests";
-import { useUIStore } from "@/lib/stores/useUIStore";
 import { useModeRoute } from "@/lib/useModeRoute";
 import { cn } from "@/lib/utils";
 import { isQuestWorkspaceUrl } from "../quest-routes";
@@ -76,7 +76,7 @@ function useInPlaceQuestLinks() {
  * detail); after in-place selection, renders the selected quest from the workspace index plus its
  * CDN-cached detail request.
  */
-function QuestDetailOutlet({ routed }: { routed: ReactNode }) {
+function QuestDetailOutlet({ routed, displayId }: { routed: ReactNode; displayId: string | null }) {
 	const { selectedQuestId, routedQuestId, questsById } = useQuestWorkspace();
 	const selected = selectedQuestId ? questsById.get(selectedQuestId) : null;
 	// No navigation runs for in-place selection, so keep the tab title in step with the URL
@@ -87,16 +87,57 @@ function QuestDetailOutlet({ routed }: { routed: ReactNode }) {
 			? `${selected.name} – ${selected.trader.name} Quest · Tarkov Hideout Tracker`
 			: "Escape from Tarkov Quests & Required Items · Tarkov Hideout Tracker";
 	}, [selected, selectedQuestId]);
-	if (selectedQuestId === routedQuestId) return routed;
-	return selectedQuestId ? <QuestDetailRoute key={selectedQuestId} questId={selectedQuestId} /> : <QuestSelectionPrompt />;
+	if (displayId === routedQuestId) return routed;
+	return displayId ? <QuestDetailRoute key={displayId} questId={displayId} /> : <QuestSelectionPrompt />;
+}
+
+// Restore the list immediately. The outgoing pane floats above it only for the exit animation.
+function useDetailSlide(active: boolean, selectedId: string | null) {
+	const pane = useRef<HTMLElement>(null);
+	const [lastId, setLastId] = useState(active ? selectedId : null);
+	if (active && selectedId && lastId !== selectedId) setLastId(selectedId);
+	if (!active && lastId) setLastId(null);
+	const open = active && !!selectedId;
+	const closing = active && !selectedId && !!lastId;
+	const wasOpen = useRef(open);
+	useLayoutEffect(() => {
+		const entering = open && !wasOpen.current;
+		wasOpen.current = open;
+		if (!closing && !entering) return;
+		const element = pane.current;
+		if (!element?.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+			if (!closing) return;
+			const frame = requestAnimationFrame(() => setLastId(null));
+			return () => cancelAnimationFrame(frame);
+		}
+		const visible = { transform: "translateX(0)", opacity: 1 };
+		const animation = element.animate(
+			closing
+				? [visible, { transform: "translateX(100%)", opacity: 0 }]
+				: [{ transform: "translateX(12%)", opacity: 0 }, visible],
+			{ duration: closing ? 145 : 180, easing: "cubic-bezier(.22,.75,.25,1)", fill: "both" },
+		);
+		animation.onfinish = () => {
+			if (closing) setLastId(null);
+			else animation.cancel();
+		};
+		return () => {
+			animation.onfinish = null;
+			animation.cancel();
+		};
+	}, [open, selectedId, closing]);
+	return { pane, closing, displayId: closing ? lastId : selectedId };
 }
 
 /** `children` is the routed detail outlet: the selection prompt or `/quests/[questId]`. */
 export function QuestWorkspace({ quests, children }: { quests: QuestWorkspaceQuest[]; children: ReactNode }) {
 	const { mode, setMode, selectedQuestId, indexHref, markInternalSelection, consumeInternalSelection } =
 		useQuestWorkspace();
-	const isMainNavHidden = useUIStore((state) => state.isMainNavHidden);
 	useInPlaceQuestLinks();
+	const split = useAppPreferencesStore((state) => state.questSplitView);
+	const setSplit = useAppPreferencesStore((state) => state.setQuestSplitView);
+	const { pane, closing, displayId } = useDetailSlide(mode === "details", selectedQuestId);
+	const fullDetail = mode === "details" && !!selectedQuestId && !split;
 	useEffect(() => {
 		document.body.classList.add("quest-workspace-active");
 		return () => document.body.classList.remove("quest-workspace-active");
@@ -114,52 +155,66 @@ export function QuestWorkspace({ quests, children }: { quests: QuestWorkspaceQue
 		);
 	}, [consumeInternalSelection, selectedQuestId, setMode]);
 	return (
-		<main
-			data-quest-workspace
-			className={cn(
-				"flex min-h-0 shrink-0 overflow-hidden",
-				isMainNavHidden ? "h-dvh" : "h-[calc(100dvh-4rem)] sm:h-[calc(100dvh-4.75rem)]",
-			)}
-		>
+		<main data-quest-workspace className="flex min-h-0 flex-col self-stretch overflow-hidden">
+			<QuestActionBar quests={quests} fullDetail={fullDetail} />
 			<div
 				data-quest-workspace-grid
 				className={cn(
-					"grid min-h-0 flex-1 grid-cols-1 grid-rows-1 overflow-hidden bg-[var(--background)]",
-					mode !== "board" && "lg:grid-cols-[clamp(380px,34vw,560px)_minmax(0,1fr)]",
+					"relative grid min-h-0 flex-1 grid-cols-1 grid-rows-1 overflow-hidden bg-[var(--background)] [--quest-list-width:clamp(460px,39vw,680px)]",
+					(mode === "visualizer" || (mode === "details" && selectedQuestId && split)) &&
+						"lg:grid-cols-[var(--quest-list-width)_minmax(0,1fr)]",
 				)}
 			>
 				<section
 					className={cn(
 						"min-h-0 min-w-0 flex-col border-highlight/10 lg:border-r",
 						mode === "details" && !selectedQuestId ? "flex" : "hidden",
-						mode !== "board" && "lg:flex",
+						mode !== "board" && !fullDetail && "lg:flex",
 					)}
 					data-quest-list-pane
 				>
 					<QuestListSurface />
 				</section>
 				<section
-					className={cn("min-h-0 min-w-0 flex-col lg:flex", mode !== "details" || selectedQuestId ? "flex" : "hidden")}
+					ref={pane}
+					inert={closing}
+					className={cn(
+						"min-h-0 min-w-0 flex-col bg-background",
+						mode !== "details" || displayId ? "flex" : "hidden",
+						closing && "pointer-events-none absolute inset-0 z-30 motion-reduce:invisible",
+						closing && split && "lg:left-[var(--quest-list-width)]",
+					)}
 				>
-					<QuestActionBar quests={quests} />
-					{mode === "details" && selectedQuestId && (
-						<Link
-							href={indexHref}
-							prefetch={false}
-							scroll={false}
-							onClick={() => markInternalSelection(null)}
+					{mode === "details" && displayId && (
+						<div
 							data-quest-mobile-back-bar
-							className="flex h-12 shrink-0 items-center gap-2 border-b border-highlight/10 bg-[var(--card-bg)] px-4 text-xs font-medium text-foreground transition-colors hover:text-foreground lg:hidden"
+							className="flex h-12 shrink-0 items-stretch justify-between border-b border-highlight/10 bg-[var(--card-bg)] text-xs font-medium lg:h-9"
 						>
-							<ChevronLeft size={16} /> Back to quests
-						</Link>
+							<Link
+								href={indexHref}
+								prefetch={false}
+								scroll={false}
+								onClick={() => markInternalSelection(null)}
+								className="flex items-center gap-2 px-4 text-foreground transition-colors hover:text-brand"
+							>
+								<ChevronLeft size={16} /> Back to quests
+							</Link>
+							<button
+								type="button"
+								className="hidden items-center gap-2 px-4 text-muted-foreground hover:bg-highlight/5 hover:text-brand lg:flex"
+								onClick={() => setSplit(!split)}
+							>
+								{split ? <PanelLeftClose size={15} /> : <PanelLeftOpen size={15} />}
+								{split ? "Full width" : "Split view"}
+							</button>
+						</div>
 					)}
 					{mode === "board" ? (
 						<QuestTraderBoardPane />
 					) : mode === "visualizer" ? (
 						<QuestVisualizerPane />
 					) : (
-						<QuestDetailOutlet routed={children} />
+						<QuestDetailOutlet routed={children} displayId={displayId} />
 					)}
 				</section>
 			</div>

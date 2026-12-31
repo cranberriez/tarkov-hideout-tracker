@@ -94,17 +94,20 @@ export function selectWorkspaceQuests(
 				}
 			}
 			if (normalizedSearch) {
-				const objectiveSearchText =
-					"objectives" in quest
-						? quest.objectives.map((objective) => objective.description).join(" ")
-						: quest.objectiveSearchText;
-				const haystack =
-					`${quest.name} ${quest.trader.name} ${quest.map?.name ?? ""} ${objectiveSearchText}`.toLowerCase();
-				if (!haystack.includes(normalizedSearch)) return false;
+				if (!questMatchesSearch(quest, normalizedSearch)) return false;
 			}
 			return true;
 		})
 		.map((quest) => quest.id);
 
 	return { statusByQuestId, upcomingLockedQuestIds, filteredQuestIds };
+}
+
+export function questMatchesSearch(quest: QuestWorkspaceQuest, normalizedSearch: string) {
+	const objectiveSearchText =
+		"objectives" in quest
+			? quest.objectives.map((objective) => objective.description).join(" ")
+			: quest.objectiveSearchText;
+	const haystack = `${quest.name} ${quest.trader.name} ${quest.map?.name ?? ""} ${objectiveSearchText}`.toLowerCase();
+	return haystack.includes(normalizedSearch);
 }

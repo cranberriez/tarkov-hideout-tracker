@@ -68,6 +68,7 @@ Paths omit the mode prefix where one applies.
 | `/sync` | [Companion sync](<../src/app/(data)/sync/page.tsx>) | [user state](user-state.md#companion-sync) |
 | `/news` | [News](../src/app/news/page.tsx) | — |
 | `/dev` | [Dataset status](../src/app/dev/page.tsx) (development only) | [operations](operations.md#current-dataset-dashboard) |
+| `/api/page-data/quests/items` | [Quest preview items](../src/app/api/page-data/quests/items/route.ts) | [data layer](data-layer.md) |
 
 Keys and Station Goals routes are placeholders; check their
 [route implementations](<../src/app/(data)/>) before extending them. Sync (page,

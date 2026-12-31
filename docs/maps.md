@@ -17,6 +17,8 @@ the map itself. Both routes are static per mode: `?preset=` is read in the brows
 [MapExplorerClient](../src/features/maps/explorer/MapExplorerClient.tsx)). A preset lists the layers it shows; every other layer, including
 groups that only exist in a map's data, is switched off.
 
+Quest hub links use `?quests=1` to open the active quest drawer in [MapExplorerClient](../src/features/maps/explorer/MapExplorerClient.tsx) without replacing saved layer filters.
+
 `/maps/[mapKey]` renders the client-only [MapExplorer](../src/features/maps/explorer/MapExplorer.tsx)
 full-screen below the site nav, without the footer. It keeps mappinator's controls:
 tiered layers panel with three saved filter slots, floor picker, split floors,
@@ -66,19 +68,16 @@ pins and pans to its marker, cycling through its locations. Drawer state is sess
 
 ## Quest objective map
 
+[Quest row previews](../src/features/quests/workspace/QuestRowMap.tsx) use the index's mapped-location
+flag and request details only for the open row. Both previews and details use the same map renderer
+so the index needs no marker geometry.
+
 The quest details pane shows [QuestObjectivesMap](../src/features/maps/explorer/quests/QuestObjectivesMap.tsx)
-beside (wide screens) or over (compact) the quest. It is the explorer's map reduced to
-one quest's objective markers: the same `TarkovMap`, quest marker builder
-([buildQuestMarkers](../src/features/maps/explorer/quests/quest-map-markers.ts)), glyphs
-and marker card, with only a floor picker (opened by a floors button) and zoom buttons at the bottom left.
-It opens fitted to its objective markers, and pinning a marker by hand highlights its objective in the list.
-There is no legend, map switcher, nav or full-screen toggle, layers panel or quest drawer, and no saved map
-preferences. It fetches no map or quest data: markers derive from the quest already in
-the details pane (objectives marked done are left out) and only the art and tiles load.
-Quests on several maps switch between them in the pane header; the map remounts per quest
-and map. Hovering an objective in the list fades the other objectives' markers; "Show on
-map" pins the objective's marker, switching to its floor and centring on it, and again moves to
-its next location. Objectives without coordinates stay textual.
+in the details scroll area. Panel and fullscreen views retain the same map instance, floor and
+marker selection. The map loads only art and tiles. Markers derive from the loaded quest and
+exclude completed objectives. Each quest or map change remounts the map. Hovering an objective
+fades unrelated markers. Focusing an objective cycles its locations, selects the corresponding
+floor and centres the marker. Objectives without coordinates stay textual.
 
 ## Data and service boundary
 

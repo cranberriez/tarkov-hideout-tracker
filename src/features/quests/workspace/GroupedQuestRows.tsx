@@ -1,31 +1,44 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { Fragment, useState } from "react";
+import { QuestRowMap } from "./QuestRowMap";
 import type { QuestListEntry, QuestListModel } from "./quest-list-model";
 import { QuestGroupHeader } from "./QuestGroupHeader";
 import { QuestListItem } from "./QuestListItem";
 
 export function GroupedQuestRows({
 	model,
+	compact,
 	collapsedGroupIds,
 	onToggleGroup,
 	selectedQuestId,
 	highlightedQuestId,
 }: {
 	model: QuestListModel;
+	compact: boolean;
 	collapsedGroupIds: ReadonlySet<string>;
 	onToggleGroup: (groupId: string) => void;
 	selectedQuestId: string | null;
 	highlightedQuestId: string | null;
 }) {
-	const renderEntries = (entries: QuestListEntry[]): React.ReactNode =>
+	const [preview, setPreview] = useState<string | null>(null);
+	const renderEntries = (entries: QuestListEntry[], group = ""): React.ReactNode =>
 		entries.map((entry) => {
 			if (entry.kind === "quest") {
+				const rowKey = group + ":" + entry.questId;
+				const open = preview === rowKey;
 				return (
-					<QuestListItem
-						key={entry.questId}
-						questId={entry.questId}
-						selected={selectedQuestId === entry.questId}
-						highlighted={highlightedQuestId === entry.questId}
-					/>
+					<Fragment key={entry.questId}>
+						<QuestListItem
+							compact={compact}
+							mapOpen={open}
+							mapRowKey={rowKey}
+							onToggleMap={setPreview}
+							questId={entry.questId}
+							selected={selectedQuestId === entry.questId}
+							highlighted={highlightedQuestId === entry.questId}
+						/>
+						{open && <QuestRowMap questId={entry.questId} onClose={() => setPreview(null)} />}
+					</Fragment>
 				);
 			}
 			if (entry.kind === "group") {
@@ -40,7 +53,7 @@ export function GroupedQuestRows({
 							nested={entry.nested}
 							onClick={() => onToggleGroup(entry.id)}
 						/>
-						{!collapsed && renderEntries(entry.entries)}
+						{!collapsed && renderEntries(entry.entries, group + "/" + entry.id)}
 					</section>
 				);
 			}
@@ -51,7 +64,7 @@ export function GroupedQuestRows({
 							<span className="min-w-0 flex-1 truncate">Essential</span>
 							<span className="font-mono font-normal tracking-normal text-subtle-foreground">{entry.count}</span>
 						</div>
-						{renderEntries(entry.entries)}
+						{renderEntries(entry.entries, group + "/" + entry.id)}
 					</section>
 				);
 			}
@@ -71,7 +84,10 @@ export function GroupedQuestRows({
 							{condensed ? `${questIds.length} active` : `${questIds.length} quests`}
 						</span>
 					</button>
-					{renderEntries(questIds.map((questId) => ({ kind: "quest", questId })))}
+					{renderEntries(
+						questIds.map((questId) => ({ kind: "quest", questId })),
+						group + "/" + entry.id,
+					)}
 				</section>
 			);
 		});

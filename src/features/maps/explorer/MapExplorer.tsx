@@ -85,10 +85,12 @@ const legendGlyph = (layer: string, group: string) =>
  * by floor, tarkov.dev markers under a tiered filter with saved and built-in presets, and marker detail cards.
  */
 export function MapExplorer({
+	openQuests = false,
 	mapKey,
 	initialPreset,
 }: {
 	mapKey: MapExplorerMapKey;
+	openQuests?: boolean;
 	initialPreset: MapVisibilityPresetKey | null;
 }) {
 	const mode = toTarkovJsonGameMode(useUserStore((state) => state.gameMode));
@@ -139,7 +141,7 @@ export function MapExplorer({
 	);
 	const setFilters = useCallback((next: typeof filters) => setPreferences({ filters: next }), [setPreferences]);
 	// The quest open in the drawer shows all its markers, whatever the quest layer's filters say.
-	const [drawerOpen, setDrawerOpen] = useState(false);
+	const [drawerOpen, setDrawerOpen] = useState(openQuests);
 	const [selectedQuest, setSelectedQuest] = useState<string | null>(null);
 	const forcedQuest = drawerOpen ? selectedQuest : null;
 	const shownOverlay = useMemo(

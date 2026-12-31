@@ -68,7 +68,7 @@ export function questHref(mode: GameMode, questId: string, devQuery: string | nu
 
 /** Opens a quest workspace panel on arrival; the workspace strips the parameter once applied. */
 export const QUEST_VIEW_PARAM = "view";
-export const QUEST_VIEWS = ["board", "visualizer"] as const;
+export const QUEST_VIEWS = ["board", "visualizer", "maps", "lines", "events"] as const;
 export type QuestView = (typeof QUEST_VIEWS)[number];
 
 /** Mode-less: nav entries are prefixed at render time with {@link modeHref}. */

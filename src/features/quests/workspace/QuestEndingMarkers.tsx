@@ -3,7 +3,12 @@
 import Link from "next/link";
 import { STORY_ENDINGS, STORY_ENDING_BY_ID } from "@/lib/data/story/endings";
 import { cn } from "@/lib/utils";
-import { storyQuestFailures, storyQuestRequirements, useQuestWorkspace } from "./QuestWorkspaceContext";
+import {
+	storyQuestFailures,
+	storyQuestRequirements,
+	useQuestRowData,
+	useQuestWorkspace,
+} from "./QuestWorkspaceContext";
 
 export function QuestEndingFailureBanner({ questId }: { questId: string }) {
 	const failures = storyQuestFailures.get(questId);
@@ -41,7 +46,7 @@ export function QuestEndingFailureBanner({ questId }: { questId: string }) {
 }
 
 export function QuestEndingMarker({ questId, compact = false }: { questId: string; compact?: boolean }) {
-	const { targetEnding, endingQuestIds } = useQuestWorkspace();
+	const { targetEnding, endingQuestIds } = useQuestRowData();
 	if (!targetEnding || !endingQuestIds.has(questId)) return null;
 	const ending = STORY_ENDING_BY_ID[targetEnding];
 	return (

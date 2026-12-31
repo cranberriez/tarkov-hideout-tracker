@@ -110,14 +110,17 @@ export function useFloatingPreview({
 		const onKeyDown = (event: globalThis.KeyboardEvent) => {
 			if (event.key === "Escape") hide(0);
 		};
-		const onScroll = () => hide(0);
+		const onScroll = (event: Event) => {
+			if (event.target instanceof Node && refs.floating.current?.contains(event.target)) return;
+			hide(0);
+		};
 		document.addEventListener("keydown", onKeyDown);
 		window.addEventListener("scroll", onScroll, { capture: true, passive: true });
 		return () => {
 			document.removeEventListener("keydown", onKeyDown);
 			window.removeEventListener("scroll", onScroll, { capture: true });
 		};
-	}, [hide, open]);
+	}, [hide, open, refs.floating]);
 
 	const floatingId = `${id}-preview`;
 	const triggerProps = {
