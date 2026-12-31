@@ -667,6 +667,23 @@ history cannot tell which). Insights use raw points and follow the leading serie
 Repository stored history returns only the bounded recent window. Player storage, map services, and browser mode keys are
 unchanged.
 
+## Catalog changes
+
+The [observation adapter](../src/server/services/catalog-observations.ts) shares
+in-flight catalog requests and selects gameplay fields outside the page projections.
+Keep flea prices, scan metadata and trader reset clocks out of comparisons.
+The [writer](../db-scripts/lib/catalog-changes.mjs) compares stable IDs within each
+mode under the catalog lock. The first successful update seeds a compressed
+baseline silently. Later updates replace only changed buckets and append field
+differences in the same transaction, so retries cannot double-publish history.
+Changing the bucket scheme requires migrating the baseline before comparison.
+The writer counts a modified barter only when `requiredItems` or
+`offeredCount` changes, keeping restocks and unlocks out of history as standalone events.
+The writer retains both full `requiredItems` lists on barter ingredient
+changes so later edits cannot obscure earlier costs.
+Detection times describe successful observations and can include provider corrections.
+They cannot establish when a change went live in the game.
+
 ## Catalog discovery
 
 [Discovery tooling](../db-scripts/lib/discovery.mjs) exports only first-seen fields

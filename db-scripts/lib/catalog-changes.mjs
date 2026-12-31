@@ -111,9 +111,21 @@ export function compareRecords(mode, previous, current) {
 		for (const field of new Set([...Object.keys(old?.fields ?? {}), ...Object.keys(next?.fields ?? {})])) {
 			const before = old?.fields[field],
 				after = next?.fields[field];
-			differences(field, before, after, changes);
+			// Keep both complete trade-ins when they change. Field paths are
+			// relabelled for display and cannot reliably identify old ingredients.
+			if (key.startsWith("barters/") && field === "requiredItems") {
+				if (JSON.stringify(before) !== JSON.stringify(after)) changes.push({ field, before, after });
+			} else differences(field, before, after, changes);
 		}
 		if (old && next && !changes.length) continue;
+		// Stock, unlocks and limits are context only, never standalone barter changes.
+		if (
+			old &&
+			next &&
+			key.startsWith("barters/") &&
+			!changes.some(({ field }) => field === "requiredItems" || field === "offeredCount")
+		)
+			continue;
 		const slash = key.indexOf("/");
 		events.push({
 			mode,

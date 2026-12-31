@@ -87,6 +87,36 @@ function completeData(suffix = "") {
 	return Object.fromEntries(["regular", "pve", "pvp-season"].map((mode) => [mode, modeData(mode, suffix)]));
 }
 
+test("barter history keeps complete trade-ins only when the ingredients change", () => {
+	const before = [
+		{ itemId: "a", count: 1 },
+		{ itemId: "b", count: 2 },
+	];
+	const after = [
+		{ itemId: "a", count: 1 },
+		{ itemId: "c", count: 3 },
+	];
+	const record = (requiredItems, restockAmount) => ({
+		"barters/id": { name: "Offer", fields: { requiredItems, restockAmount } },
+	});
+	const [changed] = compareRecords("regular", record(before, 1), record(after, 1));
+	assert.deepEqual(changed.changes, [{ field: "requiredItems", before, after }]);
+	assert.deepEqual(compareRecords("regular", record(after, 1), record(after, 2)), []);
+	const updated = record(after, 2);
+	Object.assign(updated["barters/id"].fields, { taskUnlockId: "quest", buyLimit: 4, minTraderLevel: 2 });
+	assert.deepEqual(compareRecords("regular", record(after, 1), updated), []);
+	updated["barters/id"].fields.offeredCount = 2;
+	assert.equal(compareRecords("regular", record(after, 1), updated).length, 1);
+	const more = [{ itemId: "a", count: 2 }, after[1]];
+	const [mixed] = compareRecords("regular", record(after, 1), record(more, 2));
+	assert.deepEqual(
+		mixed.changes.map((change) => change.field),
+		["requiredItems", "restockAmount"],
+	);
+	assert.equal(compareRecords("regular", {}, updated)[0].action, "added");
+	assert.equal(compareRecords("regular", updated, {})[0].action, "removed");
+});
+
 test("history ignores ordering and price noise and identifies nested changes by stable ID", () => {
 	const data = modeData("regular");
 	data.crafts[0].requiredItems.push({ itemId: "second", count: 2 });
