@@ -6,7 +6,6 @@ import {
 	Map,
 	List,
 	Route,
-	GitBranch,
 	History,
 	PanelTopClose,
 	PanelTopOpen,
@@ -34,7 +33,6 @@ export function QuestActionBar({ quests, fullDetail }: { quests: QuestWorkspaceQ
 		setSelectedQuestId,
 		selectedQuestId,
 		setOpenFilter,
-		showQuestVisualizerIndex,
 		showPinnedOnly,
 		setShowPinnedOnly,
 	} = useQuestWorkspace();
@@ -59,10 +57,9 @@ export function QuestActionBar({ quests, fullDetail }: { quests: QuestWorkspaceQ
 							["events", "Events & seasons", CalendarDays],
 							["lines", "Questlines", Route],
 							["board", "Trader board", Columns3],
-							["visualizer", "Visualizer", GitBranch],
 						] as const
 					).map(([id, label, Icon]) => {
-						const secondary = id === "board" || id === "visualizer";
+						const secondary = id === "board";
 						const active = mode === "details" ? listMode === id : mode === id;
 						return (
 							<button
@@ -77,10 +74,7 @@ export function QuestActionBar({ quests, fullDetail }: { quests: QuestWorkspaceQ
 								onClick={() => {
 									setOpenFilter(null);
 									if (id === "board") setMode(active ? "details" : "board");
-									else if (id === "visualizer") {
-										if (active) setMode("details");
-										else showQuestVisualizerIndex();
-									} else {
+									else {
 										setMode("details");
 										setListMode(id);
 										setSelectedQuestId(null);

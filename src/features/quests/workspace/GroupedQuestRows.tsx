@@ -41,30 +41,22 @@ export function GroupedQuestRows({
 					</Fragment>
 				);
 			}
-			if (entry.kind === "group") {
+			if (entry.kind === "group" || entry.kind === "essential-category") {
+				const essential = entry.kind === "essential-category";
 				const collapsed = collapsedGroupIds.has(entry.id);
 				return (
 					<section key={entry.id}>
 						<QuestGroupHeader
-							label={entry.label}
+							essential={essential}
+							label={essential ? "Essential" : entry.label}
 							count={entry.count}
 							collapsed={collapsed}
-							image={entry.image}
-							nested={entry.nested}
+							image={essential ? undefined : entry.image}
+							nested={essential || entry.nested}
+							loyaltyLevel={essential ? undefined : entry.loyaltyLevel}
 							onClick={() => onToggleGroup(entry.id)}
 						/>
 						{!collapsed && renderEntries(entry.entries, group + "/" + entry.id)}
-					</section>
-				);
-			}
-			if (entry.kind === "essential-category") {
-				return (
-					<section key={entry.id}>
-						<div className="flex h-7 items-center border-b border-highlight/8 bg-[var(--card-bg)] px-3 pl-7 text-[9px] font-semibold uppercase tracking-[0.16em] text-subtle-foreground">
-							<span className="min-w-0 flex-1 truncate">Essential</span>
-							<span className="font-mono font-normal tracking-normal text-subtle-foreground">{entry.count}</span>
-						</div>
-						{renderEntries(entry.entries, group + "/" + entry.id)}
 					</section>
 				);
 			}

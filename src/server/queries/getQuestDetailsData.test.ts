@@ -90,7 +90,7 @@ test("quest details use bounded quest and item reads and retain missing IDs", as
 
 test("quest details include custom anchors and prepare only the requested custom quest", async () => {
 	const customId = "custom-ttl-trust-but-verify";
-	const anchorId = "625d700cc48e6c62a440fab5";
+	const anchorId = "63966faeea19ac7ed845db2c";
 	let questReadIds: readonly string[] = [];
 	const data = await getQuestDetailsData(
 		"regular",
@@ -112,8 +112,9 @@ test("quest details include custom anchors and prepare only the requested custom
 	assert.deepEqual(data.unresolvedQuestIds, []);
 });
 
-test("quest details request custom prerequisite records needed by a patched provider quest", async () => {
+test("PvP detail reads resolve Getting Acquainted through Information Source when the provider omits it", async () => {
 	const questId = "625d700cc48e6c62a440fab5";
+	const anchorId = "63966faeea19ac7ed845db2c";
 	const prerequisiteId = "custom-ttl-the-other-side";
 	let questReadIds: readonly string[] = [];
 	const data = await getQuestDetailsData(
@@ -122,13 +123,13 @@ test("quest details request custom prerequisite records needed by a patched prov
 		repository(
 			async (_mode, ids) => {
 				questReadIds = ids;
-				return result({ [questId]: quest(questId) });
+				return result({ [anchorId]: quest(anchorId) });
 			},
 			async () => result({}),
 		),
 	);
 
-	assert.deepEqual(questReadIds, [questId, prerequisiteId]);
+	assert.deepEqual(questReadIds, [questId, anchorId, prerequisiteId]);
 	assert.deepEqual(
 		data.quests?.map((value) => value.id),
 		[questId],

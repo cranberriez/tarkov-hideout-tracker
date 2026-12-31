@@ -16,6 +16,7 @@ export interface QuestListGroup {
 	count: number;
 	image?: string | null;
 	nested?: boolean;
+	loyaltyLevel?: number;
 	entries: QuestListEntry[];
 }
 
@@ -164,6 +165,7 @@ export function buildQuestListModel({
 						kind: "group",
 						id,
 						label: `Loyalty level ${key}`,
+						loyaltyLevel: key,
 						count: loyaltyQuests.length,
 						nested: true,
 						entries: loyaltyQuests.map(toQuestEntry),

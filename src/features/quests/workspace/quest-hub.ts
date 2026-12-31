@@ -1,3 +1,4 @@
+import { orderQuestsByPrerequisites } from "../../../lib/quests/quest-ordering";
 import type { SeasonId } from "@/lib/cfg/seasons";
 import type { QuestWorkspaceQuest } from "@/types/quests";
 import { MAP_EXPLORER_MAPS } from "../../../lib/cfg/map-explorer";
@@ -50,19 +51,22 @@ export function buildQuestHub(
 	view: "events" | "lines" | "maps",
 	quests: QuestWorkspaceQuest[],
 	season: SeasonId | null = null,
+	previewSeason: SeasonId | null = null,
 ): HubGroup[] {
 	if (view === "events") {
 		const result: HubGroup[] = [];
 		const winter = quests.filter((q) => winterIds.has(q.id));
-		if (winter.length && season !== "season-1")
-			result.push({ key: "winter", name: "Winter festivities", quests: winter });
-		if (season) {
-			const first = season === "season-1";
+		const displayed = season ?? previewSeason;
+		if (displayed) {
+			const first = displayed === "season-1";
 			result.push({
-				key: season,
+				key: displayed,
 				name: first ? "Season 1 · KORD Breach" : "Season 2 · UNTAR Control",
-				quests: quests.filter((q) => lineName(q).startsWith(first ? "kord-breach-" : "untar-control-")),
+				quests: season ? quests.filter((q) => lineName(q).startsWith(first ? "kord-breach-" : "untar-control-")) : [],
 			});
+		}
+		if (season !== "season-1" && (winter.length || previewSeason === "season-2")) {
+			result.unshift({ key: "winter", name: "Christmas 2026", quests: winter });
 		}
 		return result;
 	}
@@ -105,6 +109,11 @@ export function buildQuestHub(
 			const entries = groups.get(key)?.quests;
 			if (view === "lines" && quest.normalizedName === "the-guiding-hand-trails") entries?.unshift(quest);
 			else entries?.push(quest);
+		}
+	}
+	if (view === "lines") {
+		for (const group of groups.values()) {
+			if (group.key !== "end-of-the-line") group.quests = orderQuestsByPrerequisites(group.quests);
 		}
 	}
 	return [...groups.values()];

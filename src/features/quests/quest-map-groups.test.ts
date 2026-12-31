@@ -180,3 +180,18 @@ test("formatQuestMapSummary lists smaller allowed map sets", () => {
 
 	assert.equal(formatQuestMapSummary(quest, allMaps), "Customs · Shoreline");
 });
+
+test("The Lab and its dark variant have one filter, summary and marker group", () => {
+	const lab = { ...labs, normalizedName: "the-lab" };
+	const dark = { id: "dark", name: "The Lab (Dark)", normalizedName: "the-lab-dark" };
+	const q = makeQuest({
+		map: dark,
+		objectives: [{ type: "visit", description: "Visit", optional: false, id: "visit", maps: [lab, dark] }],
+	});
+	assert.deepEqual(getQuestMapGroupsForQuest(q), [
+		{ key: "the-lab", name: "The Lab", aliases: ["the-lab-dark", "the-lab"] },
+	]);
+	assert.equal(formatQuestMapSummary(q, []), "The Lab");
+	assert.ok(questMatchesSelectedMapGroups(q, new Set(["the-lab-dark"])));
+	assert.ok(questMatchesSelectedMapGroups(q, new Set(["the-lab"])));
+});

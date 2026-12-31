@@ -1,22 +1,11 @@
 "use client";
 
-import {
-	CheckCircle2,
-	Eye,
-	EyeOff,
-	ExternalLink,
-	GitBranch,
-	Map as MapIcon,
-	Pin,
-	RotateCcw,
-	XCircle,
-} from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, ExternalLink, Map as MapIcon, Pin, RotateCcw, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { questCanFail } from "@/lib/quests/quest-failures";
 import { cn } from "@/lib/utils";
 import type { FullQuest } from "@/types/quests";
-import type { QuestBranchLine } from "../quest-branch-graph";
 import type { QuestWorkspaceStatusInfo } from "../quest-workspace-utils";
 
 /** Quest identity, status, and actions. Actions stay with the existing action owners via callbacks. */
@@ -32,14 +21,12 @@ export function QuestDetailsHeader({
 	hidden,
 	isCondensed,
 	hasObjectiveMap,
-	visualizerLines,
 	onToggleCompletion,
 	onFail,
 	onResetStatus,
 	onTogglePinned,
 	onToggleHidden,
 	onShowMap,
-	onOpenVisualizer,
 }: {
 	quest: FullQuest;
 	status: QuestWorkspaceStatusInfo;
@@ -52,15 +39,14 @@ export function QuestDetailsHeader({
 	hidden: boolean;
 	isCondensed: boolean;
 	hasObjectiveMap: boolean;
-	visualizerLines: QuestBranchLine[];
 	onToggleCompletion: () => void;
 	onFail: () => void;
 	onResetStatus: () => void;
 	onTogglePinned: () => void;
 	onToggleHidden: () => void;
 	onShowMap: () => void;
-	onOpenVisualizer: (lineId: string) => void;
 }) {
+	const guide = quest.wikiLink || quest.customSource;
 	return (
 		<header
 			className={cn(
@@ -202,54 +188,19 @@ export function QuestDetailsHeader({
 								<MapIcon size={14} /> Show map
 							</Button>
 						)}
-						{visualizerLines.length === 1 && (
-							<Button tone="info" onClick={() => onOpenVisualizer(visualizerLines[0].id)}>
-								<GitBranch size={14} /> View quest line
-							</Button>
-						)}
-						{visualizerLines.length > 1 && (
-							<details className="group relative">
-								<summary
-									className={buttonClassName({
-										tone: "info",
-										className: "list-none [&::-webkit-details-marker]:hidden",
-									})}
-								>
-									<GitBranch size={14} /> View quest line
-								</summary>
-								<div className="absolute left-0 top-full z-[100] mt-1 min-w-56 rounded-sm border border-highlight/12 bg-[var(--card-bg)] p-1 shadow-2xl">
-									{visualizerLines.map((line) => (
-										<button
-											key={line.id}
-											type="button"
-											onClick={(event) => {
-												event.currentTarget.closest("details")?.removeAttribute("open");
-												onOpenVisualizer(line.id);
-											}}
-											className="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-xs text-foreground transition-colors hover:bg-highlight/8 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand"
-										>
-											<span className="min-w-0 flex-1 truncate">{line.name}</span>
-											{line.kind === "special" && (
-												<Badge tone="warning" size="xs">
-													Special
-												</Badge>
-											)}
-										</button>
-									))}
-								</div>
-							</details>
-						)}
-						{quest.wikiLink && (
-							<a
-								href={quest.wikiLink}
-								title="Open this quest on the Tarkov wiki"
-								target="_blank"
-								rel="noopener noreferrer"
-								className={buttonClassName()}
-							>
-								Open wiki <ExternalLink size={12} />
-							</a>
-						)}
+						<a
+							href={
+								guide ||
+								"https://escapefromtarkov.fandom.com/wiki/Special:Search?query=" + encodeURIComponent(quest.name)
+							}
+							title={guide ? "Open quest guide" : "Search the wiki for this quest"}
+							target="_blank"
+							rel="noopener noreferrer"
+							className={buttonClassName()}
+						>
+							{!guide ? "Search wiki" : guide.includes("fandom.com/") ? "Open wiki" : "Open guide"}{" "}
+							<ExternalLink size={12} />
+						</a>
 					</div>
 				</div>
 			</div>

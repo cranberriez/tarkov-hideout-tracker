@@ -2,6 +2,8 @@
 
 ## Data and progression
 
+[Missing faction prerequisites](../src/lib/quests/quest-faction-prerequisites.ts) resolve after the shared catalog loads, so character-specific branches never become joint requirements. Published prerequisites take priority. [Mode-specific missing prerequisites](../src/lib/quests/quest-preparation.ts) use the same IDs on index and bounded detail reads and participate in the preparation cache revision. Regular PvP anchors its reviewed To the Light fallback to Information Source because Getting Acquainted itself can be absent.
+
 [questsJson.ts](../src/server/services/questsJson.ts) normalizes offline task data
 into [quest domain types](../src/types/quests.ts). `FullQuest` retains complete
 objective and presentation data; compact quest/availability shapes support demand
@@ -66,10 +68,10 @@ detail relations, command palette) only pushes native history, which Next syncs 
 the selected quest itself from the loaded index plus its CDN-cached detail request,
 and keeps the tab title in step. Search, filters, group collapse, and list scroll
 persist across selection, and Back/Forward select the matching quest. Modified clicks
-and new tabs use the routes. Links to the quest index elsewhere do not prefetch the route. Workspace-initiated selection keeps an open visualizer; Back/Forward,
+and new tabs use the routes. Links to the quest index elsewhere do not prefetch the route. Back/Forward,
 search, and shared links switch to Details. Completing a quest does not navigate.
-The [hub model](../src/features/quests/workspace/quest-hub.ts) groups the current mode's index independently of trader filters so cross-trader lines stay together. Winter tasks use reviewed IDs. KORD seasons share a provider feed, so the workspace applies the selected character’s season to reviewed exclusions and named seasonal lines. [Supplemental steps](../src/features/quests/workspace/quest-supplements.ts) are display-only. Matching published names retire individual references without creating synthetic IDs or affecting progression. Raid maps include objective maps and merge explorer variants, while location questlines include access steps and exclude incidental multi-map objectives.
-Workspace views are session state. For `/quests?view=board|visualizer|maps|events|lines` the provider applies
+The [hub model](../src/features/quests/workspace/quest-hub.ts) groups the current mode's index independently of trader filters so cross-trader lines stay together. Winter tasks use reviewed IDs. Nonseasonal characters preview the current season without loading its progress. Christmas references use the regular PvP and PvE requirements only. KORD seasons share a provider feed, so the workspace applies the selected character’s season to reviewed exclusions and named seasonal lines. [Supplemental steps](../src/features/quests/workspace/quest-supplements.ts) share guide order with published quests. Matching names replace guide rows without creating quest IDs or applying guide checks to player progress. Raid maps include objective maps and merge explorer variants, while location questlines include access steps and exclude incidental multi-map objectives.
+Workspace views are session state. Legacy visualizer links open Questlines. For `/quests?view=board|maps|events|lines` the provider applies
 the parameter to the mode once and strips it with `history.replaceState`, deferred a task
 so Next's history patch is installed on a full page load.
 On mobile the list hides while a quest route is active and "Back to quests" links to

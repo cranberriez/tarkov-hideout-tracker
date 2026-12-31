@@ -99,13 +99,12 @@ export function compareRequirementValue(current: number, method: string, require
 	}
 }
 
-export function isTaskRequirementSatisfied(statuses: string[], completed: boolean, failed: boolean) {
+export function isTaskRequirementSatisfied(statuses: string[], completed: boolean, failed: boolean, active = false) {
 	const normalized = statuses.map((status) => status.trim().toLowerCase());
-	if (normalized.some((status) => status === "success" || status === "complete" || status === "completed"))
-		return completed;
-	if (normalized.some((status) => status === "fail" || status === "failed")) return failed;
-	if (normalized.includes("active")) return completed || failed;
-	return completed;
+	if (normalized.includes("active")) return active || completed || failed;
+	const allowsFailure = normalized.includes("fail") || normalized.includes("failed");
+	const allowsCompletion = normalized.some((status) => ["success", "complete", "completed"].includes(status));
+	return (allowsFailure && failed) || ((allowsCompletion || !allowsFailure) && completed);
 }
 
 export function formatOtherRequirementDetails(requirement: QuestOtherRequirement) {

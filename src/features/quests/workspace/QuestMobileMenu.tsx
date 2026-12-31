@@ -6,7 +6,6 @@ import {
 	Route,
 	CircleDot,
 	Columns3,
-	GitBranch,
 	History,
 	List,
 	Map,
@@ -38,7 +37,6 @@ const VIEWS: { view: MenuView; label: string; icon: LucideIcon }[] = [
 	{ view: "lines", label: "Questlines", icon: Route },
 	{ view: "history", label: "History", icon: History },
 	{ view: "board", label: "Trader board", icon: Columns3 },
-	{ view: "visualizer", label: "Visualizer", icon: GitBranch },
 ];
 
 const FILTERS: { section: FilterSection; label: string; icon: LucideIcon }[] = [
@@ -84,8 +82,7 @@ export function QuestMobileMenu() {
 		if (selectedQuestId) setSelectedQuestId(null);
 	};
 	const selectView = (view: MenuView) => {
-		if (view === "visualizer") workspace.showQuestVisualizerIndex();
-		else if (view === "board") setMode(view);
+		if (view === "board" || view === "visualizer") setMode(view);
 		else showListPane(view, null);
 	};
 

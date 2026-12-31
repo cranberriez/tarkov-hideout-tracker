@@ -13,6 +13,7 @@ import {
 	statusIncludesFailed,
 } from "./quest-failures";
 import { questTraderRequirementMatchesProfile } from "./quest-trader-gates";
+import { factionAlternatives, withFactionPrerequisite } from "./quest-faction-prerequisites";
 import {
 	compareTraderTierCompletionCount,
 	buildCompletedTraderTierQuestCounts,
@@ -185,9 +186,12 @@ export function isQuestAvailableForProfile(
 	if (visiting.has(quest.id)) return false;
 
 	visiting.add(quest.id);
-	const prerequisitesSatisfied = quest.taskRequirements.every((requirement) =>
-		isQuestRequirementSatisfied(requirement, profile, questsById, visiting, completedCounts),
-	);
+	const resolved = withFactionPrerequisite(quest, profile.faction);
+	const prerequisitesSatisfied =
+		!factionAlternatives(resolved) &&
+		resolved.taskRequirements.every((requirement) =>
+			isQuestRequirementSatisfied(requirement, profile, questsById, visiting, completedCounts),
+		);
 	visiting.delete(quest.id);
 
 	return prerequisitesSatisfied;

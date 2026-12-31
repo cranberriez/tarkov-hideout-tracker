@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { Bug } from "lucide-react";
 import { useUserStore } from "@/lib/stores/useUserStore";
+import { factionAlternatives } from "@/lib/quests/quest-faction-prerequisites";
 import { isDev } from "@/lib/is-dev";
 import { cn } from "@/lib/utils";
 import { getQuestTraderTabLoyaltyLevel } from "@/lib/quests/quest-trader-completion-gates";
@@ -25,15 +26,8 @@ import { QuestEndingBanner, QuestEndingFailureBanner } from "./QuestEndingMarker
 
 /** Workspace adapter: store/action wiring around the reusable quest detail sections. */
 export function QuestDetailsPane({ quest }: { quest: FullQuest }) {
-	const {
-		quests,
-		statusByQuestId,
-		questsById,
-		maps,
-		branchLinesByQuestId,
-		retainQuestAfterCompletion,
-		openQuestVisualizer,
-	} = useQuestWorkspace();
+	const { quests, statusByQuestId, questsById, maps, branchLinesByQuestId, retainQuestAfterCompletion } =
+		useQuestWorkspace();
 	const { itemById, leadsToByQuestId, requestToggleQuestCompletion, requestFailQuest, requestResetQuestStatus } =
 		useQuestActions();
 	const pinned = useUserStore((state) => !!state.pinnedQuests[quest.id]);
@@ -79,15 +73,15 @@ export function QuestDetailsPane({ quest }: { quest: FullQuest }) {
 		traderImage,
 		locationLabel,
 		hasHeaderMetadata,
-		hasRequirements,
+		hasRequirements: hasCatalogRequirements,
 		hasFailureDetails,
 		leadsTo,
 		traderTierCompletionGates,
 		unknownOtherRequirements,
 		objectivePresentation,
-		visualizerLines,
 		multipleChoiceQuests,
 	} = questDetailsModel;
+	const hasRequirements = hasCatalogRequirements || !!factionAlternatives(quest);
 	const {
 		showDebug,
 		setShowDebug,
@@ -121,7 +115,6 @@ export function QuestDetailsPane({ quest }: { quest: FullQuest }) {
 					hidden={hidden}
 					isCondensed={isHeaderCondensed}
 					hasObjectiveMap={!!selectedDetailMap}
-					visualizerLines={visualizerLines}
 					onToggleCompletion={() => {
 						if (status.status !== "completed") retainQuestAfterCompletion(quest.id);
 						requestToggleQuestCompletion(quest.id);
@@ -131,7 +124,6 @@ export function QuestDetailsPane({ quest }: { quest: FullQuest }) {
 					onTogglePinned={() => togglePinnedQuest(quest.id)}
 					onToggleHidden={() => toggleIgnoredQuest(quest.id)}
 					onShowMap={expandMap}
-					onOpenVisualizer={(lineId) => openQuestVisualizer(lineId, quest.id)}
 				/>
 				{multipleChoiceQuests.length > 1 && (
 					<QuestMultipleChoiceBanner quest={quest} multipleChoiceQuests={multipleChoiceQuests} />
@@ -144,6 +136,7 @@ export function QuestDetailsPane({ quest }: { quest: FullQuest }) {
 							<div className="mb-12 flex flex-wrap gap-x-10 gap-y-8">
 								{hasRequirements && (
 									<QuestRequirements
+										statusByQuestId={statusByQuestId}
 										quest={quest}
 										quests={quests}
 										playerLevel={playerLevel}

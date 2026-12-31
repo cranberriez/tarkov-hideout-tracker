@@ -1,11 +1,7 @@
 import type { QuestMapLocation, QuestWorkspaceQuest } from "@/types/quests";
 import { getQuestMapGroupKey, getQuestMapGroupsForQuest } from "./quest-map-groups";
 
-/** A map's key with The Lab (Dark) folded into The Lab, which share one map. */
-export function getCombinedMapKey(key: string) {
-	const normalized = getQuestMapGroupKey(key);
-	return normalized === "the-lab-dark" || normalized === "the-lab-(dark)" ? "the-lab" : normalized;
-}
+export const getCombinedMapKey = getQuestMapGroupKey;
 
 export function isQuestOnMap(quest: QuestWorkspaceQuest, mapKey: string) {
 	return getQuestMapGroupsForQuest(quest).some((map) => getCombinedMapKey(map.key) === getCombinedMapKey(mapKey));

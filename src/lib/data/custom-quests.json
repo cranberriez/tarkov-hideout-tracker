@@ -87,7 +87,8 @@
 		},
 		{
 			"id": "custom-ttl-trust-but-verify",
-			"anchor": "625d700cc48e6c62a440fab5",
+			"anchor": "63966faeea19ac7ed845db2c",
+			"modes": ["regular"],
 			"name": "To the Light - Trust but Verify",
 			"trader": "mechanic",
 			"source": "https://escapefromtarkov.fandom.com/wiki/To_the_Light_-_Trust_but_Verify",
@@ -102,7 +103,8 @@
 		},
 		{
 			"id": "custom-ttl-false-call",
-			"anchor": "625d700cc48e6c62a440fab5",
+			"anchor": "63966faeea19ac7ed845db2c",
+			"modes": ["regular"],
 			"name": "To the Light - False Call",
 			"trader": "mechanic",
 			"source": "https://escapefromtarkov.fandom.com/wiki/To_the_Light_-_False_Call",
@@ -119,7 +121,8 @@
 		},
 		{
 			"id": "custom-ttl-someone-called",
-			"anchor": "625d700cc48e6c62a440fab5",
+			"anchor": "63966faeea19ac7ed845db2c",
+			"modes": ["regular"],
 			"name": "To the Light - Someone Called?",
 			"trader": "mechanic",
 			"source": "https://escapefromtarkov.fandom.com/wiki/To_the_Light_-_Someone_Called%3F",
@@ -130,7 +133,8 @@
 		},
 		{
 			"id": "custom-ttl-clip-their-wings",
-			"anchor": "625d700cc48e6c62a440fab5",
+			"anchor": "63966faeea19ac7ed845db2c",
+			"modes": ["regular"],
 			"name": "To the Light - Clip Their Wings",
 			"trader": "mechanic",
 			"source": "https://escapefromtarkov.fandom.com/wiki/To_the_Light_-_Clip_Their_Wings",
@@ -149,7 +153,8 @@
 		},
 		{
 			"id": "custom-ttl-fallen-bird",
-			"anchor": "625d700cc48e6c62a440fab5",
+			"anchor": "63966faeea19ac7ed845db2c",
+			"modes": ["regular"],
 			"name": "To the Light - Fallen Bird",
 			"trader": "mechanic",
 			"source": "https://escapefromtarkov.fandom.com/wiki/To_the_Light_-_Fallen_Bird",
@@ -160,7 +165,8 @@
 		},
 		{
 			"id": "custom-ttl-dangerous-ambitions",
-			"anchor": "625d700cc48e6c62a440fab5",
+			"anchor": "63966faeea19ac7ed845db2c",
+			"modes": ["regular"],
 			"name": "To the Light - Dangerous Ambitions",
 			"trader": "mechanic",
 			"source": "https://escapefromtarkov.fandom.com/wiki/To_the_Light_-_Dangerous_Ambitions",
@@ -170,7 +176,8 @@
 		},
 		{
 			"id": "custom-ttl-bite-the-dust",
-			"anchor": "625d700cc48e6c62a440fab5",
+			"anchor": "63966faeea19ac7ed845db2c",
+			"modes": ["regular"],
 			"name": "To the Light - Bite the Dust",
 			"trader": "peacekeeper",
 			"source": "https://escapefromtarkov.fandom.com/wiki/To_the_Light_-_Bite_the_Dust",
@@ -181,7 +188,8 @@
 		},
 		{
 			"id": "custom-ttl-a-time-to-throw-stones",
-			"anchor": "625d700cc48e6c62a440fab5",
+			"anchor": "63966faeea19ac7ed845db2c",
+			"modes": ["regular"],
 			"name": "To the Light - A Time to Throw Stones",
 			"trader": "mechanic",
 			"source": "https://escapefromtarkov.fandom.com/wiki/To_the_Light_-_A_Time_to_Throw_Stones",
@@ -194,7 +202,8 @@
 		},
 		{
 			"id": "custom-ttl-a-time-to-gather-stones",
-			"anchor": "625d700cc48e6c62a440fab5",
+			"anchor": "63966faeea19ac7ed845db2c",
+			"modes": ["regular"],
 			"name": "To the Light - A Time to Gather Stones",
 			"trader": "mechanic",
 			"source": "https://escapefromtarkov.fandom.com/wiki/To_the_Light_-_A_Time_to_Gather_Stones",
@@ -213,7 +222,8 @@
 		},
 		{
 			"id": "custom-ttl-the-other-side",
-			"anchor": "625d700cc48e6c62a440fab5",
+			"anchor": "63966faeea19ac7ed845db2c",
+			"modes": ["regular"],
 			"name": "To the Light - The Other Side",
 			"trader": "mechanic",
 			"source": "https://escapefromtarkov.fandom.com/wiki/To_the_Light_-_The_Other_Side",
@@ -228,6 +238,9 @@
 		},
 		{
 			"id": "625d700cc48e6c62a440fab5",
+			"anchor": "63966faeea19ac7ed845db2c",
+			"modes": ["regular"],
+			"fallbackOnly": true,
 			"name": "To the Light - Getting Acquainted",
 			"trader": "mechanic",
 			"source": "https://escapefromtarkov.fandom.com/wiki/To_the_Light_-_Getting_Acquainted",
@@ -247,7 +260,6 @@
 			"name": "Information Source",
 			"source": "https://escapefromtarkov.fandom.com/wiki/Information_Source",
 			"note": "Follows To the Light - Getting Acquainted. Lightkeeper's later quests unlock 10 hours apart; not modelled.",
-			"requires": ["625d700cc48e6c62a440fab5"],
 			"objectives": [
 				{ "type": "extract", "description": "Survive and extract from Woods through Bridge V-Ex", "maps": ["woods"], "exitName": "Bridge V-Ex" },
 				{ "type": "extract", "description": "Survive and extract from Customs through Dorms V-Ex", "maps": ["customs"], "exitName": "Dorms V-Ex" },

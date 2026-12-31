@@ -155,12 +155,12 @@ export function QuestWorkspace({ quests, children }: { quests: QuestWorkspaceQue
 		);
 	}, [consumeInternalSelection, selectedQuestId, setMode]);
 	return (
-		<main data-quest-workspace className="flex min-h-0 flex-col self-stretch overflow-hidden">
+		<main data-quest-workspace className="flex min-h-0 flex-col self-stretch overflow-clip">
 			<QuestActionBar quests={quests} fullDetail={fullDetail} />
 			<div
 				data-quest-workspace-grid
 				className={cn(
-					"relative grid min-h-0 flex-1 grid-cols-1 grid-rows-1 overflow-hidden bg-[var(--background)] [--quest-list-width:clamp(460px,39vw,680px)]",
+					"relative grid min-h-0 flex-1 grid-cols-1 grid-rows-1 overflow-clip bg-[var(--background)] [--quest-list-width:clamp(460px,39vw,680px)]",
 					(mode === "visualizer" || (mode === "details" && selectedQuestId && split)) &&
 						"lg:grid-cols-[var(--quest-list-width)_minmax(0,1fr)]",
 				)}

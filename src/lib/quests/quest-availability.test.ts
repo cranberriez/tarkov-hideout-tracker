@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { withFactionPrerequisite } from "./quest-faction-prerequisites";
 import type { QuestAvailabilityQuest, QuestAvailabilityProfile } from "./quest-availability";
 import { buildQuestAvailabilityMap, isQuestAvailableForProfile } from "./quest-availability";
 
@@ -310,4 +311,62 @@ test("unknown global variables remain non-blocking", () => {
 	});
 
 	assert.equal(isQuestAvailableForProfile(quest, makeProfile(), buildQuestAvailabilityMap([quest])), true);
+});
+
+test("Consolation Prize gates on the character's own branch and defers to provider requirements", () => {
+	const prize = makeQuest({ id: "67af4c1d8c9482eca103e477" });
+	const usec = makeQuest({ id: "67af4c1991ee75c6d7060a16", factionName: "USEC" });
+	const bear = makeQuest({ id: "67af4c1a6c3ebfd8e6034916", factionName: "BEAR" });
+	const all = new Map([prize, usec, bear].map((q) => [q.id, q]));
+	for (const [faction, required, other] of [
+		["USEC", usec, bear],
+		["BEAR", bear, usec],
+	] as const) {
+		assert.deepEqual(
+			withFactionPrerequisite(prize, faction).taskRequirements.map((r) => r.task.id),
+			[required.id],
+		);
+		assert.equal(
+			isQuestAvailableForProfile(prize, makeProfile({ faction, completedQuests: { [other.id]: true } }), all),
+			false,
+		);
+		assert.equal(
+			isQuestAvailableForProfile(prize, makeProfile({ faction, completedQuests: { [required.id]: true } }), all),
+			true,
+		);
+	}
+	assert.equal(prize.taskRequirements.length, 0);
+	assert.equal(isQuestAvailableForProfile(prize, { ...makeProfile(), faction: null }, all), false);
+	const published = makeQuest({
+		...prize,
+		taskRequirements: [{ task: { id: "real", name: "Updated" }, status: ["complete"] }],
+	});
+	assert.equal(withFactionPrerequisite(published, "USEC"), published);
+});
+
+test("Big Game and Crooked Cop require the faction's active Huntsman path, even before completion", () => {
+	for (const id of ["64e7b971f9d6fa49d6769b44", "6578eb36e5020875d64645cd"]) {
+		const quest = makeQuest({ id });
+		for (const [faction, requiredId] of [
+			["BEAR", "5d25e43786f7740a212217fa"],
+			["USEC", "5d25e2c386f77443e7549029"],
+		] as const) {
+			const prerequisite = makeQuest({ id: requiredId, factionName: faction, minPlayerLevel: 21 });
+			const all = new Map([
+				[requiredId, prerequisite],
+				[id, quest],
+			]);
+			assert.equal(isQuestAvailableForProfile(quest, makeProfile({ faction, playerLevel: 20 }), all), false);
+			assert.equal(isQuestAvailableForProfile(quest, makeProfile({ faction, playerLevel: 21 }), all), true);
+			assert.equal(
+				isQuestAvailableForProfile(
+					quest,
+					makeProfile({ faction, playerLevel: 21, completedQuests: { [requiredId]: true } }),
+					all,
+				),
+				true,
+			);
+			assert.equal(withFactionPrerequisite(quest, faction).taskRequirements[0].status[0], "active");
+		}
+	}
 });

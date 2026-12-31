@@ -5,6 +5,9 @@ export interface ReferenceStep {
 	name: string;
 	location?: string;
 	description?: string;
+	stage?: string;
+	previousId?: string;
+	objectives?: string[];
 }
 
 export interface ReferenceLine {
@@ -72,8 +75,8 @@ const kord: ReferenceLine = {
 		{ name: "What's in the Bag?", location: "Fence" },
 		{ name: "Forbidden Knowledge", location: "Fence" },
 		{ name: "Sheep in Wolf’s Clothing", location: "Fence" },
-		{ name: "Final Stretch", location: "Fence · Laptop choice" },
-		{ name: "Consequences of Our Decisions", location: "Mechanic · Laptop choice" },
+		{ name: "Final Stretch", stage: "10A", location: "Fence · Laptop choice" },
+		{ name: "Consequences of Our Decisions", stage: "10B", location: "Mechanic · Laptop choice" },
 		{ name: "Desperate Assault", location: "Mechanic" },
 		{ name: "Break the Chain", location: "Mechanic" },
 		{ name: "Digital Puzzle", location: "Mechanic" },
@@ -84,55 +87,116 @@ const kord: ReferenceLine = {
 	],
 };
 
+const wiki = "https://escapefromtarkov.fandom.com/wiki/";
 const guidingHand: ReferenceLine = {
 	title: "The Guiding Hand · Jaeger",
-	source: "https://overgear.com/guides/eft/the-guiding-hand-quest-walkthrough/",
+	source: wiki + "The_Guiding_Hand_-_Failed_Retreat",
 	steps: [
 		{
-			name: "Trails",
-			location: "Lighthouse · Woods · Customs",
-			description: "Read the notes left near the three transit points.",
+			name: "Failed Retreat",
+			stage: "01",
+			location: "Reserve",
+			description: "Investigate the Woods transit and both guard barracks.",
+			objectives: ["Inspect the Woods transit.", "Check the first guard barracks.", "Check the second guard barracks."],
 		},
 		{
-			name: "Failed Retreat",
-			location: "Reserve",
-			description: "Investigate the transit to Woods and both guard barracks.",
+			name: "Trails",
+			stage: "02",
+			location: "Lighthouse · Woods · Customs",
+			description: "Read the notes left near the three transits.",
 		},
-		{ name: "In Beast’s Skin", description: "Complete The Mark, Blind Ones and Master of the Dark in any order." },
+		{
+			name: "In Beast's Skin",
+			stage: "03",
+			description:
+				"Complete the three trials below in any order, then turn this in to Jaeger to unlock both Woods transits.",
+		},
 		{
 			name: "The Mark",
+			previousId: "custom-guiding-hand-the-mark",
+			stage: "3A",
 			location: "Lighthouse · Reserve · Shoreline",
-			description: "Leave a Killer’s Knife at the designated spot on each map.",
+			description: "Stash a Killer's knife on each map.",
 		},
 		{
 			name: "Blind Ones",
+			stage: "3B",
 			location: "Woods · Lighthouse · Reserve",
-			description: "Eliminate two PMCs and stay alive through the trial.",
+			description: "Eliminate two PMCs without dying.",
 		},
 		{
-			name: "Master of the Dark",
+			name: "Master of The Dark",
+			stage: "3C",
 			location: "Woods · Interchange · Lighthouse · Customs",
-			description: "Get three nighttime eliminations on each of the four maps.",
+			description: "Eliminate three targets per map between 22:00 and 06:00.",
+			objectives: [
+				"Woods · 3 eliminations",
+				"Interchange · 3 eliminations",
+				"Lighthouse · 3 eliminations",
+				"Customs · 3 eliminations",
+			],
 		},
 		{
 			name: "Invitation",
+			stage: "04",
 			location: "Woods · End of the Line",
-			description: "Take the bunker transit from Woods. Search the railway hall for two documents and Boris’s message.",
-		},
-		{
-			name: "Price of Scientific Discovery",
-			location: "End of the Line",
-			description: "Investigate three rooms in the laboratory, eliminate five Followers and deliver the note.",
-		},
-		{
-			name: "Last Trump Card",
-			location: "End of the Line",
-			description: "Locate the entrance hall on the approach to the reactor.",
+			description:
+				"After all three trials, use either Woods transit. Completing Invitation unlocks direct map selection.",
+			objectives: [
+				"Enter End of the Line through the Woods bunker or mountain transit.",
+				"Follow the symbols in the railway hall to Boris.",
+				"Collect and listen to Boris’s final recording.",
+				"Search the control room filing cabinet and desk for the Rostekhnadzor report.",
+				"Recover the internal TerraGroup data from the same room.",
+				"Hand the report to Jaeger.",
+				"Hand the TerraGroup data to Jaeger.",
+				"Optional · Inspect the holding area.",
+				"Optional · Inspect the torture room.",
+				"Optional · Retrieve the tunnel map for bunker access.",
+			],
 		},
 	],
 };
 
-export function referenceLine(key: string) {
+// Regular PvP and PvE use different hand-in counts from the seasonal character.
+const christmas: ReferenceLine = {
+	title: "Christmas 2026",
+	source: "https://escapefromtarkov.fandom.com/wiki/Events#Christmas_Event_2026_(26_December_2026)",
+	steps: [
+		{
+			name: "Christmas Dinner",
+			location: "Prapor",
+			description:
+				"Find in raid and hand over five each of sausage, peas and mayo, three jars of pickles, one vodka and one whiskey.",
+		},
+		{ name: "Cheer Up", location: "Prapor", description: "Build the level 1 Christmas Tree in the Hideout." },
+		{
+			name: "Holiday Beyond the Means",
+			location: "Skier",
+			description: "Eliminate 10 PMCs wearing a Santa or Ded Moroz hat and beard.",
+		},
+		{
+			name: "Illegal Logging",
+			location: "Jaeger",
+			description:
+				"Between 22:00 and 10:00, kill five Scavs in forest areas on each of Woods, Shoreline, Lighthouse and Customs.",
+		},
+	],
+};
+
+const seasonalChristmas: ReferenceLine = {
+	...christmas,
+	steps: christmas.steps.map(({ name, location }) => ({ name, location })),
+};
+
+export function stepSource(line: ReferenceLine, step: ReferenceStep) {
+	if (line === guidingHand) return wiki + "The_Guiding_Hand_-_" + step.name.replaceAll(" ", "_");
+	if (line === christmas || line === seasonalChristmas) return wiki + step.name.replaceAll(" ", "_") + "_(2026)";
+	return null;
+}
+
+export function referenceLine(key: string, seasonal = true) {
+	if (key === "winter") return seasonal ? seasonalChristmas : christmas;
 	if (key === "season-1") return kord;
 	if (key === "season-2") return untar;
 	if (key === "end-of-the-line") return guidingHand;
@@ -147,14 +211,27 @@ function slug(name: string) {
 		.replace(/^-|-$/g, "");
 }
 
-// A partial catalog replaces only matching steps. Slugs reconcile display rows, never progress.
+// Name matches decide placement only. A guide check can never complete a catalog quest.
+export function orderedSteps(line: ReferenceLine, quests: QuestWorkspaceQuest[]) {
+	const remaining = new Set(quests);
+	const steps = line.steps.map((step, index) => {
+		const key = slug(step.name);
+		const quest = [...remaining].find((q) =>
+			[q.normalizedName, q.name].some(
+				(name) =>
+					name && slug(name).replace(/^(?:season-\d+-)?(untar-control|kord-breach|the-guiding-hand)-/, "") === key,
+			),
+		);
+		if (quest) remaining.delete(quest);
+		const ordinal = line === kord && index > 10 ? index : index + 1;
+		const number = step.stage ?? (step.location?.includes("Side task") ? "Side" : String(ordinal).padStart(2, "0"));
+		return { step, key, quest, number };
+	});
+	return { steps, extra: [...remaining] };
+}
+
 export function missingReferenceSteps(line: ReferenceLine, quests: QuestWorkspaceQuest[]) {
-	const published = new Set(
-		quests.flatMap((q) =>
-			[q.normalizedName, q.name]
-				.filter(Boolean)
-				.map((name) => slug(name).replace(/^(?:season-\d+-)?(untar-control|kord-breach|the-guiding-hand)-/, "")),
-		),
-	);
-	return line.steps.filter((step) => !published.has(slug(step.name)));
+	return orderedSteps(line, quests)
+		.steps.filter((row) => !row.quest)
+		.map((row) => row.step);
 }

@@ -10,9 +10,52 @@ import { COLLECTOR_POSTERS, withCollectorPosters } from "./collector";
 import { applyQuestFactionOverrides } from "./quest-faction-overrides";
 import { prepareQuestSeriesForGameMode } from "./quest-series";
 
+// Full catalogs and bounded detail reads must produce the same edges. Each ID is
+// scoped to its published mode, including the two different Easy Money IDs.
+const missingPrerequisites = [
+	// https://escapefromtarkov.fandom.com/wiki/Cheer_Up_(2026)
+	{
+		id: "6b23954a94fc85aa490af7d4",
+		modes: [GAME_MODE_CONFIG.KORD.dataMode],
+		task: { id: "6b23950e626dbe7e720e00a7", name: "Christmas Dinner" },
+		status: "complete",
+	},
+	// https://escapefromtarkov.fandom.com/wiki/Provide_Viewership
+	{
+		id: "675c15fbf7da9792a4059871",
+		modes: [GAME_MODE_CONFIG.PVP.dataMode],
+		task: { id: "66058cb5ae4719735349b9e8", name: "Easy Money - Part 2 [PVP ZONE]" },
+		status: "active",
+	},
+	{
+		id: "675c15fbf7da9792a4059871",
+		modes: [GAME_MODE_CONFIG.PVE.dataMode],
+		task: { id: "6834158f2f0e2a7eb90b62c8", name: "Easy Money - Part 2 [PVE ZONE]" },
+		status: "active",
+	},
+	// https://escapefromtarkov.fandom.com/wiki/Information_Source
+	{
+		id: "63966faeea19ac7ed845db2c",
+		modes: Object.values(GAME_MODE_CONFIG)
+			.filter((mode) => mode.hasLightkeeper)
+			.map((mode) => mode.dataMode),
+		task: { id: "625d700cc48e6c62a440fab5", name: "To the Light - Getting Acquainted" },
+		status: "complete",
+	},
+];
+
+function withMissingPrerequisite(quest: FullQuest, mode: TarkovDataMode): FullQuest {
+	if (quest.taskRequirements.length) return quest;
+	const rule = missingPrerequisites.find((entry) => entry.id === quest.id && entry.modes.includes(mode));
+	if (!rule) return quest;
+	return { ...quest, taskRequirements: [{ task: { ...rule.task }, status: [rule.status] }] };
+}
+
 /** Apply the reviewed custom, faction and series corrections shared by quest read models. */
 export function prepareQuestDataForMode(quests: FullQuest[], mode: TarkovDataMode): FullQuest[] {
-	const corrected = applyCustomQuests(quests, mode).map((quest) => withCollectorPosters(quest, mode));
+	const corrected = applyCustomQuests(quests, mode).map((quest) =>
+		withMissingPrerequisite(withCollectorPosters(quest, mode), mode),
+	);
 	return prepareQuestSeriesForGameMode(applyQuestFactionOverrides(corrected), mode);
 }
 
@@ -32,6 +75,7 @@ function fnv1a(text: string) {
 export const QUEST_PREPARATION_REVISION = fnv1a(
 	JSON.stringify([
 		customQuestData,
+		missingPrerequisites,
 		factionOverrideData,
 		questSeriesData,
 		removedQuestData,

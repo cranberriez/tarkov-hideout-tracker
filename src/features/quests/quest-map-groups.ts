@@ -23,6 +23,8 @@ export function getQuestMapGroupKey(value: string) {
 		return "ground-zero";
 	}
 
+	if (compact === "thelabdark" || compact === "laboratory") return "the-lab";
+
 	if (normalized.includes("factory") || compact.includes("factory")) {
 		return "factory";
 	}
@@ -47,6 +49,9 @@ export function getQuestMapGroup(map: QuestWorkspaceQuest["map"]): QuestMapGroup
 	if (normalizedNameKey === "ground-zero" || displayNameKey === "ground-zero") {
 		return { key: "ground-zero", name: "Ground Zero", aliases: [map.normalizedName] };
 	}
+
+	if (normalizedNameKey === "the-lab" || displayNameKey === "the-lab")
+		return { key: "the-lab", name: "The Lab", aliases: [map.normalizedName] };
 
 	if (normalizedNameKey === "factory" || displayNameKey === "factory") {
 		return { key: "factory", name: "Factory", aliases: [map.normalizedName] };
@@ -117,7 +122,9 @@ export function questMatchesSelectedMapGroups(quest: QuestWorkspaceQuest, select
 	const groups = getQuestMapGroupsForQuest(quest);
 	if (groups.some((group) => group.key === NO_QUEST_MAP_GROUP_KEY)) return true;
 
-	return groups.some((group) => selectedMaps.has(group.key));
+	return groups.some(
+		(group) => selectedMaps.has(group.key) || (group.key === "the-lab" && selectedMaps.has("the-lab-dark")),
+	);
 }
 
 export function buildQuestMapGroups(quests: QuestWorkspaceQuest[], includeNoMap = false) {

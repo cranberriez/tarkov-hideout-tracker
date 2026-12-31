@@ -8,6 +8,8 @@ import { QuestCascadeConfirmDialog } from "./components/QuestCascadeConfirmDialo
 import { QuestWorkspaceProvider } from "./workspace/QuestWorkspaceContext";
 import { QuestWorkspace } from "./workspace/QuestWorkspace";
 import { buildQuestDataIndex } from "./quest-data-index";
+import { withFactionPrerequisite } from "@/lib/quests/quest-faction-prerequisites";
+import { useUserStore } from "@/lib/stores/useUserStore";
 
 interface QuestsClientPageProps {
 	quests: QuestSummary[];
@@ -19,7 +21,9 @@ interface QuestsClientPageProps {
 
 const NO_ITEMS: Readonly<Record<string, ItemSummary>> = {};
 
-export function QuestsClientPage({ quests, devQuery, children, itemById = NO_ITEMS }: QuestsClientPageProps) {
+export function QuestsClientPage({ quests: catalog, devQuery, children, itemById = NO_ITEMS }: QuestsClientPageProps) {
+	const faction = useUserStore((state) => state.questFaction);
+	const quests = useMemo(() => catalog.map((q) => withFactionPrerequisite(q, faction)), [catalog, faction]);
 	const questDataIndex = useMemo(() => buildQuestDataIndex(quests), [quests]);
 
 	return (

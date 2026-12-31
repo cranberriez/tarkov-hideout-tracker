@@ -1,6 +1,7 @@
 "use client";
 
 import { useUserStore } from "@/lib/stores/useUserStore";
+import { factionAlternatives } from "@/lib/quests/quest-faction-prerequisites";
 import { entityLinkClassName } from "@/components/entities/entity-preview";
 import { QuestLink } from "@/components/entities/quest-link";
 import { SectionLabel } from "@/components/ui/detail-section";
@@ -21,11 +22,14 @@ import {
 	type buildQuestDetailsModel,
 } from "../quest-details-model";
 
+import type { QuestWorkspaceStatusInfo } from "../quest-workspace-utils";
+
 type QuestDetailsModel = ReturnType<typeof buildQuestDetailsModel>;
 
 /** Gates and prerequisites. Satisfaction comes from the existing quest-rule helpers. */
 export function QuestRequirements({
 	quest,
+	statusByQuestId,
 	quests,
 	playerLevel,
 	prestigeLevel,
@@ -39,6 +43,7 @@ export function QuestRequirements({
 	questsById,
 }: {
 	quest: FullQuest;
+	statusByQuestId: ReadonlyMap<string, QuestWorkspaceStatusInfo>;
 	quests: readonly QuestWorkspaceQuest[];
 	playerLevel: number;
 	prestigeLevel: number;
@@ -138,6 +143,32 @@ export function QuestRequirements({
 						{formatOtherRequirementDetails(requirement) || "Required"}
 					</RequirementRow>
 				))}
+				{factionAlternatives(quest)?.map((branch) => (
+					<RequirementRow
+						key={branch.faction}
+						label={
+							(branch.faction === faction ? branch.faction + " · Your branch" : branch.faction + " only") +
+							(branch.status === "active" ? " · Accept" : "")
+						}
+						satisfied={
+							branch.faction !== faction
+								? null
+								: isTaskRequirementSatisfied(
+										[branch.status],
+										!!completedQuests[branch.task.id],
+										!!failedQuests[branch.task.id],
+										statusByQuestId.get(branch.task.id)?.status === "active",
+									)
+						}
+					>
+						<QuestLink
+							questId={branch.task.id}
+							quest={questsById.get(branch.task.id)}
+							name={branch.task.name}
+							className={entityLinkClassName}
+						/>
+					</RequirementRow>
+				))}
 				{quest.taskRequirements.map((requirement) => (
 					<RequirementRow
 						key={requirement.task.id}
@@ -145,6 +176,7 @@ export function QuestRequirements({
 							requirement.status,
 							!!completedQuests[requirement.task.id],
 							!!failedQuests[requirement.task.id],
+							statusByQuestId.get(requirement.task.id)?.status === "active",
 						)}
 						label={formatTaskRequirementStatus(requirement.status)}
 					>

@@ -423,10 +423,10 @@ export function QuestWorkspaceProvider({
 		setAppliedView(requestedView);
 		const view = QUEST_VIEWS.find((candidate) => candidate === requestedView);
 		if (view === "visualizer") {
-			setVisualizerLineId(null);
-			setVisualizerFocusQuestId(null);
-		}
-		if (view === "events" || view === "lines" || view === "maps") {
+			setMode("details");
+			setListMode("lines");
+			setOpenFilter(null);
+		} else if (view === "events" || view === "lines" || view === "maps") {
 			setMode("details");
 			setListMode(view);
 			setOpenFilter(null);

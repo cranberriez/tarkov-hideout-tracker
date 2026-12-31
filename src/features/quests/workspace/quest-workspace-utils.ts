@@ -16,6 +16,7 @@ import {
 } from "../../../lib/quests/quest-trader-completion-gates";
 import { QUEST_SERIES_MANIFEST } from "../../../lib/quests/quest-series";
 import { isQuestAvailableForProfile } from "../../../lib/quests/quest-availability";
+import { factionAlternatives, withFactionPrerequisite } from "../../../lib/quests/quest-faction-prerequisites";
 
 export type { QuestObjectiveCategory, QuestWorkspaceStatus } from "@/lib/stores/useUserStore";
 
@@ -213,7 +214,7 @@ function getMissingPrerequisiteQuestIds(
 		if (visiting.has(current.id)) return;
 		visiting.add(current.id);
 
-		for (const requirement of current.taskRequirements) {
+		for (const requirement of withFactionPrerequisite(current, profile.faction).taskRequirements) {
 			if (isTaskRequirementMet(requirement, profile, questsById, completedCounts)) continue;
 			missingIds.add(requirement.task.id);
 			const prerequisite = questsById.get(requirement.task.id);
@@ -306,6 +307,8 @@ export function getQuestWorkspaceStatus(
 			});
 		}
 	}
+	if (!profile.faction && factionAlternatives(quest))
+		reasons.push({ kind: "faction", label: "Choose BEAR or USEC to resolve the prerequisite" });
 	const missingPrerequisiteIds = getMissingPrerequisiteQuestIds(quest, profile, questsById, completedCounts);
 	if (missingPrerequisiteIds.size > 0) {
 		const [firstMissingId] = missingPrerequisiteIds;

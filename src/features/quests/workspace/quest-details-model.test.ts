@@ -18,6 +18,10 @@ test("evaluates success, failure, and active task requirements", () => {
 	assert.equal(isTaskRequirementSatisfied(["Success"], true, false), true);
 	assert.equal(isTaskRequirementSatisfied(["Failed"], false, true), true);
 	assert.equal(isTaskRequirementSatisfied(["Active"], false, true), true);
+	assert.equal(isTaskRequirementSatisfied(["Active"], false, false, true), true);
+	assert.equal(isTaskRequirementSatisfied(["Active", "Complete"], false, false, true), true);
+	assert.equal(isTaskRequirementSatisfied(["Active"], false, false, false), false);
+	assert.equal(isTaskRequirementSatisfied(["Complete", "Failed"], false, true), true);
 	assert.equal(isTaskRequirementSatisfied(["Complete"], false, true), false);
 });
 

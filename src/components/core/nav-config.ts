@@ -6,7 +6,6 @@ import {
 	Columns3,
 	Factory,
 	Gamepad2,
-	GitBranch,
 	Goal,
 	HandCoins,
 	House,
@@ -84,7 +83,6 @@ export const navMenus: NavMenu[] = [
 		icon: ScrollText,
 		children: [
 			{ name: "Trader Board", href: questViewPath("board"), icon: Columns3 },
-			{ name: "Visualizer", href: questViewPath("visualizer"), icon: GitBranch },
 			{ name: "Story Chapters", href: "/story", icon: BookOpen },
 		],
 	},

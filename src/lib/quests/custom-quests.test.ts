@@ -4,6 +4,7 @@ import type { FullQuest } from "@/types/quests";
 import pveTasks from "../data/tasks-pve.json";
 import pvpSeasonTasks from "../data/tasks-pvp-season.json";
 import regularTasks from "../data/tasks-regular.json";
+import { prepareQuestDataForMode } from "./quest-preparation";
 import { toQuestSummary } from "./quest-summary";
 import {
 	applyCustomQuests,
@@ -163,4 +164,52 @@ test("Blind Ones follows Trails with one shared kill count across three maps and
 		applyCustomQuests([anchor, real], "pvp-season").filter((q) => q.id === id),
 		[real],
 	);
+});
+
+test("reviewed prerequisites resolve for single-quest detail reads and defer to published gates", () => {
+	const viewership = quest("675c15fbf7da9792a4059871", "Provide Viewership");
+	const cheer = quest("6b23954a94fc85aa490af7d4", "Cheer Up");
+	for (const [record, mode, expected, status] of [
+		[viewership, "regular", "66058cb5ae4719735349b9e8", "active"],
+		[viewership, "pve", "6834158f2f0e2a7eb90b62c8", "active"],
+		[cheer, "pvp-season", "6b23950e626dbe7e720e00a7", "complete"],
+	] as const) {
+		const [prepared] = prepareQuestDataForMode([record], mode);
+		assert.deepEqual(
+			prepared.taskRequirements.map((r) => [r.task.id, ...r.status]),
+			[[expected, status]],
+		);
+		const published = [{ task: { id: "provider", name: "Published" }, status: ["complete"] }];
+		assert.deepEqual(
+			prepareQuestDataForMode([{ ...record, taskRequirements: published }], mode)[0].taskRequirements,
+			published,
+		);
+	}
+	assert.deepEqual(prepareQuestDataForMode([viewership], "pvp-season")[0].taskRequirements, []);
+	assert.deepEqual(prepareQuestDataForMode([cheer], "regular")[0].taskRequirements, []);
+	assert.deepEqual(viewership.taskRequirements, []);
+});
+
+test("Information Source reaches a complete fallback in PvP and keeps official Getting Acquainted in PvE and KORD", () => {
+	const info = quest("63966faeea19ac7ed845db2c", "Information Source");
+	const other = quest("6a88255e8636c03a2d09ba37", "To the Light - The Other Side");
+	const getting = quest("625d700cc48e6c62a440fab5", "To the Light - Getting Acquainted", {
+		taskRequirements: [{ task: { id: other.id, name: other.name }, status: ["complete"] }],
+	});
+	const fallback = prepareQuestDataForMode([info], "regular");
+	assert.equal(fallback.find((q) => q.id === info.id)?.taskRequirements[0].task.id, getting.id);
+	assert.equal(fallback.find((q) => q.id === getting.id)?.taskRequirements[0].task.id, "custom-ttl-the-other-side");
+	for (const q of fallback)
+		for (const r of q.taskRequirements)
+			assert.ok(
+				fallback.some((x) => x.id === r.task.id),
+				r.task.id,
+			);
+	for (const mode of ["pve", "pvp-season"] as const) {
+		const prepared = prepareQuestDataForMode([info, getting, other], mode);
+		assert.equal(prepared.length, 3);
+		assert.equal(prepared.find((q) => q.id === info.id)?.taskRequirements[0].task.id, getting.id);
+		assert.deepEqual(prepared.find((q) => q.id === getting.id)?.taskRequirements, getting.taskRequirements);
+		assert.deepEqual(prepareQuestDataForMode([getting], mode)[0].taskRequirements, getting.taskRequirements);
+	}
 });

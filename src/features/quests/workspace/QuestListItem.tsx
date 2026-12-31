@@ -1,6 +1,7 @@
+import { getQuestMapGroup } from "../quest-map-groups";
 import {
 	CheckCircle2,
-	Circle,
+	Check,
 	Clock3,
 	Star,
 	Crown,
@@ -239,7 +240,7 @@ export const QuestListItem = memo(function QuestListItem({
 			className={cn(
 				"group relative grid cursor-pointer overflow-hidden text-left transition-colors has-[a:focus-visible]:bg-highlight/6 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-brand",
 				compact
-					? "grid-cols-[36px_minmax(0,1fr)] items-center px-2 py-1 hover:bg-highlight/5"
+					? "min-h-12 grid-cols-[40px_minmax(0,1fr)] items-center px-3 py-2 hover:bg-highlight/5"
 					: "min-h-20 grid-cols-[108px_minmax(0,1fr)]",
 				quest.removed ? "border border-danger/70 bg-danger/5" : "border-b border-highlight/8 bg-[var(--card-bg)]",
 				selected && "bg-highlight/6 shadow-[inset_3px_0_0_var(--brand)]",
@@ -283,7 +284,7 @@ export const QuestListItem = memo(function QuestListItem({
 			<div
 				className={
 					compact
-						? "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center @min-[850px]:grid-cols-[clamp(180px,23cqw,320px)_130px_165px_minmax(0,1fr)_146px]"
+						? "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-y-0.5 @min-[850px]:grid-cols-[clamp(180px,23cqw,320px)_130px_165px_minmax(0,1fr)_146px]"
 						: "min-w-0 px-3 py-2.5 @min-[750px]:grid @min-[750px]:grid-cols-[clamp(190px,26cqw,340px)_minmax(0,1fr)_146px] @min-[750px]:gap-x-4"
 				}
 			>
@@ -335,9 +336,9 @@ export const QuestListItem = memo(function QuestListItem({
 									aria-label={`Preview map for ${quest.name}`}
 									aria-expanded={mapOpen}
 									onClick={() => onToggleMap(mapOpen ? null : mapRowKey)}
-									className="flex size-7 items-center justify-center rounded text-muted-foreground hover:bg-brand/10 hover:text-brand aria-expanded:bg-brand/10 aria-expanded:text-brand"
+									className="flex size-7 items-center justify-center rounded text-subtle-foreground transition-colors hover:bg-brand/8 hover:text-brand aria-expanded:bg-brand/8 aria-expanded:text-brand"
 								>
-									<MapIcon size={15} />
+									<MapIcon size={14} />
 								</button>
 							)}
 							<button
@@ -359,7 +360,7 @@ export const QuestListItem = memo(function QuestListItem({
 								aria-pressed={pinned}
 								onClick={() => togglePinnedQuest(quest.id)}
 								className={cn(
-									"-mb-px hidden h-7 w-7 items-center justify-center rounded text-subtle-foreground transition-colors hover:bg-info/8 hover:text-info lg:flex",
+									"hidden h-7 w-7 items-center justify-center rounded text-subtle-foreground transition-colors hover:bg-info/8 hover:text-info lg:flex",
 									pinned && "bg-info/8 text-info",
 								)}
 							>
@@ -384,13 +385,13 @@ export const QuestListItem = memo(function QuestListItem({
 							>
 								{completed ? (
 									<>
-										<CheckCircle2 size={15} className="group-hover/complete:hidden" />
+										<Check size={17} strokeWidth={2.5} className="group-hover/complete:hidden" />
 										<RotateCcw size={15} className="hidden group-hover/complete:block" />
 									</>
 								) : failed ? (
 									<XCircle size={15} />
 								) : (
-									<Circle size={15} />
+									<Check size={17} />
 								)}
 							</button>
 						</div>
@@ -442,7 +443,9 @@ export const QuestListItem = memo(function QuestListItem({
 						) : null}
 					</span>
 					{quest.removed && <span className="shrink-0 text-danger">Removed</span>}
-					{compact && quest.map && <span className="truncate @min-[850px]:hidden">{quest.map.name}</span>}
+					{compact && quest.map && (
+						<span className="truncate @min-[850px]:hidden">{getQuestMapGroup(quest.map).name}</span>
+					)}
 					{(quest.minPlayerLevel ?? 0) > 0 && <span className="shrink-0">Lv {quest.minPlayerLevel}</span>}
 					{("objectives" in quest
 						? quest.objectives.some((objective) => objective.requiredKeyIds?.length)
@@ -461,7 +464,7 @@ export const QuestListItem = memo(function QuestListItem({
 				>
 					{quest.map && (
 						<span className="flex min-w-0 items-center gap-1 truncate">
-							<MapPin size={10} /> {quest.map.name}
+							<MapPin size={10} /> {getQuestMapGroup(quest.map).name}
 						</span>
 					)}
 					{categories.slice(0, compact ? 1 : 2).map((category) => (

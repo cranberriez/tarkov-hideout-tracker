@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Crown, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function QuestGroupHeader({
@@ -8,6 +8,8 @@ export function QuestGroupHeader({
 	onClick,
 	image,
 	nested = false,
+	essential = false,
+	loyaltyLevel,
 }: {
 	label: string;
 	count: number;
@@ -15,6 +17,8 @@ export function QuestGroupHeader({
 	onClick: () => void;
 	image?: string | null;
 	nested?: boolean;
+	essential?: boolean;
+	loyaltyLevel?: number;
 }) {
 	return (
 		<button
@@ -22,14 +26,33 @@ export function QuestGroupHeader({
 			aria-expanded={!collapsed}
 			onClick={onClick}
 			className={cn(
-				"flex w-full cursor-pointer items-center gap-2 border-b border-highlight/8 bg-[var(--card-bg)] px-3 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-subtle-foreground transition-colors hover:bg-highlight/[0.045] hover:text-foreground",
-				nested ? "h-7 pl-7" : "h-8",
+				"flex w-full cursor-pointer items-center gap-2.5 border-b border-highlight/10 px-3 text-left font-semibold transition-colors",
+				nested
+					? "h-7 bg-highlight/[0.025] pl-6 text-[11px] text-muted-foreground hover:bg-highlight/[0.06]"
+					: "h-9 border-t bg-[var(--surface-raised)] text-[13px] text-foreground hover:bg-highlight/10",
 			)}
 		>
 			{collapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
-			{image && <img src={image} alt="" className="h-4 w-4 rounded-full object-cover grayscale-[20%]" />}
-			<span className="min-w-0 flex-1 truncate">{label}</span>
-			<span className="font-mono font-normal tracking-normal text-subtle-foreground">{count}</span>
+			{image && <img src={image} alt="" className="size-6 rounded-full object-cover" />}
+			{essential && <Star size={13} className="w-5 fill-current text-warning" />}
+			{loyaltyLevel ? (
+				<>
+					<span
+						aria-hidden
+						className="flex w-5 translate-y-px items-center justify-center font-serif text-[15px] font-bold leading-none text-brand"
+					>
+						{loyaltyLevel === 4 ? <Crown size={17} className="text-warning" /> : ["", "I", "II", "III"][loyaltyLevel]}
+					</span>
+					<span className="sr-only">{label}</span>
+					<span aria-hidden className="min-w-0 flex-1 truncate">
+						{loyaltyLevel === 4 ? "Max loyalty" : "Loyalty level"}
+					</span>
+				</>
+			) : (
+				<span className="min-w-0 flex-1 truncate">{label}</span>
+			)}
+
+			<span className="font-mono text-[11px] font-normal tabular-nums text-subtle-foreground">{count}</span>
 		</button>
 	);
 }
