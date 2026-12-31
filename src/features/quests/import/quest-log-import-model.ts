@@ -225,6 +225,54 @@ export function getModeRows(buckets: QuestImportBuckets, mode: ImportGameMode) {
 	return buckets[toParsedRaidMode(mode)];
 }
 
+/** Quiet refresh accepts only explicit completions. Prerequisite and failure decisions stay in review. */
+export function newLogCompletions(
+	rows: QuestImportRow[],
+	profile: Pick<PlayerProfileState, "completedQuests" | "failedQuests">,
+) {
+	return rows.filter(
+		(row) =>
+			row.hasCompleted &&
+			row.quest.trader.normalizedName !== "lightkeeper" &&
+			!profile.completedQuests[row.questId] &&
+			!profile.failedQuests[row.questId],
+	);
+}
+
+// Shared repeatable message templates listed in the SPT quest configuration.
+// https://github.com/sp-tarkov/server-csharp/blob/main/Libraries/SPTarkov.Server.Assets/SPT_Data/configs/quest.json
+const repeatableTemplates = new Map([
+	["616041eb031af660100c9967", "Exploration"],
+	["61604635c725987e815b1a46", "Hand-in"],
+	["616052ea3054fc0e2c24ce6e", "Elimination"],
+]);
+
+// Guesses based on start order and matching reward bundles. Display only, never grant quest or loyalty credit.
+const likelyTasks = new Map([
+	["6b13e179f59dfc4a9f698e8d", "UNTAR Control · Peace Begins with Me"],
+	["6b29706ff23873d6d60fadc4", "Winter Drops · Undesirable Elements"],
+	["6afff81825e7cd0e1237ebb5", "The Guiding Hand · Failed Retreat"],
+	["6afff81825e7cd0e1237ebbb", "The Guiding Hand · Trails"],
+	["6afff81825e7cd0e1237ebe3", "The Guiding Hand · Blind Ones"],
+]);
+
+export function logTemplateLabel(event: ParsedImportView["result"]["events"][number]) {
+	const likely = likelyTasks.get(event.questId);
+	if (likely) return `Likely ${likely}`;
+	const kind = repeatableTemplates.get(event.questId);
+	if (kind) return `Repeatable · ${kind}`;
+	return event.rawTemplateId.split(/\s+/).length > 2 ? "Trader message template" : null;
+}
+
+export function unlistedTimeline(result: ParsedImportView["result"]) {
+	const unknown = new Set(
+		result.unresolvedGroups.filter((g) => g.type === "completed" && g.raidMode === "kord").map((g) => g.questId),
+	);
+	return result.events
+		.filter((e) => e.raidMode === "kord" && e.type === "completed" && unknown.has(e.questId))
+		.sort((a, b) => (a.timestampMs ?? 0) - (b.timestampMs ?? 0));
+}
+
 export interface ModeImportViewModel {
 	mode: ImportGameMode;
 	title: string;

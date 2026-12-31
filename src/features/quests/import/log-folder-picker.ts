@@ -8,9 +8,11 @@
 const QUEST_LOG_FILE = /(?:push-notifications|application_\d+).*\.log$/i;
 const PICKER_ID = "eft-logs";
 
-interface DirectoryHandleLike {
+export interface DirectoryHandleLike {
 	name: string;
 	entries(): AsyncIterable<[string, FileSystemHandleLike]>;
+	queryPermission(options: { mode: "read" }): Promise<PermissionState>;
+	requestPermission(options: { mode: "read" }): Promise<PermissionState>;
 }
 
 interface FileSystemHandleLike {
@@ -21,7 +23,11 @@ interface FileSystemHandleLike {
 }
 
 type PickerWindow = Window & {
-	showDirectoryPicker?: (options: { id: string; mode: "read" }) => Promise<DirectoryHandleLike>;
+	showDirectoryPicker?: (options: {
+		id: string;
+		mode: "read";
+		startIn?: DirectoryHandleLike;
+	}) => Promise<DirectoryHandleLike>;
 };
 
 function withPath(file: File, path: string) {
@@ -40,18 +46,47 @@ async function collectFromHandle(directory: DirectoryHandleLike, prefix: string,
 	}
 }
 
-/** `undefined` when the picker is unsupported, `null` when cancelled, otherwise the logs found. */
-export async function pickLogFolder(): Promise<File[] | null | undefined> {
+export async function readLogFolder(directory: DirectoryHandleLike) {
+	const files: File[] = [];
+	await collectFromHandle(directory, directory.name, files);
+	return files;
+}
+
+export async function pickLogFolder(previous?: DirectoryHandleLike) {
 	const picker = (window as PickerWindow).showDirectoryPicker;
 	if (!picker) return undefined;
 	try {
-		const directory = await picker.call(window, { id: PICKER_ID, mode: "read" });
-		const files: File[] = [];
-		await collectFromHandle(directory, directory.name, files);
-		return files;
-	} catch {
-		return null;
+		return await picker.call(window, { id: PICKER_ID, mode: "read", ...(previous ? { startIn: previous } : {}) });
+	} catch (error) {
+		if (error instanceof DOMException && error.name === "AbortError") return null;
+		throw error;
 	}
+}
+
+/** Store only the read handle. Permission remains under browser control. */
+export function savedLogFolder(change?: DirectoryHandleLike | null): Promise<DirectoryHandleLike | undefined> {
+	return new Promise((resolve, reject) => {
+		const request = indexedDB.open("tarkov-quest-logs", 1);
+		request.onupgradeneeded = () => request.result.createObjectStore("folders");
+		request.onerror = () => reject(request.error);
+		request.onblocked = () => reject(new Error("Folder storage blocked"));
+		request.onsuccess = () => {
+			const db = request.result;
+			try {
+				const tx = db.transaction("folders", change === undefined ? "readonly" : "readwrite");
+				const store = tx.objectStore("folders");
+				const read = change === undefined ? store.get("logs") : null;
+				if (change === null) store.delete("logs");
+				else if (change) store.put(change, "logs");
+				tx.oncomplete = () => resolve(read ? read.result : (change ?? undefined));
+				tx.onabort = () => reject(tx.error);
+			} catch (error) {
+				reject(error);
+			} finally {
+				db.close();
+			}
+		};
+	});
 }
 
 function readAllEntries(reader: FileSystemDirectoryReader): Promise<FileSystemEntry[]> {

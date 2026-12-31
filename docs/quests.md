@@ -149,6 +149,11 @@ review the quests that would change against stored progress, then a result (or a
 gray "nothing imported" state when nothing changed). Closing resets it. Lightkeeper
 quests are not synced by import.
 
+[Quick refresh](../src/features/quests/import/useQuestLogFolder.ts) runs only on request and shares
+the review parser and mode/season fingerprints. The [controller](../src/features/quests/import/useQuestLogImportController.ts)
+rechecks the active profile after file reads and applies only newly confirmed completions, leaving
+failed quests, unlisted IDs and prerequisite decisions untouched. Log contents stay in the browser.
+
 ## Kappa checklist
 
 [getKappaChecklistPageData](../src/server/queries/getKappaChecklistPageData.ts)

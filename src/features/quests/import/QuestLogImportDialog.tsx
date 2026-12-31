@@ -11,6 +11,7 @@ import {
 	CircleDot,
 	FolderOpen,
 	MinusCircle,
+	RefreshCw,
 	TriangleAlert,
 	Upload,
 } from "lucide-react";
@@ -26,7 +27,9 @@ import { buildCompletedTraderTierQuestCounts } from "@/lib/quests/quest-trader-c
 import { getSensitiveBackfillQuest, getSensitiveBackfillQuestName } from "@/lib/quests/sensitive-quest-backfill";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { QuestListByTrader } from "../components/QuestListByTrader";
-import { type ImportSummary } from "./quest-log-import-model";
+import { logTemplateLabel, unlistedTimeline, type ImportSummary } from "./quest-log-import-model";
+import { Tooltip } from "@/components/ui/floating-preview";
+import { Button } from "@/components/ui/button";
 import { useQuestLogImportController } from "./useQuestLogImportController";
 
 interface QuestLogImportDialogProps {
@@ -85,7 +88,7 @@ export function QuestLogImportDialog({ open, onOpenChange, quests }: QuestLogImp
 		profiles,
 		availableQuestIdsByMode,
 	});
-	const { state, modeModels, reviewModel, fileInputRef, directoryInputProps, commands } = controller;
+	const { state, modeModels, reviewModel, fileInputRef, directoryInputProps, commands, folder } = controller;
 	const {
 		parsedView,
 		error,
@@ -107,9 +110,7 @@ export function QuestLogImportDialog({ open, onOpenChange, quests }: QuestLogImp
 	const season = getSeason(useUserStore((state) => state.selectedSeasonId));
 	const label = mode === "KORD" ? season.name : mode;
 	const unlisted =
-		mode === "KORD" && season.id === "season-2"
-			? (parsedView?.result.unresolvedGroups.filter((g) => g.type === "completed" && g.raidMode === "kord") ?? [])
-			: [];
+		mode === "KORD" && season.id === "season-2" ? (parsedView ? unlistedTimeline(parsedView.result) : []) : [];
 	const reviewRows = modeModels.find((model) => model.mode === mode)?.rows ?? [];
 	const importedRows = reviewModel?.importedRows ?? [];
 	const prerequisiteQuests = reviewModel?.prerequisiteQuests ?? [];
@@ -125,177 +126,269 @@ export function QuestLogImportDialog({ open, onOpenChange, quests }: QuestLogImp
 	};
 
 	return (
-		<Dialog open={open} onOpenChange={handleOpenChange}>
-			<DialogContent
-				className="max-h-[90dvh] max-w-3xl overflow-hidden p-0"
-				{...(isSelect ? {} : { "aria-describedby": undefined })}
-			>
-				<div className="flex max-h-[90dvh] flex-col">
-					<input ref={fileInputRef} className="hidden" {...directoryInputProps} />
-
-					{isSelect ? (
-						<DialogHeader className="px-6 pb-2 pt-5">
-							<DialogTitle className="text-balance text-lg text-foreground">Quest Log Import</DialogTitle>
-							<DialogDescription className="text-pretty text-sm text-muted-foreground">
-								Update {label} quest progress from EFT logs. Lightkeeper quests are not synced yet.
-							</DialogDescription>
-						</DialogHeader>
-					) : (
-						<DialogTitle className="sr-only">Quest Log Import</DialogTitle>
+		<>
+			<Tooltip content="Upload quest log" placement="bottom">
+				{(props) => (
+					<Button
+						{...props}
+						variant="ghost"
+						iconOnly
+						aria-label="Upload"
+						disabled={folder.busy}
+						onClick={() => onOpenChange(true)}
+					>
+						<Upload size={16} />
+					</Button>
+				)}
+			</Tooltip>
+			{folder.folder && (
+				<Tooltip placement="bottom" content={folder.error ?? `Refresh ${label} completions from ${folder.folder.name}`}>
+					{(props) => (
+						<Button
+							{...props}
+							variant="ghost"
+							iconOnly
+							aria-label="Refresh quest logs"
+							disabled={folder.busy || open}
+							onClick={() => (folder.error ? onOpenChange(true) : void folder.refresh())}
+						>
+							<RefreshCw
+								size={15}
+								className={cn(folder.busy && "motion-safe:animate-spin", folder.error && "text-warning")}
+							/>
+						</Button>
 					)}
+				</Tooltip>
+			)}
+			{folder.notice && (
+				<div
+					role="status"
+					className="fixed right-5 bottom-5 z-50 max-w-sm rounded-md border border-brand/30 bg-surface-raised px-4 py-3 text-xs font-medium text-foreground shadow-xl"
+				>
+					<CheckCircle2 className="mr-2 inline text-brand" size={15} />
+					{folder.notice}
+				</div>
+			)}
+			<Dialog open={open} onOpenChange={handleOpenChange}>
+				<DialogContent
+					className="max-h-[90dvh] max-w-3xl overflow-hidden p-0"
+					{...(isSelect ? {} : { "aria-describedby": undefined })}
+				>
+					<div className="flex max-h-[90dvh] flex-col">
+						<input ref={fileInputRef} className="hidden" {...directoryInputProps} />
 
-					<div className="flex-1 overflow-y-auto px-6 py-5">
-						{isSelect && (
-							<div className="flex flex-col items-center gap-3 text-center">
-								<LogDropzone busy={isParsing} onChoose={commands.chooseFolder} onDrop={commands.dropFolder} />
-								{error && <Notice tone="danger" icon={<AlertCircle size={14} />} message={error} />}
-								{cacheNotice && (
-									<div className="flex flex-wrap items-center justify-center gap-3 rounded-sm border border-warning/35 bg-warning/12 px-4 py-3 text-sm text-warning">
-										<span>{cacheNotice}</span>
-										<button
-											type="button"
-											onClick={commands.clearCache}
-											className="text-xs underline underline-offset-2 hover:text-foreground"
-										>
-											Clear cache
-										</button>
-										<button
-											type="button"
-											onClick={commands.ignoreCache}
-											className="rounded-sm border border-warning/30 bg-warning/10 px-2 py-1 text-xs font-semibold hover:border-warning/60 hover:text-foreground"
-										>
-											Ignore for these files
-										</button>
-									</div>
-								)}
-								{hasPreWipeIgnoredFiles && <PreWipeCutoffNotice fileCount={preWipeIgnoredFileNames.length} />}
-							</div>
+						{isSelect ? (
+							<DialogHeader className="px-6 pb-2 pt-5">
+								<DialogTitle className="text-balance text-lg text-foreground">Quest Log Import</DialogTitle>
+								<DialogDescription className="text-pretty text-sm text-muted-foreground">
+									Update {label} quest progress from EFT logs. Lightkeeper quests are not synced yet.
+								</DialogDescription>
+							</DialogHeader>
+						) : (
+							<DialogTitle className="sr-only">Quest Log Import</DialogTitle>
 						)}
+
+						<div className="flex-1 overflow-y-auto px-6 py-5">
+							{isSelect && (
+								<div className="flex flex-col items-center gap-3 text-center">
+									{folder.folder && (
+										<button
+											className={primaryButton}
+											type="button"
+											disabled={folder.busy || isParsing}
+											onClick={() => void folder.review()}
+										>
+											<FolderOpen size={15} />
+											Review all logs · {folder.folder.name}
+										</button>
+									)}
+									<LogDropzone
+										busy={isParsing || folder.busy}
+										onChoose={commands.chooseFolder}
+										onDrop={commands.dropFolder}
+									/>
+									{folder.supported && (
+										<div className="w-full text-left text-xs text-muted-foreground">
+											<label className="flex items-center gap-2 text-sm text-foreground">
+												<input
+													type="checkbox"
+													className="size-4 accent-brand"
+													checked={folder.remember}
+													disabled={folder.busy || isParsing}
+													onChange={(event) => void folder.changeRemember(event.target.checked)}
+												/>
+												Remember folder for one-click refresh
+											</label>
+											<p className="mt-1 pl-6">
+												Use Choose folder to save access on this device. If prompted, choose “Allow on every visit” to
+												skip future prompts. Refresh imports confirmed completions for the active profile without adding
+												prerequisites.
+											</p>
+										</div>
+									)}
+									{folder.error && <Notice tone="warning" icon={<TriangleAlert size={14} />} message={folder.error} />}
+									{error && <Notice tone="danger" icon={<AlertCircle size={14} />} message={error} />}
+									{cacheNotice && (
+										<div className="flex flex-wrap items-center justify-center gap-3 rounded-sm border border-warning/35 bg-warning/12 px-4 py-3 text-sm text-warning">
+											<span>{cacheNotice}</span>
+											<button
+												type="button"
+												onClick={commands.clearCache}
+												className="text-xs underline underline-offset-2 hover:text-foreground"
+											>
+												Clear cache
+											</button>
+											<button
+												type="button"
+												onClick={commands.ignoreCache}
+												className="rounded-sm border border-warning/30 bg-warning/10 px-2 py-1 text-xs font-semibold hover:border-warning/60 hover:text-foreground"
+											>
+												Ignore for these files
+											</button>
+										</div>
+									)}
+									{hasPreWipeIgnoredFiles && <PreWipeCutoffNotice fileCount={preWipeIgnoredFileNames.length} />}
+								</div>
+							)}
+
+							{isReview && (
+								<div className="space-y-5">
+									{hasChanges && (
+										<div className="flex flex-wrap items-center justify-between gap-3 pr-8">
+											<h2 className="text-balance text-lg font-semibold text-foreground">
+												{importedRows.length} {label} quest{importedRows.length === 1 ? "" : "s"} will change
+											</h2>
+											<label className="inline-flex items-center gap-2 text-sm text-foreground">
+												<input
+													type="checkbox"
+													checked={autoCompleteAll}
+													onChange={() => commands.setAllForMode(mode, reviewRows, !autoCompleteAll)}
+													className="size-4 accent-brand"
+												/>
+												Complete prerequisites
+											</label>
+										</div>
+									)}
+
+									{unlisted.length > 0 && (
+										<div className="text-sm text-muted-foreground">
+											<details>
+												<summary className="cursor-pointer font-medium text-foreground">
+													{unlisted.length} unlisted completion messages skipped
+												</summary>
+												<p className="my-2 text-xs">
+													In completion order, using local time. Shared message templates can cover multiple tasks. Only
+													enter independently verified loyalty credit under Unlisted UNTAR tasks.
+												</p>
+												{unlisted.map((event, index) => (
+													<div
+														key={index}
+														className="flex flex-wrap items-center gap-x-2 border-t border-highlight/10 py-1 text-xs"
+													>
+														<time className="tabular-nums">
+															{event.timestamp?.toLocaleString() ?? "Time unavailable"}
+														</time>
+														<span>{event.traderId ? traderInfo(event.traderId).name : "Unknown trader"}</span>
+														<code className="select-all">{event.questId}</code>
+														<span className="text-subtle-foreground">{logTemplateLabel(event)}</span>
+													</div>
+												))}
+											</details>
+										</div>
+									)}
+									{!hasChanges ? (
+										<NothingImported message={`No tracked ${label} quests need updating.`} />
+									) : (
+										<>
+											{sensitiveDecisionQuestIds.length > 0 && (
+												<SensitiveBackfillGate
+													questIds={sensitiveDecisionQuestIds}
+													allowedQuestIds={allowedSensitiveBackfillQuestIds}
+													deniedQuestIds={deniedSensitiveBackfillQuestIds}
+													getQuestName={(questId) => getSensitiveBackfillQuestName(questId, questsById)}
+													onAllow={commands.allowSensitiveQuest}
+													onDeny={commands.denySensitiveQuest}
+												/>
+											)}
+
+											<QuestListByTrader
+												questIds={importedRows.map((row) => row.questId)}
+												questsById={questsById}
+												itemPrefix={(quest) => {
+													const row = importedRows.find((candidate) => candidate.questId === quest.id);
+													return row?.hasCompleted ? (
+														<Check size={14} className="shrink-0 text-success" aria-label="Completed" />
+													) : (
+														<CircleDot size={14} className="shrink-0 text-info" aria-label="Started" />
+													);
+												}}
+											/>
+
+											{prerequisiteQuests.length > 0 && (
+												<section className="space-y-2">
+													<h3 className="text-sm font-semibold text-foreground">
+														Prerequisites to complete ({prerequisiteQuests.length})
+													</h3>
+													<QuestListByTrader
+														questIds={prerequisiteQuests.map((quest) => quest.id)}
+														questsById={questsById}
+														itemPrefix={() => <Check size={14} className="shrink-0 text-success" />}
+													/>
+												</section>
+											)}
+										</>
+									)}
+
+									{hasPreWipeIgnoredFiles && <PreWipeCutoffNotice fileCount={preWipeIgnoredFileNames.length} />}
+									{error && <Notice tone="danger" icon={<AlertCircle size={14} />} message={error} />}
+									{showInfo && parsedView && (
+										<InfoPanel result={parsedView.result} unknownModeGroups={parsedView.buckets.unknownMode} />
+									)}
+								</div>
+							)}
+
+							{isSuccess && <ImportResult summary={importSummary} mode={label} />}
+						</div>
 
 						{isReview && (
-							<div className="space-y-5">
-								{hasChanges && (
-									<div className="flex flex-wrap items-center justify-between gap-3 pr-8">
-										<h2 className="text-balance text-lg font-semibold text-foreground">
-											{importedRows.length} {label} quest{importedRows.length === 1 ? "" : "s"} will change
-										</h2>
-										<label className="inline-flex items-center gap-2 text-sm text-foreground">
-											<input
-												type="checkbox"
-												checked={autoCompleteAll}
-												onChange={() => commands.setAllForMode(mode, reviewRows, !autoCompleteAll)}
-												className="size-4 accent-brand"
-											/>
-											Complete prerequisites
-										</label>
-									</div>
-								)}
-
-								{unlisted.length > 0 && (
-									<div className="text-sm text-muted-foreground">
-										<p>
-											Unlisted completions are skipped. If they count toward a loyalty requirement, enter the total
-											under Unlisted UNTAR tasks on that quest.
-										</p>
-										{unlisted.map((group) => (
-											<div key={group.questId}>
-												{group.traderIds.map((id) => traderInfo(id).name).join(", ")} · {group.questId}
-											</div>
-										))}
-									</div>
-								)}
-								{!hasChanges ? (
-									<NothingImported message={`No tracked ${label} quests need updating.`} />
-								) : (
-									<>
-										{sensitiveDecisionQuestIds.length > 0 && (
-											<SensitiveBackfillGate
-												questIds={sensitiveDecisionQuestIds}
-												allowedQuestIds={allowedSensitiveBackfillQuestIds}
-												deniedQuestIds={deniedSensitiveBackfillQuestIds}
-												getQuestName={(questId) => getSensitiveBackfillQuestName(questId, questsById)}
-												onAllow={commands.allowSensitiveQuest}
-												onDeny={commands.denySensitiveQuest}
-											/>
-										)}
-
-										<QuestListByTrader
-											questIds={importedRows.map((row) => row.questId)}
-											questsById={questsById}
-											itemPrefix={(quest) => {
-												const row = importedRows.find((candidate) => candidate.questId === quest.id);
-												return row?.hasCompleted ? (
-													<Check size={14} className="shrink-0 text-success" aria-label="Completed" />
-												) : (
-													<CircleDot size={14} className="shrink-0 text-info" aria-label="Started" />
-												);
-											}}
-										/>
-
-										{prerequisiteQuests.length > 0 && (
-											<section className="space-y-2">
-												<h3 className="text-sm font-semibold text-foreground">
-													Prerequisites to complete ({prerequisiteQuests.length})
-												</h3>
-												<QuestListByTrader
-													questIds={prerequisiteQuests.map((quest) => quest.id)}
-													questsById={questsById}
-													itemPrefix={() => <Check size={14} className="shrink-0 text-success" />}
-												/>
-											</section>
-										)}
-									</>
-								)}
-
-								{hasPreWipeIgnoredFiles && <PreWipeCutoffNotice fileCount={preWipeIgnoredFileNames.length} />}
-								{error && <Notice tone="danger" icon={<AlertCircle size={14} />} message={error} />}
-								{showInfo && parsedView && (
-									<InfoPanel result={parsedView.result} unknownModeGroups={parsedView.buckets.unknownMode} />
-								)}
+							<div className="flex items-center justify-between gap-3 border-t border-highlight/10 px-6 py-3">
+								<button type="button" onClick={commands.cancelReview} className={secondaryButton}>
+									Back
+								</button>
+								<div className="flex items-center gap-2">
+									<button type="button" onClick={commands.toggleInfo} className={secondaryButton}>
+										Details
+										{showInfo ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+									</button>
+									{hasChanges ? (
+										<button
+											type="button"
+											onClick={() => commands.applyImport(mode)}
+											disabled={blockedSensitiveQuestIds.length > 0 || state.status === "applying"}
+											className={primaryButton}
+										>
+											Confirm import
+										</button>
+									) : (
+										<button type="button" onClick={() => handleOpenChange(false)} className={primaryButton}>
+											Close
+										</button>
+									)}
+								</div>
 							</div>
 						)}
 
-						{isSuccess && <ImportResult summary={importSummary} mode={label} />}
-					</div>
-
-					{isReview && (
-						<div className="flex items-center justify-between gap-3 border-t border-highlight/10 px-6 py-3">
-							<button type="button" onClick={commands.cancelReview} className={secondaryButton}>
-								Back
-							</button>
-							<div className="flex items-center gap-2">
-								<button type="button" onClick={commands.toggleInfo} className={secondaryButton}>
-									Details
-									{showInfo ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+						{isSuccess && (
+							<div className="flex justify-end border-t border-highlight/10 px-6 py-3">
+								<button type="button" onClick={() => handleOpenChange(false)} className={primaryButton}>
+									Close
 								</button>
-								{hasChanges ? (
-									<button
-										type="button"
-										onClick={() => commands.applyImport(mode)}
-										disabled={blockedSensitiveQuestIds.length > 0 || state.status === "applying"}
-										className={primaryButton}
-									>
-										Confirm import
-									</button>
-								) : (
-									<button type="button" onClick={() => handleOpenChange(false)} className={primaryButton}>
-										Close
-									</button>
-								)}
 							</div>
-						</div>
-					)}
-
-					{isSuccess && (
-						<div className="flex justify-end border-t border-highlight/10 px-6 py-3">
-							<button type="button" onClick={() => handleOpenChange(false)} className={primaryButton}>
-								Close
-							</button>
-						</div>
-					)}
-				</div>
-			</DialogContent>
-		</Dialog>
+						)}
+					</div>
+				</DialogContent>
+			</Dialog>
+		</>
 	);
 }
 

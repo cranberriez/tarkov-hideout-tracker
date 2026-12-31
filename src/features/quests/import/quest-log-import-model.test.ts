@@ -8,6 +8,9 @@ import {
 	buildCompletionMessage,
 	buildModeImportViewModels,
 	initialQuestLogImportState,
+	logTemplateLabel,
+	newLogCompletions,
+	unlistedTimeline,
 	questLogImportReducer,
 	type ParsedImportView,
 } from "./quest-log-import-model.ts";
@@ -88,6 +91,35 @@ test("mode view models filter completed rows without copying quest semantics int
 		buildCompletionMessage({ mode: "PVP", importedCount: 2, prerequisiteCount: 1 }),
 		"Imported 2 PVP quests and auto-completed 1 prerequisite quests.",
 	);
+});
+
+test("quick refresh only accepts newly completed, tracked quests without failure conflicts", () => {
+	const row = (questId: string, trader = "mechanic", hasCompleted = true) =>
+		({ questId, quest: { trader: { normalizedName: trader } }, hasCompleted }) as QuestImportRow;
+	const rows = [row("done"), row("failed"), row("started", "mechanic", false), row("lk", "lightkeeper"), row("new")];
+	assert.deepEqual(
+		newLogCompletions(rows, { completedQuests: { done: true }, failedQuests: { failed: true } }).map((r) => r.questId),
+		["new"],
+	);
+});
+
+test("unlisted seasonal history keeps separate trader messages and orders them by time", () => {
+	const result = emptyParsedView().result;
+	const questId = "616041eb031af660100c9967";
+	const base = { questId, raidMode: "kord", type: "completed", rawTemplateId: questId + " successMessageText" };
+	result.unresolvedGroups = [base] as typeof result.unresolvedGroups;
+	result.events = [
+		{ ...base, timestampMs: 3 },
+		{ ...base, timestampMs: 1 },
+		{ ...base, raidMode: "pve", timestampMs: 2 },
+		{ ...base, type: "started", timestampMs: 0 },
+	] as typeof result.events;
+	const messages = unlistedTimeline(result);
+	assert.deepEqual(
+		messages.map((e) => e.timestampMs),
+		[1, 3],
+	);
+	assert.equal(logTemplateLabel(messages[0]), "Repeatable · Exploration");
 });
 
 function emptyParsedView(): ParsedImportView {

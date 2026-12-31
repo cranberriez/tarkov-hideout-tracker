@@ -8,6 +8,10 @@ account for existing users' data.
 
 ## Persistent owners
 
+The optional [quest log folder](../src/features/quests/import/log-folder-picker.ts) is a device-wide
+read handle in IndexedDB `tarkov-quest-logs`, store `folders`, key `logs`. It is excluded from profile
+backups and resets. Forgetting it removes the handle without modifying game files or browser permissions.
+
 | Storage key                                     | Owner and scope                                                                                                                                                                                                                                                                                         |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tarkov-hideout-profiles-state`                 | [useUserStore](../src/lib/stores/useUserStore.ts), Zustand persist **v26**; profiles, active profile projection, shared preferences and conversion state                                                                                                                                                |

@@ -35,9 +35,11 @@ import {
 	getModeRows,
 	getSelectionKey,
 	initialQuestLogImportState,
+	newLogCompletions,
 	questLogImportReducer,
 } from "./quest-log-import-model";
-import { collectDroppedFiles, pickLogFolder } from "./log-folder-picker";
+import { collectDroppedFiles } from "./log-folder-picker";
+import { useQuestLogFolder } from "./useQuestLogFolder";
 
 type DirectoryInputAttributes = InputHTMLAttributes<HTMLInputElement> & {
 	webkitdirectory?: string;
@@ -89,6 +91,61 @@ export function useQuestLogImportController(input: {
 		],
 	);
 
+	async function scanFiles(files: File[], ignoreSeenFiles = false) {
+		const { matched } = filterQuestLogFiles(files);
+		let filesToParse = matched;
+		const newFingerprints: string[] = [];
+		const preWipeFileNamesFromPath = getPreWipeQuestLogFileNames(matched);
+		const applicationLogs = new Map<string, File[]>();
+		for (const file of files) {
+			if (!/application_\d+\.log$/i.test(file.name)) continue;
+			const key = logSessionKey(file);
+			const logs = applicationLogs.get(key) ?? [];
+			logs.push(file);
+			applicationLogs.set(key, logs);
+		}
+
+		if (ENABLE_QUEST_LOG_FILE_DEDUPE) {
+			const processedFileModes = readQuestLogProcessedFileModes();
+			filesToParse = matched.filter((file) => {
+				const fingerprint =
+					(input.gameMode === "KORD" ? seasonId + ":" : "") +
+					createQuestLogFileFingerprint(file, applicationLogs.get(logSessionKey(file)));
+				const processedModes = processedFileModes.get(fingerprint);
+				const hasUnprocessedMode = ignoreSeenFiles || !processedModes || !processedModes.has(input.gameMode);
+				if (hasUnprocessedMode) newFingerprints.push(fingerprint);
+				return hasUnprocessedMode;
+			});
+		}
+
+		if (matched.length > 0 && filesToParse.length === 0) {
+			return { preWipeFileNamesFromPath };
+		}
+		const keys = new Set(filesToParse.map(logSessionKey));
+		const modes = new Map<string, ReturnType<typeof readSessionModes>>();
+		for (const key of keys) {
+			const markers: ReturnType<typeof readSessionModes> = [];
+			for (const file of applicationLogs.get(key) ?? []) markers.push(...readSessionModes(await file.text()));
+			modes.set(
+				key,
+				markers.sort((a, b) => a.at - b.at),
+			);
+		}
+		const fileInputs = await Promise.all(
+			filesToParse.map(async (file) => ({
+				name: file.name,
+				webkitRelativePath: file.webkitRelativePath,
+				text: await file.text(),
+				sessionModes: modes.get(logSessionKey(file)),
+				seasonId,
+				excludedRaidModes: IMPORT_GAME_MODES.filter((mode) => mode !== input.gameMode).map(toParsedRaidMode),
+			})),
+		);
+		const result = parseQuestLogFiles(fileInputs, input.quests);
+		const buckets = buildQuestImportBuckets(result);
+		return { result, buckets, newFingerprints };
+	}
+
 	async function parseSelectedFiles(files: File[], options: { ignoreSeenFiles?: boolean } = {}) {
 		reviewSeason.current = seasonId;
 		dispatch({ type: "parsingStarted" });
@@ -102,33 +159,9 @@ export function useQuestLogImportController(input: {
 				return;
 			}
 
-			const { matched } = filterQuestLogFiles(files);
-			let filesToParse = matched;
-			const newFingerprints: string[] = [];
-			const preWipeFileNamesFromPath = getPreWipeQuestLogFileNames(matched);
-			const applicationLogs = new Map<string, File[]>();
-			for (const file of files) {
-				if (!/application_\d+\.log$/i.test(file.name)) continue;
-				const key = logSessionKey(file);
-				const logs = applicationLogs.get(key) ?? [];
-				logs.push(file);
-				applicationLogs.set(key, logs);
-			}
-
-			if (ENABLE_QUEST_LOG_FILE_DEDUPE) {
-				const processedFileModes = readQuestLogProcessedFileModes();
-				filesToParse = matched.filter((file) => {
-					const fingerprint =
-						(input.gameMode === "KORD" ? seasonId + ":" : "") +
-						createQuestLogFileFingerprint(file, applicationLogs.get(logSessionKey(file)));
-					const processedModes = processedFileModes.get(fingerprint);
-					const hasUnprocessedMode = options.ignoreSeenFiles || !processedModes || !processedModes.has(input.gameMode);
-					if (hasUnprocessedMode) newFingerprints.push(fingerprint);
-					return hasUnprocessedMode;
-				});
-			}
-
-			if (matched.length > 0 && filesToParse.length === 0) {
+			const scan = await scanFiles(files, options.ignoreSeenFiles);
+			if (!scan.result) {
+				const { preWipeFileNamesFromPath } = scan;
 				dispatch({
 					type: "noUnprocessedFiles",
 					notice: `No unprocessed ${label} quest logs found in these files.`,
@@ -137,28 +170,7 @@ export function useQuestLogImportController(input: {
 				return;
 			}
 
-			const keys = new Set(filesToParse.map(logSessionKey));
-			const modes = new Map<string, ReturnType<typeof readSessionModes>>();
-			for (const key of keys) {
-				const markers: ReturnType<typeof readSessionModes> = [];
-				for (const file of applicationLogs.get(key) ?? []) markers.push(...readSessionModes(await file.text()));
-				modes.set(
-					key,
-					markers.sort((a, b) => a.at - b.at),
-				);
-			}
-			const fileInputs = await Promise.all(
-				filesToParse.map(async (file) => ({
-					name: file.name,
-					webkitRelativePath: file.webkitRelativePath,
-					text: await file.text(),
-					sessionModes: modes.get(logSessionKey(file)),
-					seasonId,
-					excludedRaidModes: IMPORT_GAME_MODES.filter((mode) => mode !== input.gameMode).map(toParsedRaidMode),
-				})),
-			);
-			const result = parseQuestLogFiles(fileInputs, input.quests);
-			const buckets = buildQuestImportBuckets(result);
+			const { result, buckets, newFingerprints } = scan;
 			dispatch({
 				type: "parsingSucceeded",
 				parsedView: { result, buckets },
@@ -188,11 +200,27 @@ export function useQuestLogImportController(input: {
 		selectFiles(files);
 	}
 
-	async function chooseFolder() {
-		const picked = await pickLogFolder();
-		if (picked === undefined) fileInputRef.current?.click();
-		else if (picked) selectCollectedFiles(picked);
-	}
+	const folder = useQuestLogFolder({
+		browseFallback: () => fileInputRef.current?.click(),
+		review: (files, includeSeen) => {
+			dispatch({ type: "filesSelected", files });
+			void parseSelectedFiles(files, { ignoreSeenFiles: includeSeen });
+		},
+		refresh: async (files, stillActive) => {
+			const scan = await scanFiles(files);
+			if (!scan.result || !stillActive()) return null;
+			const current = useUserStore.getState();
+			if (current.gameMode !== input.gameMode || (input.gameMode === "KORD" && current.selectedSeasonId !== seasonId))
+				return null;
+			const rows = newLogCompletions(getModeRows(scan.buckets, input.gameMode), current);
+			if (!rows.length) return null;
+			current.applyQuestCompletionChange({ complete: rows.map((row) => row.questId) });
+			commitFingerprints(scan.newFingerprints, input.gameMode);
+			return rows.length === 1
+				? `${label} · Completed ${rows[0].quest.name}`
+				: `${label} · ${rows.length} new quest completions`;
+		},
+	});
 
 	async function dropFolder(dataTransfer: DataTransfer) {
 		selectCollectedFiles(await collectDroppedFiles(dataTransfer));
@@ -260,13 +288,7 @@ export function useQuestLogImportController(input: {
 		router.refresh();
 
 		if (ENABLE_QUEST_LOG_FILE_DEDUPE && state.pendingSeenFileFingerprints.length > 0) {
-			const processedFiles = readQuestLogProcessedFileModes();
-			for (const fingerprint of state.pendingSeenFileFingerprints) {
-				const modes = processedFiles.get(fingerprint) ?? new Set<ImportGameMode>();
-				modes.add(mode);
-				processedFiles.set(fingerprint, modes);
-			}
-			writeQuestLogProcessedFileModes(processedFiles);
+			commitFingerprints(state.pendingSeenFileFingerprints, mode);
 			dispatch({ type: "fingerprintsCommitted" });
 		}
 		const summary = {
@@ -292,12 +314,13 @@ export function useQuestLogImportController(input: {
 
 	return {
 		state,
+		folder,
 		modeModels,
 		reviewModel,
 		fileInputRef,
 		directoryInputProps,
 		commands: {
-			chooseFolder: () => void chooseFolder(),
+			chooseFolder: () => void folder.choose(),
 			dropFolder: (dataTransfer: DataTransfer) => void dropFolder(dataTransfer),
 			selectFiles,
 			clear: () => dispatch({ type: "clear" }),
@@ -320,6 +343,21 @@ export function useQuestLogImportController(input: {
 			applyImport,
 		},
 	};
+}
+
+function commitFingerprints(fingerprints: string[], mode: ImportGameMode) {
+	if (!fingerprints.length) return;
+	const processedFiles = readQuestLogProcessedFileModes();
+	for (const fingerprint of fingerprints) {
+		const modes = processedFiles.get(fingerprint) ?? new Set<ImportGameMode>();
+		modes.add(mode);
+		processedFiles.set(fingerprint, modes);
+	}
+	try {
+		writeQuestLogProcessedFileModes(processedFiles);
+	} catch {
+		// A storage quota failure must not mask a successful import. Progress still deduplicates the next scan.
+	}
 }
 
 function prefixSelections(mode: ImportGameMode, selections: Record<string, boolean>) {
