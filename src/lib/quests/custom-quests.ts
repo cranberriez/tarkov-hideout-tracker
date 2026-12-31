@@ -1,4 +1,5 @@
 import type { TarkovDataMode } from "@/types/common";
+import type { MapPoint3D } from "@/types/maps";
 import type { FullQuest, FullQuestObjective, QuestMap, QuestPrerequisite } from "@/types/quests";
 import customQuestData from "../data/custom-quests.json";
 
@@ -53,6 +54,8 @@ export interface CustomObjectiveDef {
 	count?: number;
 	/** Map normalized names. */
 	maps?: string[];
+	/** World coordinates for a single-map objective. */
+	position?: MapPoint3D;
 	/** shoot: enemy labels. */
 	targetNames?: string[];
 	/** extract: exit name. */
@@ -69,6 +72,8 @@ export interface CustomQuestDef {
 	trader?: string;
 	/** New quests only: provider quest that must be present, so partial or unrelated quest sets never receive them. */
 	anchor?: string;
+	/** Retire this entire entry when the provider supplies its ID. */
+	fallbackOnly?: boolean;
 	/** Where the data was read from. */
 	source: string;
 	/** Reviewer note, e.g. unmodelled unlock delays. */
@@ -100,12 +105,16 @@ function slug(name: string) {
 }
 
 function expandObjective(questId: string, index: number, def: CustomObjectiveDef): FullQuestObjective {
+	const maps = (def.maps ?? []).flatMap((key) => MAPS[key] ?? []);
 	const base = {
 		id: `${questId}:objective-${index + 1}`,
 		description: def.description,
 		optional: def.optional ?? false,
-		maps: (def.maps ?? []).flatMap((key) => MAPS[key] ?? []),
-		locations: [],
+		maps,
+		locations:
+			def.position && maps.length === 1
+				? [{ map: maps[0], position: def.position, outline: [], source: "possibleLocation" as const }]
+				: [],
 		...(def.count === undefined ? {} : { count: def.count }),
 	};
 	switch (def.type) {
@@ -185,9 +194,10 @@ export function applyCustomQuests(
 
 	const providerIds = new Set(quests.map((quest) => quest.id));
 	const providerNames = new Set(quests.map((quest) => quest.normalizedName));
-	const applicable = defs.filter(
-		(def) =>
-			providerIds.has(def.id) || (!!def.anchor && providerIds.has(def.anchor) && !providerNames.has(slug(def.name))),
+	const applicable = defs.filter((def) =>
+		providerIds.has(def.id)
+			? !def.fallbackOnly
+			: !!def.anchor && providerIds.has(def.anchor) && !providerNames.has(slug(def.name)),
 	);
 
 	const names = new Map(quests.map((quest) => [quest.id, quest.name]));
@@ -204,7 +214,8 @@ export function applyCustomQuests(
 			continue;
 		}
 		const provider = quests.find((quest) => quest.id === def.id);
-		const trader = def.trader ? TRADERS[def.trader] : undefined;
+		const ref = def.trader ? TRADERS[def.trader] : undefined;
+		const trader = ref && (quests.find((q) => q.trader.id === ref.id)?.trader ?? ref);
 		const fields: Partial<FullQuest> = {
 			name: def.name,
 			normalizedName: slug(def.name),
@@ -276,6 +287,10 @@ export function validateCustomQuestManifest(manifest: CustomQuestManifest, known
 			if (!TRADERS[key]) problems.push(`${label}: unknown loyalty trader "${key}"`);
 		}
 		for (const objective of def.objectives ?? []) {
+			const point = objective.position;
+			if (point && (objective.maps?.length !== 1 || ![point.x, point.y, point.z].every(Number.isFinite))) {
+				problems.push(`${label}: a marker needs one map and finite coordinates`);
+			}
 			for (const map of objective.maps ?? []) {
 				if (!MAPS[map]) problems.push(`${label}: unknown map "${map}"`);
 			}

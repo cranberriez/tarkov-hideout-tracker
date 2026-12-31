@@ -101,3 +101,44 @@ test("skips entries with an unresolved prerequisite and respects mode scope", ()
 		console.warn = warn;
 	}
 });
+
+test("Trails uses three single-map markers until the provider supplies the quest", () => {
+	const id = "6afff81825e7cd0e1237ebbb";
+	const anchor = quest("5d24b81486f77439c92d6ba8", "Acquaintance");
+	const trails = applyCustomQuests([anchor], "regular").find((q) => q.id === id)!;
+	assert.equal(trails.trader.name, "Jaeger");
+	assert.deepEqual(
+		trails.objectives.map((o) => o.locations?.[0]?.map.normalizedName),
+		["lighthouse", "woods", "customs"],
+	);
+	assert.ok(trails.objectives.every((o) => o.locations?.[0]?.position));
+	const real = quest(id, "Provider title");
+	assert.deepEqual(
+		applyCustomQuests([anchor, real], "regular").filter((q) => q.id === id),
+		[real],
+	);
+});
+
+test("Blind Ones follows Trails with one shared kill count across three maps and no fixed marker", () => {
+	const id = "6afff81825e7cd0e1237ebe3";
+	const anchor = quest("5d24b81486f77439c92d6ba8", "Acquaintance");
+	const blind = applyCustomQuests([anchor], "pvp-season").find((q) => q.id === id)!;
+	assert.deepEqual(
+		blind.taskRequirements.map((r) => r.task.id),
+		["6afff81825e7cd0e1237ebbb"],
+	);
+	assert.equal(blind.objectives.length, 1);
+	const [objective] = blind.objectives;
+	assert.equal(objective.type, "shoot");
+	assert.equal(objective.count, 2);
+	assert.deepEqual(
+		objective.maps?.map((m) => m.normalizedName),
+		["woods", "lighthouse", "reserve"],
+	);
+	assert.deepEqual(objective.locations, []);
+	const real = quest(id, "Official title");
+	assert.deepEqual(
+		applyCustomQuests([anchor, real], "pvp-season").filter((q) => q.id === id),
+		[real],
+	);
+});

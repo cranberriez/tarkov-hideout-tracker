@@ -2,6 +2,56 @@
 	"version": 1,
 	"quests": [
 		{
+			"id": "6afff81825e7cd0e1237ebbb",
+			"anchor": "5d24b81486f77439c92d6ba8",
+			"fallbackOnly": true,
+			"name": "The Guiding Hand - Trails",
+			"trader": "jaeger",
+			"source": "https://escapefromtarkov.fandom.com/wiki/The_Guiding_Hand_-_Trails",
+			"note": "Provisional ID inferred from Jaeger reward logs. Positions mark transit centers from the map explorer. Directions and XP from https://tarkov.help/en/quest/the-guiding-hand-trails",
+			"experience": 28000,
+			"objectives": [
+				{
+					"type": "visit",
+					"description": "Lighthouse — Read the note on the body right of the trailer near the Shoreline transit (approximate marker).",
+					"maps": ["lighthouse"],
+					"position": { "x": -338.35, "y": 17.54, "z": -165.53 }
+				},
+				{
+					"type": "visit",
+					"description": "Woods — Read the note on the body in the camp at the Lighthouse transit (approximate marker).",
+					"maps": ["woods"],
+					"position": { "x": 496.04, "y": -16.73, "z": 348.29 }
+				},
+				{
+					"type": "visit",
+					"description": "Customs — Read the note on the body right of the Reserve transit (approximate marker).",
+					"maps": ["customs"],
+					"position": { "x": 650.64, "y": 1.59, "z": 124.94 }
+				}
+			]
+		},
+		{
+			"id": "6afff81825e7cd0e1237ebe3",
+			"anchor": "5d24b81486f77439c92d6ba8",
+			"fallbackOnly": true,
+			"name": "The Guiding Hand - Blind Ones",
+			"trader": "jaeger",
+			"source": "https://tarkov.help/en/quest/the-guiding-hand-blind-ones",
+			"note": "Provisional ID inferred from Jaeger's paired weapon and armor repair kit rewards after Trails. Kills count anywhere on the listed maps.",
+			"requires": ["6afff81825e7cd0e1237ebbb"],
+			"experience": 28000,
+			"objectives": [
+				{
+					"type": "shoot",
+					"description": "Kill two PMCs without dying on Woods, Lighthouse or Reserve.",
+					"count": 2,
+					"targetNames": ["any PMC operatives"],
+					"maps": ["woods", "lighthouse", "reserve"]
+				}
+			]
+		},
+		{
 			"id": "custom-ttl-trust-but-verify",
 			"anchor": "625d700cc48e6c62a440fab5",
 			"name": "To the Light - Trust but Verify",
