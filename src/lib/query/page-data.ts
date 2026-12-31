@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import type { TarkovJsonGameMode } from "../game-mode";
 import { PartialDataError, fetchJson, requireComplete } from "./request";
 import { gameDataKey } from "./scope";
-import type { QuestWorkspaceIndexData } from "../../types/quest-workspace";
+import type { QuestPreviewItems, QuestWorkspaceIndexData } from "../../types/quest-workspace";
 import type {
 	HideoutPageData,
 	HigherLowerPageData,
@@ -99,14 +99,27 @@ export function itemChecklistPageQueryOptions(mode: TarkovJsonGameMode) {
 }
 
 export function questWorkspacePageQueryOptions(mode: TarkovJsonGameMode, devQuery: string | null = null) {
-	const params = new URLSearchParams({ mode, format: "index-v2" });
+	const format = "index-v7";
+	const params = new URLSearchParams({ mode, format });
 	if (devQuery) params.set("q", devQuery);
 	return pageQueryOptions<QuestWorkspaceIndexData>(
 		mode,
 		"quests-page",
 		`/api/page-data/quests?${params}`,
 		isCompleteQuestWorkspaceIndex,
-		[devQuery, "index-v2"],
+		[devQuery, format],
+	);
+}
+
+export function questPreviewItemsQueryOptions(mode: TarkovJsonGameMode, devQuery: string | null) {
+	const params = new URLSearchParams({ mode });
+	if (devQuery) params.set("q", devQuery);
+	return pageQueryOptions<QuestPreviewItems>(
+		mode,
+		"quest-preview-items",
+		`/api/page-data/quests/items?${params}`,
+		(data) => !data.error,
+		[devQuery],
 	);
 }
 

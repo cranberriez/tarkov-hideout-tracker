@@ -376,10 +376,17 @@ export async function getQuests(
 										? getTableColumns(questModes)
 										: {
 												...getTableColumns(questModes),
-												// Reduce at the database boundary: no geometry, item lists, or rewards cross the wire.
+												// Keep only unambiguous item references, never choice lists, geometry or rewards.
 												objectives: sql`(select coalesce(jsonb_agg(jsonb_build_object(
 										'id', objective->'id', 'type', objective->'type',
 										'description', objective->'description', 'optional', objective->'optional',
+										'count', objective->'count', 'foundInRaid', objective->'foundInRaid',
+										'hasMappedLocation', jsonb_path_exists(objective, '$.locations[*].position ? (@ != null)'),
+										'itemIds', case when objective->>'type' in ('giveItem','findItem','plantItem')
+											and jsonb_array_length(objective->'itemIds') = 1
+											and coalesce((objective->>'totalItemCount')::int, 1) = 1
+											and coalesce(objective->>'isPartial','false') = 'false'
+											then objective->'itemIds' else '[]'::jsonb end,
 										'maps', coalesce(objective->'maps', '[]'::jsonb),
 										'requiredKeyIds', coalesce(objective->'requiredKeyIds', '[]'::jsonb)
 									) order by ordinal), '[]'::jsonb)

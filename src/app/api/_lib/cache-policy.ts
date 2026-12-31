@@ -118,6 +118,11 @@ export const ROUTE_CACHE_POLICY = {
 		domains: ["catalog", "offers"],
 		complete: "publicCdnHourRevalidate",
 	}),
+	"page-data/quests/items": policy({
+		reason: "Quest item presentations without prices or offers.",
+		domains: ["catalog"],
+		complete: "publicCdnHourRevalidate",
+	}),
 	"page-data/quests": policy({
 		reason: "Quest index: catalog-keyed, no prices or offers.",
 		domains: ["catalog"],

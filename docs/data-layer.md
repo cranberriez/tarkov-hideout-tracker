@@ -240,14 +240,17 @@ underlying data-cache lifetimes able to trigger earlier revalidation. Explicit u
 IDs stay in successful payloads and visible warnings; domain errors produce usable
 partial payloads that remain retryable rather than reusable complete cache entries.
 
-The quest workspace loads `/api/page-data/quests?mode=...&format=index-v2` in the
+The quest workspace loads `/api/page-data/quests?mode=...&format=index-v7` in the
 browser instead of repeating its index in every detail page's HTML/RSC.
 The endpoint delivers only the quest index (unversioned requests also return the index). Summaries
 carry trader IDs only (`traderId`, and `traderId` on trader requirements); readers expand
 them through [quest-summary-payload](../src/lib/quests/quest-summary-payload.ts) against the
 bundled [trader list](../src/lib/data/traders.ts), never by reading the raw cache entry.
-The SQL index projection excludes objective details, geometry and reward groups;
-the query performs no item reads. The format is part of the URL/query key to avoid
+The SQL index projection includes a mapped-location flag, counts, found-in-raid flags and single item IDs so [quest summaries](../src/lib/quests/quest-summary.ts)
+can describe exact requirements without item reads. It excludes choice lists, geometry and reward groups.
+Only the workspace requests [quest preview items](../src/app/api/page-data/quests/items/route.ts) separately.
+The mode-scoped batch reads only exact requirement IDs without prices or offers. Inventory stays client-side.
+The format is part of the URL/query key to avoid
 reusing earlier full-workspace caches. [Quest contracts](../src/types/quest-workspace.ts)
 separate summaries from full detail records.
 

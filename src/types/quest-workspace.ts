@@ -13,6 +13,12 @@ export interface QuestWorkspaceIndexData {
 	error: string | null;
 }
 
+export interface QuestPreviewItems {
+	items: Record<string, ItemSummary>;
+	unresolvedItemIds: string[];
+	error: string | null;
+}
+
 export interface QuestDetailsData {
 	quests: FullQuest[] | null;
 	items: ItemSummary[] | null;

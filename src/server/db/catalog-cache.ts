@@ -115,7 +115,7 @@ export function getCachedQuests(mode: TarkovDataMode, version: string): Promise<
 
 /** Metadata-only quest source used by preparation and workspace relationship indexes. */
 export function getCachedQuestIndexSource(mode: TarkovDataMode, version: string): Promise<DataResult<FullQuest[]>> {
-	return versioned(mode, version, "quest-index-source-v1", () =>
+	return versioned(mode, version, "quest-index-source-v5", () =>
 		getQuests(mode, getPostgresDb(), version, undefined, "index"),
 	);
 }

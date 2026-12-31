@@ -1,4 +1,60 @@
-import type { FullQuest, QuestSummary } from "@/types/quests";
+import type { FullQuest, QuestItemNeed, QuestSummary } from "@/types/quests";
+
+/** A find and its hand-in describe the same stock. Separate deliveries and placements consume stock. */
+export function questItemNeeds(objectives: FullQuest["objectives"]): QuestItemNeed[] | undefined {
+	const groups = new Map<string, { find: number; deliver: number; findFir: number; deliverFir: number }>();
+	for (const o of objectives) {
+		if (o.optional || !("itemIds" in o) || !["findItem", "giveItem", "plantItem"].includes(o.type)) continue;
+		if (
+			o.itemIds.length !== 1 ||
+			o.isPartial ||
+			(o.totalItemCount ?? 1) !== 1 ||
+			!Number.isSafeInteger(o.count) ||
+			o.count < 1
+		)
+			continue;
+		const id = o.itemIds[0];
+		if (!id) continue;
+		const group = groups.get(id) ?? { find: 0, deliver: 0, findFir: 0, deliverFir: 0 };
+		const find = o.type === "findItem";
+		group[find ? "find" : "deliver"] += o.count;
+		if (o.foundInRaid) group[find ? "findFir" : "deliverFir"] += o.count;
+		groups.set(id, group);
+	}
+	return groups.size
+		? Array.from(groups, ([itemId, g]) => ({
+				itemId,
+				count: Math.max(g.find, g.deliver),
+				firCount: Math.max(g.findFir, g.deliverFir),
+			}))
+		: undefined;
+}
+
+export function eligibleQuestStock(need: QuestItemNeed, owned?: { have: number; haveFir: number }) {
+	if (!owned) return 0;
+	return owned.haveFir + (need.firCount ? Math.min(owned.have, need.count - need.firCount) : owned.have);
+}
+
+/** Only preview explicitly named items. Generic hand-ins often repeat a find objective. */
+export function questItemPreview(objectives: FullQuest["objectives"]): string | undefined {
+	const items = new Set<string>();
+	for (const objective of objectives) {
+		if (
+			objective.optional ||
+			!("foundInRaid" in objective) ||
+			(objective.type !== "findItem" && objective.type !== "giveItem")
+		)
+			continue;
+		const { count, description, foundInRaid } = objective;
+		if (!Number.isSafeInteger(count) || count < 1) continue;
+		const name = /^(?:Find the items?(?: in raid)?|Hand over the (?:found in raid )?items?):\s*(.+)$/i
+			.exec(description)?.[1]
+			?.trim();
+		if (!name) continue;
+		items.add(`${count.toLocaleString("en-US")}× ${name}${foundInRaid ? " (FIR)" : ""}`);
+	}
+	return [...items].join(" · ") || undefined;
+}
 
 export function toQuestSummary(quest: FullQuest): QuestSummary {
 	const maps = new Map(
@@ -24,6 +80,14 @@ export function toQuestSummary(quest: FullQuest): QuestSummary {
 		requiredPrestige: quest.requiredPrestige,
 		objectiveTypes: [...new Set(quest.objectives.map((objective) => objective.type))],
 		objectiveCount: quest.objectives.length,
+		itemPreview: questItemPreview(quest.objectives),
+		itemNeeds: questItemNeeds(quest.objectives),
+		hasMappedLocation:
+			quest.objectives.some(
+				(o) =>
+					("hasMappedLocation" in o && o.hasMappedLocation === true) ||
+					o.locations?.some((location) => !!location.position),
+			) || undefined,
 		objectiveSearchText: quest.objectives.map((objective) => objective.description).join(" "),
 		objectiveMaps: [...maps.values()],
 		hasRequiredKeys: quest.objectives.some((objective) => !!objective.requiredKeyIds?.length),

@@ -271,6 +271,12 @@ export interface FullQuest {
 	objectives: FullQuestObjective[];
 }
 
+export interface QuestItemNeed {
+	itemId: string;
+	count: number;
+	firCount: number;
+}
+
 /** List/progression metadata. Full objectives and rewards are fetched by quest ID on demand. */
 export interface QuestSummary extends Omit<
 	FullQuest,
@@ -284,6 +290,9 @@ export interface QuestSummary extends Omit<
 	objectiveTypes: string[];
 	objectiveCount: number;
 	objectiveSearchText: string;
+	itemPreview?: string;
+	itemNeeds?: QuestItemNeed[];
+	hasMappedLocation?: boolean;
 	objectiveMaps: QuestMap[];
 	hasRequiredKeys: boolean;
 	keyedObjectiveTypes: string[];

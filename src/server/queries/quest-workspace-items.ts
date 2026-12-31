@@ -7,6 +7,7 @@ export function toQuestWorkspaceItem(item: ItemSummary): ItemSummary {
 	return {
 		id: item.id,
 		name: item.name,
+		shortName: item.shortName,
 		normalizedName: item.normalizedName,
 		// Preserve every exceptional image URL; standard URLs are already reconstructed by image helpers.
 		iconLink: item.iconLink,

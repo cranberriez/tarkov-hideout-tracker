@@ -1,5 +1,6 @@
 import type { TarkovDataMode } from "@/types/common";
-import type { QuestWorkspaceIndexData } from "@/types/quest-workspace";
+import type { QuestPreviewItems, QuestWorkspaceIndexData } from "@/types/quest-workspace";
+import { toQuestWorkspaceItem } from "./quest-workspace-items";
 import type { TarkovDataRepository } from "@/server/repositories/tarkov-data/types";
 import { toQuestSummary } from "../../lib/quests/quest-summary";
 import { compactQuestSummary } from "../../lib/quests/quest-summary-payload";
@@ -8,6 +9,27 @@ import { prepareQuestsForDisplay } from "../../lib/quests/removed-quests";
 import { orderQuestsByPrerequisites } from "../../lib/quests/quest-ordering";
 import { getDefaultRepository } from "./query-utils";
 import type { QuestWorkspaceQueryOptions } from "./getQuestWorkspacePageData";
+
+export async function getQuestPreviewItems(
+	mode: TarkovDataMode,
+	repo: TarkovDataRepository,
+	index: QuestWorkspaceIndexData,
+): Promise<QuestPreviewItems> {
+	if (!index.quests) return { items: {}, unresolvedItemIds: [], error: "Quest index unavailable." };
+	const ids = [...new Set(index.quests.flatMap((q) => q.itemNeeds?.map((need) => need.itemId) ?? []))];
+	if (!ids.length) return { items: {}, unresolvedItemIds: [], error: null };
+	try {
+		const { data } = await repo.items.getByIds(mode, ids, { includeOffers: false });
+		const unresolvedItemIds = ids.filter((id) => !data[id]);
+		return {
+			items: Object.fromEntries(ids.filter((id) => data[id]).map((id) => [id, toQuestWorkspaceItem(data[id])])),
+			unresolvedItemIds,
+			error: unresolvedItemIds.length ? "Some quest items are unavailable." : null,
+		};
+	} catch {
+		return { items: {}, unresolvedItemIds: ids, error: "Quest item previews could not be loaded." };
+	}
+}
 
 /** No item, offer, price, reward, or full objective reads on the workspace entry path. */
 export async function getQuestWorkspaceIndex(
@@ -23,7 +45,11 @@ export async function getQuestWorkspaceIndex(
 			...prepareQuestsForDisplay(prepareQuestDataForMode(source.data, mode), options.showRemovedQuests ?? false),
 			...(options.displayQuestAdditions ?? []),
 		]);
-		return { quests: quests.map((quest) => compactQuestSummary(toQuestSummary(quest))), updatedAt: source.updatedAt, error: null };
+		return {
+			quests: quests.map((quest) => compactQuestSummary(toQuestSummary(quest))),
+			updatedAt: source.updatedAt,
+			error: null,
+		};
 	} catch {
 		return { quests: null, updatedAt: null, error: "Quest index could not be loaded." };
 	}
