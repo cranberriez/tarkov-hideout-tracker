@@ -1,3 +1,4 @@
+import { iconCells } from "../../lib/utils/grid-image";
 import type { ItemSummary } from "../../types/items";
 import { closerFaction, DOGTAG_IDS, hasLevelNumber } from "./dogtag";
 import { normalizeLabel } from "./recognition-model";
@@ -27,10 +28,6 @@ const INFO_CATEGORY_ID = "5448ecbe4bdc2d60728b4568";
 /** Loose loot compared by artwork when no label settles it: junk-box items plus Info items such as flash drives. */
 export function isArtworkSearchItem(item: ItemSummary) {
 	return !!item.barter || (item.categoryId ?? item.category?.id) === INFO_CATEGORY_ID;
-}
-
-export function iconCells(icon: Pick<IconImage, "width" | "height">) {
-	return { columns: Math.max(1, Math.round(icon.width / 63.5)), rows: Math.max(1, Math.round(icon.height / 63.5)) };
 }
 
 /** Area-averaged RGB samples over `across` × `down` points, read through an optional quarter turn. */

@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { decideSurplus, unitSellValue } from "../../uploader/decision-model";
+import { useItemPrices } from "../useItemPrices";
 import { ModeLink } from "@/components/core/ModeLink";
 import { PackageOpen, Plus, ScanSearch, Search, X } from "lucide-react";
 import { DataLoadError, DataQueryRetryProvider } from "@/components/core/DataLoadError";
@@ -19,8 +21,10 @@ import {
 	buildInventoryRows,
 	filterAndSortInventoryRows,
 	inventoryDemandStacks,
+	inventorySplits,
 	type InventorySort,
 } from "./inventory-model";
+import { InventoryGrid } from "./InventoryGrid";
 import { InventoryRow } from "./InventoryRow";
 import { useProfileStorageScope } from "@/lib/seasons/useProfileStorageScope";
 
@@ -41,8 +45,12 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 	const openItemDetail = useUIStore((state) => state.openItemDetail);
 	const setQuickAddOpen = useUIStore((state) => state.setQuickAddOpen);
 	const [keptIds, setKeptIds] = useState<ReadonlySet<string>>(() => new Set());
+	const [grid, setGrid] = useState(false);
+	const [markers, setMarkers] = useState(true);
+	const [needed, setNeeded] = useState(false);
 	const [query, setQuery] = useState("");
 	const [sort, setSort] = useState<InventorySort>("name");
+	const [orderValues, setOrderValues] = useState<ReadonlyMap<string, number>>(() => new Map());
 	const [orderCounts, setOrderCounts] = useState(itemCounts);
 
 	const itemsById = useMemo(
@@ -51,25 +59,49 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 	);
 	const rows = useMemo(() => buildInventoryRows(itemCounts, keptIds, itemsById), [itemCounts, keptIds, itemsById]);
 	const visibleRows = useMemo(
-		() => filterAndSortInventoryRows(rows, query, sort, orderCounts),
-		[rows, query, sort, orderCounts],
+		() => filterAndSortInventoryRows(rows, query, sort, orderCounts, orderValues),
+		[rows, query, sort, orderCounts, orderValues],
 	);
 	const requirements = useDemandRequirements();
+	const priceIds = useMemo(
+		() => rows.filter((row) => row.item && (row.fir > 0 || row.nonFir > 0)).map((row) => row.id),
+		[rows],
+	);
+	const prices = useItemPrices(mode, priceIds);
+	const [now, setNow] = useState(Date.now);
+	useEffect(() => {
+		const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+		return () => window.clearInterval(timer);
+	}, []);
 	// The inventory is the pool itself, so nothing else is owned ahead of it.
 	const demand = useMemo(
 		() =>
-			requirements.query.data && manifest.data
+			requirements.query.data && !requirements.query.error && manifest.data
 				? buildItemDemand(
 						inventoryDemandStacks(rows),
 						manifest.data.items,
 						requirements.query.data,
 						requirements.profile,
 						{},
-						undefined,
+						(id) => unitSellValue(prices.prices[id]),
 						requirements.kappa,
 					)
 				: null,
-		[rows, manifest.data, requirements.query.data, requirements.profile, requirements.kappa],
+		[
+			rows,
+			manifest.data,
+			requirements.query.data,
+			requirements.query.error,
+			requirements.profile,
+			requirements.kappa,
+			prices.prices,
+		],
+	);
+	// Prices can change which accepted item fills an any-of hand-in.
+	const waitingForPrices = priceIds.some((id) => prices.states[id] === "pending");
+	const splits = useMemo(
+		() => (demand && !waitingForPrices ? inventorySplits(demand.rows) : null),
+		[demand, waitingForPrices],
 	);
 	const totalCount = rows.reduce((sum, row) => sum + row.fir + row.nonFir, 0);
 
@@ -116,6 +148,41 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 				</div>
 			</div>
 
+			{manifest.data && (
+				<div className="mb-4 flex flex-wrap items-center gap-4 text-sm">
+					<div className="flex rounded-md border border-highlight/10 p-0.5 text-xs">
+						{[
+							{ label: "Cards", isGrid: false },
+							{ label: "Stash grid", isGrid: true },
+						].map(({ label, isGrid }) => (
+							<button
+								type="button"
+								key={label}
+								aria-pressed={grid === isGrid}
+								onClick={() => setGrid(isGrid)}
+								className={cn(
+									"rounded px-3 py-1.5 font-medium",
+									grid === isGrid ? "bg-brand text-inverse" : "text-muted-foreground hover:text-foreground",
+								)}
+							>
+								{label}
+							</button>
+						))}
+					</div>
+					{grid && (
+						<>
+							<label className="flex items-center gap-2">
+								<input type="checkbox" checked={markers} onChange={(event) => setMarkers(event.target.checked)} />
+								Show markers
+							</label>
+							<label className="flex items-center gap-2">
+								<input type="checkbox" checked={needed} onChange={(event) => setNeeded(event.target.checked)} />
+								Show missing checklist items
+							</label>
+						</>
+					)}
+				</div>
+			)}
 			{!manifest.data ? (
 				<DataQueryRetryProvider retry={() => void manifest.retry()}>
 					<DataLoadError
@@ -123,7 +190,7 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 						messages={[manifest.error?.message ?? "Item data could not be loaded."]}
 					/>
 				</DataQueryRetryProvider>
-			) : rows.length === 0 ? (
+			) : rows.length === 0 && !(grid && needed) ? (
 				<div className="rounded-md border border-dashed border-highlight/20 px-6 py-12 text-center">
 					<PackageOpen size={28} className="mx-auto text-muted-foreground" aria-hidden="true" />
 					<p className="mt-3 font-medium text-foreground">Your inventory is empty</p>
@@ -168,6 +235,7 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 								[
 									["name", "Name"],
 									["total", "Count"],
+									["value", "Unit value"],
 								] as const
 							).map(([value, label]) => (
 								<button
@@ -175,9 +243,12 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 									type="button"
 									role="radio"
 									aria-checked={sort === value}
+									disabled={value === "value" && waitingForPrices}
 									onClick={() => {
 										setSort(value);
 										setOrderCounts(itemCounts);
+										if (value === "value")
+											setOrderValues(new Map(priceIds.map((id) => [id, unitSellValue(prices.prices[id]) ?? 0])));
 									}}
 									className={cn(
 										"rounded px-3 py-1.5 font-medium",
@@ -190,6 +261,11 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 						</div>
 					</div>
 
+					{!requirements.query.error && !splits && priceIds.length > 0 && (
+						<p role="status" className="mb-3 text-xs text-muted-foreground">
+							Checking item requirements and prices…
+						</p>
+					)}
 					{requirements.query.error && (
 						<p role="alert" className="mb-3 text-xs text-warning">
 							Hideout and quest uses could not be loaded.{" "}
@@ -202,12 +278,33 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 							</button>
 						</p>
 					)}
-					{visibleRows.length === 0 ? (
+					{prices.state === "error" && (
+						<p role="alert" className="mb-3 text-xs text-warning">
+							Some prices failed to load. Surplus items without prices default to Sell.{" "}
+							<button type="button" className="underline" onClick={() => void prices.refresh()}>
+								Retry prices
+							</button>
+						</p>
+					)}
+					{grid ? (
+						<InventoryGrid
+							mode={mode}
+							rows={visibleRows}
+							owned={rows}
+							query={query}
+							markers={markers}
+							needed={needed}
+							splits={splits}
+							prices={prices}
+							now={now}
+							onOpen={openItemDetail}
+						/>
+					) : visibleRows.length === 0 ? (
 						<p role="status" className="px-6 py-10 text-center text-sm text-muted-foreground">
 							No inventory items match “{query}”.
 						</p>
 					) : (
-						<ul className="space-y-2">
+						<ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] items-start gap-3">
 							{visibleRows.map(({ item, ...row }) => (
 								<InventoryRow
 									key={row.id}
@@ -215,6 +312,8 @@ function InventoryView({ mode }: { mode: TarkovJsonGameMode }) {
 									onSetCount={(key, value) => setCount(row.id, key, value)}
 									onOpenItem={item ? () => openItemDetail(item) : undefined}
 									reasons={demand ? (demand.needs.get(row.id)?.reasons ?? []) : undefined}
+									split={splits?.get(row.id)}
+									surplus={decideSurplus(prices.prices[row.id], prices.states[row.id], now)}
 								/>
 							))}
 						</ul>
