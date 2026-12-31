@@ -18,7 +18,8 @@ export const COLLECTOR_POSTERS = [
 ] as const;
 
 export function withCollectorPosters(quest: FullQuest, mode: TarkovDataMode): FullQuest {
-	if (quest.id !== COLLECTOR_QUEST_ID_BY_MODE[mode]) return quest;
+	// Compact search rows omit objectives, so there are no hand-ins to supplement.
+	if (quest.id !== COLLECTOR_QUEST_ID_BY_MODE[mode] || !quest.objectives?.length) return quest;
 	const handIns = quest.objectives.filter((objective) => objective.type === "giveItem");
 	if (!handIns.length) return quest;
 	const additions: QuestObjectiveItemType[] = [];

@@ -6,6 +6,7 @@ import { decodeSearchManifest, searchManifestItems, validateSearchManifest } fro
 import { searchManifestOptions } from "./query";
 import { removeGameDataScope } from "../query/scope";
 import { REMOVED_QUEST_IDS } from "../quests/removed-quests";
+import { COLLECTOR_QUEST_ID_BY_MODE } from "../quests/collector";
 import type { FullQuest } from "../../types/quests";
 
 const quest = (id: string, lightkeeperRequired = false) =>
@@ -49,6 +50,15 @@ test("round trip keeps identities and short names, omits optional images and exc
 		["keep", "seasonal"],
 	);
 	assert.equal("releaseId" in seasonal, false);
+});
+
+test("compact Collector rows without objectives keep quests and items searchable", () => {
+	for (const mode of ["regular", "pve", "pvp-season"] as const) {
+		const id = COLLECTOR_QUEST_ID_BY_MODE[mode];
+		const manifest = buildSearchManifest(mode, items, [quest(id)], traders);
+		assert.ok(manifest.quests.some((entry) => entry.id === id));
+		assert.equal(manifest.items[0].id, "gpu");
+	}
 });
 
 test("malformed, empty, duplicate and cross-scope manifests are rejected", () => {
