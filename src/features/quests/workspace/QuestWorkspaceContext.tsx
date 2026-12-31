@@ -11,6 +11,7 @@ import {
 	useState,
 	type ReactNode,
 } from "react";
+import { modeHref, questViewPath } from "@/lib/entity-routes";
 import { useParams, usePathname } from "next/navigation";
 import { SearchParamListener } from "@/components/core/SearchParamListener";
 import { useModeRoute } from "@/lib/useModeRoute";
@@ -18,6 +19,10 @@ import { decodeRouteParam } from "@/lib/utils/route-param";
 import {
 	QUEST_VIEW_PARAM,
 	QUEST_VIEWS,
+	questTabs,
+	questTabFromPath,
+	pushQuestUrl,
+	type QuestTab,
 	questsHref,
 	questHref as buildQuestHref,
 	selectedQuestIdFromPath,
@@ -98,6 +103,7 @@ interface QuestWorkspaceContextValue {
 	setSelectedQuestId: (questId: string | null) => void;
 	questHref: (questId: string) => string;
 	indexHref: string;
+	origin: QuestTab;
 	/** Marks a workspace-initiated link so the route change keeps the current visualizer mode. */
 	markInternalSelection: (questId: string | null) => void;
 	/** True once for a selection started inside the workspace; false for Back/Forward and external links. */
@@ -191,14 +197,41 @@ export function QuestWorkspaceProvider({
 	);
 	// The URL selects the quest; in-workspace selection only pushes history, so the routed
 	// page segment (`routedQuestId`) can lag behind it. See QuestWorkspace's detail outlet.
-	const selectedQuestId = selectedQuestIdFromPath(usePathname());
+	const pathname = usePathname();
+	const selectedQuestId = selectedQuestIdFromPath(pathname);
+	const tab = questTabFromPath(pathname) ?? "quests";
+	const origin =
+		selectedQuestId && hydrated ? (questTabs.find((t) => t === window.history.state?.questOrigin) ?? "quests") : tab;
 	const params = useParams<{ questId?: string }>();
 	const routedQuestId = params?.questId ? decodeRouteParam(params.questId) : null;
 	const internalSelection = useRef<{ questId: string | null } | null>(null);
 	const [openFilter, setOpenFilter] = useState<QuestFilterSection>(null);
 	const [searchQuery, setSearchQuery] = useState("");
-	const [mode, setMode] = useState<QuestWorkspaceMode>("details");
-	const [listMode, setListMode] = useState<QuestListMode>("quests");
+	const [overlay, setOverlay] = useState<"visualizer" | "history" | null>(null);
+	const [lastPath, setLastPath] = useState(pathname);
+	if (lastPath !== pathname) {
+		setLastPath(pathname);
+		if (tab !== "quests" || selectedQuestId) setOverlay(null);
+		if (tab !== "quests" || selectedQuestId) setOpenFilter(null);
+	}
+	const mode: QuestWorkspaceMode = tab === "board" ? "board" : overlay === "visualizer" ? "visualizer" : "details";
+	const listMode: QuestListMode = overlay === "history" ? "history" : tab === "board" ? "quests" : tab;
+	const setMode = useCallback(
+		(next: QuestWorkspaceMode) => {
+			if (next === "board") pushQuestUrl(modeHref(routeMode, questViewPath("board")));
+			setOverlay(next === "visualizer" ? "visualizer" : null);
+		},
+		[routeMode],
+	);
+	function setListMode(next: QuestListMode) {
+		if (next === "history") {
+			pushQuestUrl(questsHref(routeMode));
+			setOverlay("history");
+			return;
+		}
+		setOverlay(null);
+		pushQuestUrl(modeHref(routeMode, questViewPath(next)));
+	}
 	const { groupByMap, groupByTrader, groupByLoyaltyLevel } = useAppPreferencesStore((s) => s.questList);
 	const setQuestList = useAppPreferencesStore((s) => s.setQuestList);
 	const [retainedCompletedQuestIds, setRetainedCompletedQuestIds] = useState<Set<string>>(() => new Set());
@@ -362,7 +395,12 @@ export function QuestWorkspaceProvider({
 		(questId: string) => buildQuestHref(routeMode, questId, devQuery),
 		[routeMode, devQuery],
 	);
-	const indexHref = devQuery ? `${questsHref(routeMode)}?q=${encodeURIComponent(devQuery)}` : questsHref(routeMode);
+	const indexHref =
+		origin !== "quests"
+			? modeHref(routeMode, questViewPath(origin))
+			: devQuery
+				? `${questsHref(routeMode)}?q=${encodeURIComponent(devQuery)}`
+				: questsHref(routeMode);
 	const markInternalSelection = useCallback((questId: string | null) => {
 		internalSelection.current = { questId };
 	}, []);
@@ -399,7 +437,7 @@ export function QuestWorkspaceProvider({
 		if (questId === selectedQuestId) return;
 		markInternalSelection(questId);
 		// Native history (synced by Next) selects without a server render; the outlet loads details.
-		window.history.pushState(null, "", questId ? questHref(questId) : indexHref);
+		pushQuestUrl(questId ? questHref(questId) : indexHref);
 	};
 
 	const openQuestVisualizer = (lineId: string, focusQuestId: string | null = null) => {
@@ -414,35 +452,20 @@ export function QuestWorkspaceProvider({
 		setMode("visualizer");
 	};
 
-	// Nav links open a panel via `?view=`; mode stays session state, so the parameter is applied once and removed.
-	// Direct quest visits must render the selected details on the server, even
-	// when a browser-only board/visualizer view is requested in the URL.
+	// Normalize old bookmarks after Next installs its native history integration.
 	const requestedView = hydrated ? viewParam : null;
-	const [appliedView, setAppliedView] = useState<string | null>(null);
-	if (requestedView !== appliedView) {
-		setAppliedView(requestedView);
-		const view = QUEST_VIEWS.find((candidate) => candidate === requestedView);
-		if (view === "visualizer") {
-			setMode("details");
-			setListMode("lines");
-			setOpenFilter(null);
-		} else if (view === "events" || view === "lines" || view === "maps") {
-			setMode("details");
-			setListMode(view);
-			setOpenFilter(null);
-		} else if (view) setMode(view);
-	}
 	useEffect(() => {
-		if (requestedView === null) return;
-		// Native replaceState avoids a server round trip that could land after a later navigation. Next patches it
-		// to sync the router in its root effect, which runs after this one on a full page load, so defer a task.
-		const timeout = window.setTimeout(() => {
+		if (!requestedView) return;
+		const timeout = setTimeout(() => {
 			const url = new URL(window.location.href);
+			if (url.searchParams.get(QUEST_VIEW_PARAM) !== requestedView) return;
+			const view = QUEST_VIEWS.find((v) => v === requestedView);
+			if (view && !selectedQuestIdFromPath(url.pathname)) url.pathname = modeHref(routeMode, questViewPath(view));
 			url.searchParams.delete(QUEST_VIEW_PARAM);
-			window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+			window.history.replaceState(null, "", url);
 		});
-		return () => window.clearTimeout(timeout);
-	}, [requestedView]);
+		return () => clearTimeout(timeout);
+	}, [routeMode, requestedView]);
 
 	return (
 		<QuestWorkspaceContext.Provider
@@ -487,6 +510,7 @@ export function QuestWorkspaceProvider({
 				setSelectedQuestId,
 				questHref,
 				indexHref,
+				origin,
 				markInternalSelection,
 				consumeInternalSelection,
 				toggleTrader: (id) => {

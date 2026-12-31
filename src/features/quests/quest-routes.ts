@@ -1,4 +1,4 @@
-import { questsHref, splitModePath } from "../../lib/entity-routes";
+import { questViewPath, questsHref, splitModePath } from "../../lib/entity-routes";
 import type { GameMode } from "../../lib/game-mode";
 import { decodeRouteParam } from "../../lib/utils/route-param";
 
@@ -14,8 +14,23 @@ export function getLegacyQuestHashId(hash: string): string | null {
 	return match ? decodeURIComponent(match[1]) : null;
 }
 
+export const questTabs = ["quests", "maps", "events", "lines", "board"] as const;
+export type QuestTab = (typeof questTabs)[number];
+export function questTabFromPath(pathname: string) {
+	const path = splitModePath(pathname).path.replace(/\/$/, "");
+	return questTabs.find((tab) => questViewPath(tab) === path);
+}
+
+export function pushQuestUrl(href: string) {
+	const url = new URL(href, window.location.href);
+	if (url.href === window.location.href) return;
+	const from = questTabFromPath(window.location.pathname) ?? window.history.state?.questOrigin;
+	window.history.pushState(selectedQuestIdFromPath(url.pathname) ? { questOrigin: from } : null, "", href);
+}
+
 /** The quest a workspace URL selects (`/<mode>/quests/<id>`), or null for the index and other pages. */
 export function selectedQuestIdFromPath(pathname: string): string | null {
+	if (questTabFromPath(pathname)) return null;
 	const match = splitModePath(pathname).path.match(/^\/quests\/([^/]+)\/?$/);
 	return match ? decodeRouteParam(match[1]) : null;
 }

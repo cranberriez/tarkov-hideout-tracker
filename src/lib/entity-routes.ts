@@ -66,14 +66,14 @@ export function questHref(mode: GameMode, questId: string, devQuery: string | nu
 	return devQuery ? `${href}?q=${encodeURIComponent(devQuery)}` : href;
 }
 
-/** Opens a quest workspace panel on arrival; the workspace strips the parameter once applied. */
+/** Legacy panel links are normalized to these static routes. */
 export const QUEST_VIEW_PARAM = "view";
 export const QUEST_VIEWS = ["board", "visualizer", "maps", "lines", "events"] as const;
 export type QuestView = (typeof QUEST_VIEWS)[number];
 
 /** Mode-less: nav entries are prefixed at render time with {@link modeHref}. */
-export function questViewPath(view: QuestView) {
-	return `/quests?${QUEST_VIEW_PARAM}=${view}`;
+export function questViewPath(view: QuestView | "quests") {
+	return view === "quests" ? "/quests" : "/quests/" + (view === "lines" || view === "visualizer" ? "questlines" : view);
 }
 
 export function stationHref(mode: GameMode, stationId: string) {

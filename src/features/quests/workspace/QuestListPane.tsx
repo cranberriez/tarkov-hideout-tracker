@@ -5,7 +5,7 @@ import { GroupedQuestRows } from "./GroupedQuestRows";
 import { useAppPreferencesStore } from "@/lib/stores/useAppPreferencesStore";
 import { Tooltip } from "@/components/ui/floating-preview";
 import { buildSortedQuestListModel, filterEssentialQuests } from "./quest-list-model";
-import { QuestHub } from "./QuestHub";
+
 import { QuestFilterSummary } from "./QuestFilterBar";
 import {
 	ChevronDown,
@@ -156,8 +156,6 @@ export function QuestListPane() {
 	);
 
 	const sections = model.entries.flatMap((entry) => (entry.kind === "quest" ? [] : [entry.id]));
-	if (listMode === "maps" || listMode === "events" || listMode === "lines")
-		return <QuestHub key={listMode} view={listMode} />;
 	if (listMode === "history") return <QuestHistoryList />;
 
 	return (

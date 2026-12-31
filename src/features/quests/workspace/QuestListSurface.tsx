@@ -5,6 +5,7 @@ import { useEffect, useRef, type KeyboardEvent } from "react";
 import { QuestFilterSelectionPane, QuestFilterBar, QuestTraderBar } from "./QuestFilterBar";
 import { useAppPreferencesStore } from "@/lib/stores/useAppPreferencesStore";
 import { Tooltip } from "@/components/ui/floating-preview";
+import { QuestHub } from "./QuestHub";
 import { QuestListPane } from "./QuestListPane";
 import { useQuestWorkspace } from "./QuestWorkspaceContext";
 
@@ -31,7 +32,7 @@ function browseRows(event: KeyboardEvent<HTMLDivElement>) {
 
 /** Browser-rendered list and controls; the persistent workspace owns their state. */
 export function QuestListSurface() {
-	const { selectedQuestId, listMode, openFilter, setOpenFilter, mode } = useQuestWorkspace();
+	const { selectedQuestId, listMode, origin, openFilter, setOpenFilter, mode } = useQuestWorkspace();
 	const labels = useAppPreferencesStore((s) => s.questList.sidebarLabels);
 	const setQuestList = useAppPreferencesStore((s) => s.setQuestList);
 	const expanded = labels && !selectedQuestId && mode === "details";
@@ -88,7 +89,12 @@ export function QuestListSurface() {
 				</aside>
 			)}
 			<div inert={!!openFilter} onKeyDown={browseRows} className="@container flex min-w-0 flex-1 flex-col">
-				<QuestListPane />
+				{(origin === "maps" || origin === "lines" || origin === "events") && (
+					<div className={listMode === origin ? "contents" : "hidden"}>
+						<QuestHub key={origin} view={origin} />
+					</div>
+				)}
+				{(listMode === "quests" || listMode === "history") && <QuestListPane />}
 			</div>
 			{openFilter && (
 				<div className={expanded ? "absolute inset-0 z-20 flex lg:left-52" : "absolute inset-0 z-20 flex lg:left-14"}>

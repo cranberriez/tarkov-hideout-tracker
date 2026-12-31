@@ -104,7 +104,7 @@ function Destination({
 	onToggle: () => void;
 }) {
 	const { mode } = useModeRoute();
-	const { questHref, setListMode, selectedQuestId, statusByQuestId } = useQuestWorkspace();
+	const { questHref, selectedQuestId, statusByQuestId } = useQuestWorkspace();
 	const links = MAP_EXPLORER_MAPS.filter(
 		(m) => m.key === map.key || (map.key === "ground-zero" && m.key === "ground-zero-21"),
 	);
@@ -162,9 +162,7 @@ function Destination({
 									href={questHref(quest.id)}
 									scroll={false}
 									prefetch={false}
-									onClick={(e) => {
-										if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) setListMode("quests");
-									}}
+
 									className="block border-b border-highlight/5 py-2.5 leading-relaxed text-xs text-foreground hover:text-brand aria-current:text-brand"
 									aria-current={quest.id === selectedQuestId ? "page" : undefined}
 								>

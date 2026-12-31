@@ -13,6 +13,8 @@ import {
 	Search,
 	X,
 } from "lucide-react";
+import { modeHref, questViewPath } from "@/lib/entity-routes";
+import { useModeRoute } from "@/lib/useModeRoute";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import type { QuestWorkspaceQuest } from "@/types/quests";
@@ -36,6 +38,7 @@ export function QuestActionBar({ quests, fullDetail }: { quests: QuestWorkspaceQ
 		showPinnedOnly,
 		setShowPinnedOnly,
 	} = useQuestWorkspace();
+	const { mode: routeMode } = useModeRoute();
 	const isMainNavHidden = useUIStore((state) => state.isMainNavHidden);
 	const setMainNavHidden = useUIStore((state) => state.setMainNavHidden);
 
@@ -62,23 +65,18 @@ export function QuestActionBar({ quests, fullDetail }: { quests: QuestWorkspaceQ
 						const secondary = id === "board";
 						const active = mode === "details" ? listMode === id : mode === id;
 						return (
-							<button
-								type="button"
+							<a
+								href={modeHref(routeMode, questViewPath(id))}
 								key={id}
 								aria-label={label}
-								aria-pressed={active}
+								aria-current={active ? "page" : undefined}
 								className={cn(
-									"flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap border-b-2 border-transparent px-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-brand aria-pressed:border-brand aria-pressed:text-brand lg:flex-none lg:px-2.5 xl:px-3.5",
+									"flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap border-b-2 border-transparent px-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-brand aria-[current=page]:border-brand aria-[current=page]:text-brand lg:flex-none lg:px-2.5 xl:px-3.5",
 									secondary && "hidden lg:flex",
 								)}
 								onClick={() => {
 									setOpenFilter(null);
-									if (id === "board") setMode(active ? "details" : "board");
-									else {
-										setMode("details");
-										setListMode(id);
-										setSelectedQuestId(null);
-									}
+									setMode("details");
 								}}
 							>
 								<Icon size={15} className="hidden xl:block sm:max-lg:block" />
@@ -90,7 +88,7 @@ export function QuestActionBar({ quests, fullDetail }: { quests: QuestWorkspaceQ
 								) : (
 									label
 								)}
-							</button>
+							</a>
 						);
 					})}
 				</nav>
@@ -127,7 +125,6 @@ export function QuestActionBar({ quests, fullDetail }: { quests: QuestWorkspaceQ
 								tone={showPinnedOnly ? "brand" : "neutral"}
 								onClick={() => {
 									setMode("details");
-									if (fullDetail) setSelectedQuestId(null);
 									setShowPinnedOnly(!showPinnedOnly);
 								}}
 							>
@@ -146,7 +143,6 @@ export function QuestActionBar({ quests, fullDetail }: { quests: QuestWorkspaceQ
 								tone={mode === "details" && listMode === "history" ? "brand" : "neutral"}
 								onClick={() => {
 									setMode("details");
-									if (fullDetail) setSelectedQuestId(null);
 									setOpenFilter(null);
 									setListMode(mode === "details" && listMode === "history" ? "quests" : "history");
 								}}

@@ -53,8 +53,7 @@ const FILTERS: { section: FilterSection; label: string; icon: LucideIcon }[] = [
  */
 export function QuestMobileMenu() {
 	const workspace = useQuestWorkspace();
-	const { mode, listMode, openFilter, selectedQuestId, setMode, setListMode, setOpenFilter, setSelectedQuestId } =
-		workspace;
+	const { mode, listMode, openFilter, setMode, setListMode, setOpenFilter } = workspace;
 	const modifiedFilters: Record<FilterSection, boolean> = {
 		traders: workspace.selectedTraderIds.size > 0,
 		maps: workspace.selectedMapKeys.size > 0,
@@ -79,7 +78,6 @@ export function QuestMobileMenu() {
 		setMode("details");
 		setListMode(nextListMode);
 		setOpenFilter(filter);
-		if (selectedQuestId) setSelectedQuestId(null);
 	};
 	const selectView = (view: MenuView) => {
 		if (view === "board" || view === "visualizer") setMode(view);

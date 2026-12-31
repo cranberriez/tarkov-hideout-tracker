@@ -59,7 +59,7 @@ Paths omit the mode prefix where one applies.
 | `/items/barter-profits`, `/items/crafting-profits` | [ProfitPage](../src/features/profit-pages/ProfitPage.tsx) | [profits](profits.md) |
 | `/uploader` | [Loot Scanner](<../src/app/(data)/[mode]/uploader/page.tsx>) (beta) | [loot scanner](loot-scanner.md) |
 | `/games`, `/games/*` | [Games hub](<../src/app/(data)/[mode]/games/page.tsx>) | [items](items.md#games) |
-| `/quests`, `/quests/[questId]` | [Quests layout](<../src/app/(data)/[mode]/quests/layout.tsx>) | [quests](quests.md#workspace-and-client-ownership) |
+| `/quests`, `/quests/{maps,events,questlines,board}`, `/quests/[questId]` | [Quests layout](<../src/app/(data)/[mode]/quests/layout.tsx>) | [quests](quests.md#workspace-and-client-ownership) |
 | `/maps`, `/maps/[mapKey]` | [Maps index](<../src/app/(data)/[mode]/maps/page.tsx>), [explorer](<../src/app/(data)/[mode]/maps/[mapKey]/page.tsx>) | [maps](maps.md#maps-explorer) |
 | `/story`, `/story/[chapterId]` | [Story index](<../src/app/(data)/story/page.tsx>) | [quests](quests.md#story-chapters) |
 | `/season/*` | [Seasons overview](../src/app/season/page.tsx) | [seasons](seasons.md) |

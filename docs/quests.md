@@ -71,11 +71,8 @@ persist across selection, and Back/Forward select the matching quest. Modified c
 and new tabs use the routes. Links to the quest index elsewhere do not prefetch the route. Back/Forward,
 search, and shared links switch to Details. Completing a quest does not navigate.
 The [hub model](../src/features/quests/workspace/quest-hub.ts) groups the current mode's index independently of trader filters so cross-trader lines stay together. Winter tasks use reviewed IDs. Nonseasonal characters preview the current season without loading its progress. Christmas references use the regular PvP and PvE requirements only. KORD seasons share a provider feed, so the workspace applies the selected character’s season to reviewed exclusions and named seasonal lines. [Supplemental steps](../src/features/quests/workspace/quest-supplements.ts) share guide order with published quests. Matching names replace guide rows without creating quest IDs or applying guide checks to player progress. Raid maps include objective maps and merge explorer variants, while location questlines include access steps and exclude incidental multi-map objectives.
-Workspace views are session state. Legacy visualizer links open Questlines. For `/quests?view=board|maps|events|lines` the provider applies
-the parameter to the mode once and strips it with `history.replaceState`, deferred a task
-so Next's history patch is installed on a full page load.
-On mobile the list hides while a quest route is active and "Back to quests" links to
-the index. Below `lg`, [QuestMobileMenu](../src/features/quests/workspace/QuestMobileMenu.tsx)
+The [workspace provider](../src/features/quests/workspace/QuestWorkspaceContext.tsx) derives tabs from static route segments and normalizes legacy `?view=` links, including visualizer links to Questlines. In-place detail entries carry the originating tab in browser history so closing details restores the source view without changing shared quest URLs.
+Below `lg`, [QuestMobileMenu](../src/features/quests/workspace/QuestMobileMenu.tsx)
 replaces the action bar and filter header: a floating pill opens views (including History)
 and filters. Log upload stays desktop-only, and global search replaces quest search. Scrolling panes end
 with `QuestMobileMenuSpacer` so the pill never covers the last row. Quest routes are

@@ -8,7 +8,7 @@ import { useAppPreferencesStore } from "@/lib/stores/useAppPreferencesStore";
 import type { QuestWorkspaceQuest } from "@/types/quests";
 import { useModeRoute } from "@/lib/useModeRoute";
 import { cn } from "@/lib/utils";
-import { isQuestWorkspaceUrl } from "../quest-routes";
+import { isQuestWorkspaceUrl, pushQuestUrl } from "../quest-routes";
 import { QuestDetailRoute } from "./QuestDetailRoute";
 import { QuestSelectionPrompt } from "./QuestSelectionPrompt";
 import { useQuestWorkspace } from "./QuestWorkspaceContext";
@@ -64,7 +64,7 @@ function useInPlaceQuestLinks() {
 			event.preventDefault();
 			const href = `${url.pathname}${url.search}${url.hash}`;
 			const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-			if (href !== current) window.history.pushState(null, "", href);
+			if (href !== current) pushQuestUrl(href);
 		}
 		document.addEventListener("click", onClick, true);
 		return () => document.removeEventListener("click", onClick, true);
@@ -131,7 +131,7 @@ function useDetailSlide(active: boolean, selectedId: string | null) {
 
 /** `children` is the routed detail outlet: the selection prompt or `/quests/[questId]`. */
 export function QuestWorkspace({ quests, children }: { quests: QuestWorkspaceQuest[]; children: ReactNode }) {
-	const { mode, setMode, selectedQuestId, indexHref, markInternalSelection, consumeInternalSelection } =
+	const { mode, setMode, selectedQuestId, origin, indexHref, markInternalSelection, consumeInternalSelection } =
 		useQuestWorkspace();
 	useInPlaceQuestLinks();
 	const split = useAppPreferencesStore((state) => state.questSplitView);
@@ -197,7 +197,16 @@ export function QuestWorkspace({ quests, children }: { quests: QuestWorkspaceQue
 								onClick={() => markInternalSelection(null)}
 								className="flex items-center gap-2 px-4 text-foreground transition-colors hover:text-brand"
 							>
-								<ChevronLeft size={16} /> Back to quests
+								<ChevronLeft size={16} /> Back to{" "}
+								{
+									{
+										quests: "quests",
+										maps: "raid maps",
+										lines: "questlines",
+										events: "events & seasons",
+										board: "trader board",
+									}[origin]
+								}
 							</Link>
 							<button
 								type="button"
@@ -209,9 +218,12 @@ export function QuestWorkspace({ quests, children }: { quests: QuestWorkspaceQue
 							</button>
 						</div>
 					)}
-					{mode === "board" ? (
-						<QuestTraderBoardPane />
-					) : mode === "visualizer" ? (
+					{origin === "board" && (
+						<div className={mode === "board" ? "contents" : "hidden"}>
+							<QuestTraderBoardPane />
+						</div>
+					)}
+					{mode === "board" ? null : mode === "visualizer" ? (
 						<QuestVisualizerPane />
 					) : (
 						<QuestDetailOutlet routed={children} displayId={displayId} />

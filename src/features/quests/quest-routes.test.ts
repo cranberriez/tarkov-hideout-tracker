@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { modeHref, splitModePath, switchModeHref } from "../../lib/entity-routes";
-import { getLegacyQuestHashId, isQuestWorkspaceUrl, questHref, questNotFoundIndexHref, selectedQuestIdFromPath } from "./quest-routes";
+import {
+	questTabFromPath,
+	getLegacyQuestHashId,
+	isQuestWorkspaceUrl,
+	questHref,
+	questNotFoundIndexHref,
+	selectedQuestIdFromPath,
+} from "./quest-routes";
 
 test("quest hrefs are mode-scoped, encode IDs and keep the development fixture query", () => {
 	assert.equal(questHref("PVP", "5936d90786f7742b1420ba5b"), "/pvp/quests/5936d90786f7742b1420ba5b");
@@ -36,4 +43,13 @@ test("missing quest link works without a workspace and follows the route mode", 
 	assert.equal(questNotFoundIndexHref("PVE"), "/pve/quests");
 	assert.equal(questNotFoundIndexHref("PVP"), "/pvp/quests");
 	assert.equal(questNotFoundIndexHref("PVE", "/pve/quests?view=board"), "/pve/quests?view=board");
+});
+
+test("workspace tabs are reserved across modes and never select a quest", () => {
+	for (const mode of ["kord", "pvp", "pve"])
+		for (const name of ["maps", "events", "board", "questlines"]) {
+			const path = "/" + mode + "/quests/" + name + "/";
+			assert.equal(questTabFromPath(path), name === "questlines" ? "lines" : name);
+			assert.equal(selectedQuestIdFromPath(path), null);
+		}
 });
