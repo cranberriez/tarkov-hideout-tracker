@@ -1,17 +1,33 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { GroupedQuestRows } from "./GroupedQuestRows";
-import { buildSortedQuestListModel } from "./quest-list-model";
+import { useAppPreferencesStore } from "@/lib/stores/useAppPreferencesStore";
+import { Tooltip } from "@/components/ui/floating-preview";
+import { buildSortedQuestListModel, filterEssentialQuests } from "./quest-list-model";
 import { QuestHub } from "./QuestHub";
 import { QuestFilterSummary } from "./QuestFilterBar";
-import { ChevronDown, Layers, List, Rows3 } from "lucide-react";
+import {
+	ChevronDown,
+	Layers,
+	List,
+	Rows3,
+	PanelsTopLeft,
+	Ellipsis,
+	ChevronsDownUp,
+	ChevronsUpDown,
+	Star,
+} from "lucide-react";
 import {
 	DropdownMenu,
 	DropdownMenuTrigger,
 	DropdownMenuContent,
 	DropdownMenuLabel,
 	DropdownMenuCheckboxItem,
+	DropdownMenuRadioGroup,
+	DropdownMenuRadioItem,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { QuestHistoryList } from "./QuestHistoryList";
 import { QuestMobileMenuSpacer } from "./QuestMobileMenu";
@@ -64,7 +80,7 @@ function QuestGroupingMenu() {
 					className="flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded px-1.5 text-muted-foreground hover:bg-highlight/5 hover:text-foreground data-[state=open]:bg-highlight/5"
 				>
 					<Layers size={14} />
-					<span>Group by</span>
+					<span className="hidden @min-[470px]:inline">Group by</span>
 					<span className="hidden font-medium text-foreground @min-[760px]:inline">{summary}</span>
 					<ChevronDown size={12} />
 				</button>
@@ -109,12 +125,14 @@ export function QuestListPane() {
 		sortMode,
 		statusByQuestId,
 	} = useQuestWorkspace();
-	const { collapsedGroupIds, toggleGroup } = useQuestGroupCollapse();
+	const { collapsedGroupIds, toggleGroup, collapseAll, expandAll } = useQuestGroupCollapse();
+	const { density, essential } = useAppPreferencesStore((s) => s.questList);
+	const setQuestList = useAppPreferencesStore((s) => s.setQuestList);
 	const showTraderGroups = groupByTrader && selectedTraderIds.size !== 1;
 	const model = useMemo(
 		() =>
 			buildSortedQuestListModel({
-				quests: filteredQuests,
+				quests: filterEssentialQuests(filteredQuests, essential),
 				allQuests: quests,
 				statusByQuestId,
 				groupByMap,
@@ -125,6 +143,7 @@ export function QuestListPane() {
 				unlockImpactById: questDataIndex.unlockImpactById,
 			}),
 		[
+			essential,
 			filteredQuests,
 			groupByMap,
 			groupByLoyaltyLevel,
@@ -137,7 +156,7 @@ export function QuestListPane() {
 		],
 	);
 
-	const [compact, setCompact] = useState(true);
+	const sections = model.entries.flatMap((entry) => (entry.kind === "quest" ? [] : [entry.id]));
 	if (listMode === "maps" || listMode === "events" || listMode === "lines")
 		return <QuestHub key={listMode} view={listMode} />;
 	if (listMode === "history") return <QuestHistoryList />;
@@ -150,21 +169,77 @@ export function QuestListPane() {
 				</span>
 				<QuestFilterSummary />
 				<QuestGroupingMenu />
-				<span aria-hidden="true" className="h-4 w-px shrink-0 bg-highlight/15" />
-				<button
-					type="button"
-					title={compact ? "Expand quests" : "Condense quests"}
-					aria-label={compact ? "Expand" : "Condense"}
-					className="flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded px-1.5 text-muted-foreground hover:bg-highlight/5 hover:text-foreground"
-					onClick={() => setCompact(!compact)}
+				<div
+					role="group"
+					aria-label="Quest density"
+					className="flex shrink-0 items-center rounded-md bg-highlight/5 p-0.5"
 				>
-					{compact ? <Rows3 size={14} /> : <List size={14} />}
-					<span className="hidden @min-[520px]:inline">{compact ? "Expand" : "Condense"}</span>
-				</button>
+					{(
+						[
+							["compact", "Compact", List],
+							["standard", "Standard", Rows3],
+							["expanded", "Expanded", PanelsTopLeft],
+						] as const
+					).map(([value, label, Icon]) => (
+						<Tooltip key={value} content={label}>
+							{(props) => (
+								<button
+									{...props}
+									type="button"
+									aria-label={label}
+									aria-pressed={density === value}
+									onClick={() => setQuestList({ density: value })}
+									className="flex size-6 items-center justify-center rounded text-muted-foreground hover:text-foreground aria-pressed:bg-brand/15 aria-pressed:text-brand @min-[460px]:size-7"
+								>
+									<Icon size={15} />
+								</button>
+							)}
+						</Tooltip>
+					))}
+				</div>
+				<DropdownMenu>
+					<DropdownMenuTrigger asChild>
+						<button
+							type="button"
+							aria-label="Quest list options"
+							title="Quest list options"
+							className="flex h-7 shrink-0 items-center gap-1 rounded px-1.5 hover:bg-highlight/5 hover:text-foreground"
+						>
+							{essential !== "all" && (
+								<Star size={13} className={essential === "only" ? "fill-current text-warning" : "text-warning"} />
+							)}
+							<Ellipsis size={16} />
+						</button>
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align="end" className="w-56 border-highlight/15 bg-[var(--card-bg)] text-foreground">
+						<DropdownMenuLabel>Essential tasks</DropdownMenuLabel>
+						<DropdownMenuRadioGroup
+							value={essential}
+							onValueChange={(value) => {
+								if (value === "all" || value === "hide" || value === "only") setQuestList({ essential: value });
+							}}
+						>
+							<DropdownMenuRadioItem value="all">Show all tasks</DropdownMenuRadioItem>
+							<DropdownMenuRadioItem value="hide">Hide Essential</DropdownMenuRadioItem>
+							<DropdownMenuRadioItem value="only">Essential only</DropdownMenuRadioItem>
+						</DropdownMenuRadioGroup>
+						<DropdownMenuSeparator />
+						<DropdownMenuItem disabled={!sections.length} onSelect={() => collapseAll(sections)}>
+							<ChevronsDownUp size={14} />
+							Collapse all sections
+						</DropdownMenuItem>
+						<DropdownMenuItem disabled={!collapsedGroupIds.size} onSelect={expandAll}>
+							<ChevronsUpDown size={14} />
+							Expand all sections
+						</DropdownMenuItem>
+					</DropdownMenuContent>
+				</DropdownMenu>
 			</div>
 			<div className="min-h-0 flex-1 overflow-y-auto scroll-smooth bg-[var(--background)]">
 				<GroupedQuestRows
-					compact={compact}
+					density={density}
+					groupedTrader={showTraderGroups}
+					groupedLoyalty={groupByLoyaltyLevel}
 					model={model}
 					collapsedGroupIds={collapsedGroupIds}
 					onToggleGroup={toggleGroup}
@@ -173,7 +248,12 @@ export function QuestListPane() {
 				/>
 				{model.questCount === 0 && (
 					<div className="border-b border-dashed border-highlight/10 px-5 py-14 text-center text-sm text-subtle-foreground">
-						No quests match these filters.
+						No quests match these filters.{" "}
+						{essential !== "all" && (
+							<button className="text-brand underline" onClick={() => setQuestList({ essential: "all" })}>
+								Reset Essential filter
+							</button>
+						)}
 					</div>
 				)}
 				<QuestMobileMenuSpacer />

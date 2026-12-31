@@ -26,7 +26,7 @@ import { isEssentialQuest } from "@/lib/quests/quest-series";
 import { eligibleQuestStock, questItemNeeds, questItemPreview } from "@/lib/quests/quest-summary";
 import { ItemLink } from "@/components/entities/item-link";
 import { ItemThumbnail } from "@/components/entities/item-thumbnail";
-import { FloatingPortal, useFloatingPreview } from "@/components/ui/floating-preview";
+import { Tooltip, FloatingPortal, useFloatingPreview } from "@/components/ui/floating-preview";
 import type { QuestItemNeed } from "@/types/quests";
 import type { ItemSummary } from "@/types/items";
 import { useQuestActions } from "../QuestActionsContext";
@@ -172,6 +172,9 @@ export const QuestListItem = memo(function QuestListItem({
 	keepMode = true,
 	includeElementId = true,
 	compact = false,
+	singleLine = false,
+	groupedTrader = false,
+	groupedLoyalty = false,
 	mapOpen,
 	mapRowKey,
 	onToggleMap,
@@ -183,6 +186,9 @@ export const QuestListItem = memo(function QuestListItem({
 	keepMode?: boolean;
 	includeElementId?: boolean;
 	compact?: boolean;
+	singleLine?: boolean;
+	groupedTrader?: boolean;
+	groupedLoyalty?: boolean;
 	mapOpen?: boolean;
 	mapRowKey?: string;
 	onToggleMap?: (key: string | null) => void;
@@ -240,7 +246,15 @@ export const QuestListItem = memo(function QuestListItem({
 			className={cn(
 				"group relative grid cursor-pointer overflow-hidden text-left transition-colors has-[a:focus-visible]:bg-highlight/6 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-brand",
 				compact
-					? "min-h-12 grid-cols-[40px_minmax(0,1fr)] items-center px-3 py-2 hover:bg-highlight/5"
+					? cn(
+							"items-center px-3 hover:bg-highlight/5",
+							singleLine ? "min-h-9 py-0.5" : "min-h-12 py-2",
+							groupedTrader
+								? "grid-cols-[16px_minmax(0,1fr)]"
+								: singleLine
+									? "grid-cols-[30px_minmax(0,1fr)]"
+									: "grid-cols-[40px_minmax(0,1fr)]",
+						)
 					: "min-h-20 grid-cols-[108px_minmax(0,1fr)]",
 				quest.removed ? "border border-danger/70 bg-danger/5" : "border-b border-highlight/8 bg-[var(--card-bg)]",
 				selected && "bg-highlight/6 shadow-[inset_3px_0_0_var(--brand)]",
@@ -249,15 +263,15 @@ export const QuestListItem = memo(function QuestListItem({
 		>
 			{compact ? (
 				<div className="relative">
-					{traderImage && (
+					{!groupedTrader && traderImage && (
 						<img
 							src={traderImage}
 							alt={quest.trader.name}
 							title={quest.trader.name}
-							className="size-7 rounded-full object-cover"
+							className={cn("rounded-full object-cover", singleLine ? "size-5" : "size-7")}
 						/>
 					)}
-					<div className="absolute -bottom-1 right-0">
+					<div className={groupedTrader ? "absolute top-1/2 right-0 -translate-y-1/2" : "absolute -bottom-1 right-0"}>
 						<QuestEndingMarker questId={questId} compact />
 					</div>
 				</div>
@@ -284,7 +298,9 @@ export const QuestListItem = memo(function QuestListItem({
 			<div
 				className={
 					compact
-						? "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-y-0.5 @min-[850px]:grid-cols-[clamp(180px,23cqw,320px)_130px_165px_minmax(0,1fr)_146px]"
+						? singleLine
+							? "flex items-center gap-2 min-w-0"
+							: "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-y-0.5 @min-[850px]:grid-cols-[clamp(180px,23cqw,320px)_130px_165px_minmax(0,1fr)_146px]"
 						: "min-w-0 px-3 py-2.5 @min-[750px]:grid @min-[750px]:grid-cols-[clamp(190px,26cqw,340px)_minmax(0,1fr)_146px] @min-[750px]:gap-x-4"
 				}
 			>
@@ -348,7 +364,9 @@ export const QuestListItem = memo(function QuestListItem({
 								onClick={() => toggleIgnoredQuest(quest.id)}
 								className={cn(
 									"hidden h-7 w-7 items-center justify-center rounded text-subtle-foreground transition-colors hover:bg-special/8 hover:text-special lg:flex",
-									hidden && "bg-special/8 text-special",
+									hidden
+										? "bg-special/8 text-special"
+										: "[@media(hover:hover)]:group-[:not(:hover):not(:focus-within)]:opacity-0",
 								)}
 							>
 								{hidden ? <Eye size={14} /> : <EyeOff size={14} />}
@@ -361,7 +379,9 @@ export const QuestListItem = memo(function QuestListItem({
 								onClick={() => togglePinnedQuest(quest.id)}
 								className={cn(
 									"hidden h-7 w-7 items-center justify-center rounded text-subtle-foreground transition-colors hover:bg-info/8 hover:text-info lg:flex",
-									pinned && "bg-info/8 text-info",
+									pinned
+										? "bg-info/8 text-info"
+										: "[@media(hover:hover)]:group-[:not(:hover):not(:focus-within)]:opacity-0",
 								)}
 							>
 								<Pin size={14} className={pinned ? "fill-current" : ""} />
@@ -400,10 +420,10 @@ export const QuestListItem = memo(function QuestListItem({
 				<div
 					className={cn(
 						"flex min-w-0 items-center gap-2 text-subtle-foreground",
-						compact ? "text-[11px] @min-[850px]:px-2" : "mt-0.5 text-[10px]",
+						singleLine ? "max-w-[32%] text-[11px]" : compact ? "text-[11px] @min-[850px]:px-2" : "mt-0.5 text-[10px]",
 					)}
 				>
-					{!compact && traderImage && (
+					{!compact && !groupedTrader && traderImage && (
 						<img
 							src={traderImage}
 							alt={quest.trader.name}
@@ -411,40 +431,64 @@ export const QuestListItem = memo(function QuestListItem({
 							className="relative size-5 shrink-0 rounded-full object-cover"
 						/>
 					)}
-					<span
-						role="img"
-						aria-label={essential ? "Essential quest" : "Trader loyalty level " + traderLoyaltyLevel}
-						title={essential ? "Essential quest" : "Trader loyalty level " + traderLoyaltyLevel}
-						className="relative flex size-4 shrink-0 items-center justify-center text-[11px] font-bold text-brand"
-					>
-						{essential ? (
-							<Star size={14} className="fill-current text-warning" />
-						) : traderLoyaltyLevel === 4 ? (
-							<Crown size={14} />
-						) : (
-							["", "I", "II", "III"][traderLoyaltyLevel]
-						)}
-					</span>
-					<span
-						className="relative flex size-4 shrink-0 items-center justify-center"
-						title={upcoming ? "Upcoming" : status.label}
-					>
-						<span className="sr-only">{upcoming ? "Upcoming" : status.label}</span>
-						{failed ? (
-							<XCircle size={14} className="text-danger" />
-						) : completed ? (
-							<CheckCircle2 size={14} className="text-success" />
-						) : status.status === "locked" ? (
-							upcoming ? (
-								<Clock3 size={14} className="text-warning" />
+					{!groupedLoyalty && (
+						<span
+							role="img"
+							aria-label={essential ? "Essential quest" : "Trader loyalty level " + traderLoyaltyLevel}
+							title={essential ? "Essential quest" : "Trader loyalty level " + traderLoyaltyLevel}
+							className="relative flex size-4 shrink-0 items-center justify-center text-[11px] font-bold text-brand"
+						>
+							{essential ? (
+								<Star size={14} className="fill-current text-warning" />
+							) : traderLoyaltyLevel === 4 ? (
+								<Crown size={14} />
 							) : (
-								<Lock size={14} className="text-danger/80" />
-							)
-						) : null}
-					</span>
+								["", "I", "II", "III"][traderLoyaltyLevel]
+							)}
+						</span>
+					)}
+					{status.status === "locked" ? (
+						<Tooltip
+							content={
+								<div className="space-y-1 p-1">
+									<strong>{upcoming ? "Upcoming" : "Locked"}</strong>
+									{status.reasons.map((reason, i) => (
+										<div key={i} className="text-muted-foreground">
+											{reason.label}
+										</div>
+									))}
+								</div>
+							}
+						>
+							{(props) => (
+								<span
+									{...props}
+									tabIndex={0}
+									role="img"
+									aria-label={(upcoming ? "Upcoming" : "Locked") + ": " + status.reasons.map((r) => r.label).join(", ")}
+									className="group/lock relative z-10 flex size-4 shrink-0 cursor-help items-center justify-center rounded focus-visible:outline-brand"
+								>
+									{upcoming ? (
+										<Clock3 size={14} className="text-warning" />
+									) : (
+										<Lock
+											size={14}
+											className="text-danger/80 group-hover/lock:fill-current group-focus-visible/lock:fill-current"
+										/>
+									)}
+								</span>
+							)}
+						</Tooltip>
+					) : failed ? (
+						<XCircle size={14} className="text-danger" aria-label="Failed" />
+					) : completed ? (
+						<CheckCircle2 size={14} className="text-success" aria-label="Completed" />
+					) : null}
 					{quest.removed && <span className="shrink-0 text-danger">Removed</span>}
 					{compact && quest.map && (
-						<span className="truncate @min-[850px]:hidden">{getQuestMapGroup(quest.map).name}</span>
+						<span className={cn("truncate", !singleLine && "@min-[850px]:hidden")}>
+							{getQuestMapGroup(quest.map).name}
+						</span>
 					)}
 					{(quest.minPlayerLevel ?? 0) > 0 && <span className="shrink-0">Lv {quest.minPlayerLevel}</span>}
 					{("objectives" in quest
@@ -459,7 +503,7 @@ export const QuestListItem = memo(function QuestListItem({
 				<div
 					className={cn(
 						"min-w-0 items-center gap-2 font-medium text-subtle-foreground",
-						compact ? "hidden text-[11px] @min-[850px]:flex" : "mt-1 flex text-[10px]",
+						singleLine ? "hidden" : compact ? "hidden text-[11px] @min-[850px]:flex" : "mt-1 flex text-[10px]",
 					)}
 				>
 					{quest.map && (
@@ -485,7 +529,7 @@ export const QuestListItem = memo(function QuestListItem({
 						{itemLine && <div className="mt-1.5">{itemLine}</div>}
 					</div>
 				)}
-				{compact && (
+				{compact && !singleLine && (
 					<span
 						className="hidden truncate pr-3 text-xs text-subtle-foreground @min-[850px]:block"
 						title={itemLine ? undefined : objective}

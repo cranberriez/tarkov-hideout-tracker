@@ -11,5 +11,10 @@ export function useQuestGroupCollapse() {
 		});
 	}, []);
 
-	return { collapsedGroupIds, toggleGroup };
+	return {
+		collapsedGroupIds,
+		toggleGroup,
+		collapseAll: (ids: string[]) => setCollapsedGroupIds(new Set(ids)),
+		expandAll: () => setCollapsedGroupIds(new Set()),
+	};
 }

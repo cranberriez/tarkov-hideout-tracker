@@ -300,7 +300,7 @@ export function getQuestWorkspaceStatus(
 		if (!compareTraderTierCompletionCount(completedCount, gate)) {
 			reasons.push({
 				kind: "task-count",
-				label: `Complete ${gate.requiredCount} ${gate.trader} LL${gate.tier} tasks (${completedCount}/${gate.requiredCount})`,
+				label: `Complete ${gate.requiredCount} ${gate.trader} LL${gate.tier} ${gate.requiredCount === 1 ? "task" : "tasks"} (${completedCount}/${gate.requiredCount})`,
 				currentValue: completedCount,
 				requiredValue: gate.requiredCount,
 				groupKey: gate.variableId,
@@ -321,7 +321,7 @@ export function getQuestWorkspaceStatus(
 			label:
 				missingPrerequisiteIds.size === 1
 					? `Requires ${firstMissingName}`
-					: `${missingPrerequisiteIds.size} prerequisite quests remaining`,
+					: `Requires ${firstMissingName} and ${missingPrerequisiteIds.size - 1} more`,
 			currentValue: 0,
 			requiredValue: missingPrerequisiteIds.size,
 		});

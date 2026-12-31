@@ -70,11 +70,13 @@ export function selectWorkspaceQuests(
 			if (options.showPinnedOnly && !options.pinnedQuests?.[quest.id]) return false;
 			if (!options.showHiddenQuests && options.hiddenQuests[quest.id]) return false;
 			if (options.selectedTraderIds.size > 0 && !options.selectedTraderIds.has(quest.trader.id)) return false;
-			if (options.filterByTraderRequirements && !questMatchesTraderRequirementProfile(quest, profile)) return false;
+			const status = statusByQuestId.get(quest.id);
+			const showAllLocked = status?.status === "locked" && options.lockedFilters.showAll;
+			if (!showAllLocked && options.filterByTraderRequirements && !questMatchesTraderRequirementProfile(quest, profile))
+				return false;
 			if (options.selectedMapKeys.size > 0 && !questMatchesSelectedMapGroups(quest, options.selectedMapKeys))
 				return false;
 
-			const status = statusByQuestId.get(quest.id);
 			if (
 				status &&
 				!options.selectedStatuses.has(status.status) &&

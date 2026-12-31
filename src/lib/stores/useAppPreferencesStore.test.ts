@@ -21,14 +21,35 @@ test("older preferences default to split quests and retain both layout choices",
 		},
 	});
 	const { useAppPreferencesStore: store } = await import("./useAppPreferencesStore");
+	const { questList } = store.getState();
+	assert.equal(questList.density, "standard");
 	assert.equal(store.getState().questSplitView, true);
 	for (const questSplitView of [false, true]) {
 		store.getState().setQuestSplitView(questSplitView);
-		assert.deepEqual(JSON.parse(stored), { version: 1, state: { ...existing, questSplitView } });
+		assert.deepEqual(JSON.parse(stored), { version: 1, state: { ...existing, questSplitView, questList } });
 		const saved = stored;
 		store.getState().setQuestSplitView(!questSplitView);
 		stored = saved;
 		await store.persist.rehydrate();
 		assert.equal(store.getState().questSplitView, questSplitView);
 	}
+	const settings = {
+		...questList,
+		density: "compact" as const,
+		essential: "only" as const,
+		groupByTrader: false,
+		sidebarLabels: true,
+	};
+	store.getState().setQuestList(settings);
+	const saved = stored;
+	store.getState().setQuestList(questList);
+	stored = saved;
+	await store.persist.rehydrate();
+	assert.deepEqual(store.getState().questList, settings);
+	stored = JSON.stringify({
+		version: 1,
+		state: { ...existing, questList: { essential: "bad", density: 3, groupByMap: "yes" } },
+	});
+	await store.persist.rehydrate();
+	assert.deepEqual(store.getState().questList, questList);
 });

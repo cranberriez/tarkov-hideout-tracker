@@ -1,8 +1,9 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useState, useRef, type KeyboardEvent } from "react";
+import { useEffect, useRef, type KeyboardEvent } from "react";
 import { QuestFilterSelectionPane, QuestFilterBar, QuestTraderBar } from "./QuestFilterBar";
+import { useAppPreferencesStore } from "@/lib/stores/useAppPreferencesStore";
 import { Tooltip } from "@/components/ui/floating-preview";
 import { QuestListPane } from "./QuestListPane";
 import { useQuestWorkspace } from "./QuestWorkspaceContext";
@@ -31,7 +32,8 @@ function browseRows(event: KeyboardEvent<HTMLDivElement>) {
 /** Browser-rendered list and controls; the persistent workspace owns their state. */
 export function QuestListSurface() {
 	const { selectedQuestId, listMode, openFilter, setOpenFilter, mode } = useQuestWorkspace();
-	const [labels, setLabels] = useState(false);
+	const labels = useAppPreferencesStore((s) => s.questList.sidebarLabels);
+	const setQuestList = useAppPreferencesStore((s) => s.setQuestList);
 	const expanded = labels && !selectedQuestId && mode === "details";
 	const initialQuestId = useRef(selectedQuestId);
 	useEffect(() => {
@@ -69,7 +71,7 @@ export function QuestListSurface() {
 									className="flex h-10 shrink-0 items-center justify-center gap-2 border-t border-highlight/10 text-xs text-muted-foreground hover:bg-highlight/5 hover:text-brand"
 									aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"}
 									aria-expanded={expanded}
-									onClick={() => setLabels(!labels)}
+									onClick={() => setQuestList({ sidebarLabels: !labels })}
 								>
 									{expanded ? (
 										<>

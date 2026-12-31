@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { FullQuest } from "@/types/quests";
-import { buildQuestListModel, buildSortedQuestListModel } from "./quest-list-model";
+import { filterEssentialQuests, buildQuestListModel, buildSortedQuestListModel } from "./quest-list-model";
 import type { QuestWorkspaceStatusInfo } from "./quest-workspace-utils";
 
 const prapor = { id: "prapor", name: "Prapor", normalizedName: "prapor" };
@@ -69,6 +69,7 @@ test("builds stable trader and nested loyalty descriptors containing quest IDs",
 			id: "trader:prapor",
 			label: "Prapor",
 			count: 2,
+			progress: { completed: 0, total: 2 },
 			image: undefined,
 			entries: [
 				{
@@ -96,6 +97,7 @@ test("builds stable trader and nested loyalty descriptors containing quest IDs",
 			id: "trader:therapist",
 			label: "Therapist",
 			count: 1,
+			progress: { completed: 0, total: 1 },
 			image: undefined,
 			entries: [
 				{
@@ -192,4 +194,26 @@ test("map groups nest trader and loyalty groups while preserving unique quest ro
 	assert.ok(
 		first.kind === "group" && first.entries[0].kind === "group" && first.entries[0].label === "Loyalty level 1",
 	);
+});
+
+test("Essential visibility includes trader overrides and progress uses the full trader catalog", () => {
+	const essential = makeQuest("639872fe8871e1272b10ccf6", prapor);
+	const regular = makeQuest("other", prapor);
+	const all = [essential, regular];
+	assert.deepEqual(filterEssentialQuests(all, "only"), [essential]);
+	assert.deepEqual(filterEssentialQuests(all, "hide"), [regular]);
+	assert.equal(filterEssentialQuests(all, "all"), all);
+	const model = buildQuestListModel({
+		quests: [essential],
+		allQuests: all,
+		groupByTrader: true,
+		groupByLoyaltyLevel: false,
+		statusByQuestId: new Map([
+			[regular.id, status("completed")],
+			[essential.id, status("locked")],
+		]),
+	});
+	const entry = model.entries[0];
+	assert.ok(entry.kind === "group");
+	assert.deepEqual(entry.progress, { completed: 1, total: 2 });
 });

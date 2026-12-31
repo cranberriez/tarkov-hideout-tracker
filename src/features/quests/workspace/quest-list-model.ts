@@ -15,6 +15,7 @@ export interface QuestListGroup {
 	label: string;
 	count: number;
 	image?: string | null;
+	progress?: { completed: number; total: number };
 	nested?: boolean;
 	loyaltyLevel?: number;
 	entries: QuestListEntry[];
@@ -55,6 +56,10 @@ export interface BuildSortedQuestListModelOptions extends BuildQuestListModelOpt
 	unlockImpactById?: ReadonlyMap<string, number>;
 }
 
+export function filterEssentialQuests(quests: QuestWorkspaceQuest[], visibility: "all" | "hide" | "only") {
+	return visibility === "all" ? quests : quests.filter((q) => isEssentialQuest(q.id) === (visibility === "only"));
+}
+
 export function buildSortedQuestListModel({
 	quests,
 	allQuests,
@@ -84,6 +89,16 @@ export function buildQuestListModel({
 	groupByTrader,
 	groupByLoyaltyLevel,
 }: BuildQuestListModelOptions): QuestListModel {
+	const progressByTrader = new Map<string, { completed: number; total: number }>();
+	if (groupByTrader)
+		for (const q of allQuests) {
+			const status = statusByQuestId.get(q.id);
+			if (q.removed || status?.reasons.some((r) => r.kind === "faction" && q.factionName !== "Any")) continue;
+			const progress = progressByTrader.get(q.trader.id) ?? { completed: 0, total: 0 };
+			progress.total++;
+			if (status?.status === "completed") progress.completed++;
+			progressByTrader.set(q.trader.id, progress);
+		}
 	const essentialSeries = buildEssentialQuestSeries(allQuests.filter((quest) => isEssentialQuest(quest.id)));
 	const essentialSeriesByQuestId = new Map<string, (typeof essentialSeries)[number]>();
 	for (const series of essentialSeries) {
@@ -189,6 +204,7 @@ export function buildQuestListModel({
 					id,
 					label: trader.name,
 					count: traderQuests.length,
+					progress: progressByTrader.get(traderId),
 					image: trader.image4xLink ?? trader.imageLink,
 					entries: groupByLoyaltyLevel
 						? buildLoyaltyGroups(traderQuests, id)

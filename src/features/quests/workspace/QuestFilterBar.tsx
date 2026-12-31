@@ -483,8 +483,8 @@ export function QuestFilterSelectionPane({ section }: { section: Exclude<QuestFi
 								<FilterSwitchRow
 									checked={lockedFilters.showAll}
 									onCheckedChange={(checked) => setLockedFilters({ showAll: checked })}
-									label="Show ALL Locked Tasks"
-									description="Override the reason filters and include every locked quest"
+									label="Show all locked tasks"
+									description="Include locked quests regardless of lock reason, loyalty or reputation"
 									emphasized
 								/>
 								<fieldset
@@ -580,7 +580,7 @@ export function QuestFilterSelectionPane({ section }: { section: Exclude<QuestFi
 							checked={filterByTraderRequirements}
 							onCheckedChange={setFilterByTraderRequirements}
 							label="Filter quests by reputation requirement"
-							description="Use your trader loyalty levels and Fence reputation"
+							description="Use trader loyalty and Fence reputation unless Show all locked tasks is on for locked quests"
 						/>
 
 						<FilterGroupTitle>Grouping</FilterGroupTitle>

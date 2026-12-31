@@ -25,6 +25,7 @@ import {
 } from "../quest-routes";
 import { useShallow } from "zustand/react/shallow";
 import type { QuestWorkspaceQuest } from "@/types/quests";
+import { useAppPreferencesStore } from "@/lib/stores/useAppPreferencesStore";
 import { visibleForSeason } from "./quest-hub";
 import { GAME_MODE_CONFIG } from "@/lib/game-mode";
 import type { QuestDataIndex } from "../quest-data-index";
@@ -198,9 +199,8 @@ export function QuestWorkspaceProvider({
 	const [searchQuery, setSearchQuery] = useState("");
 	const [mode, setMode] = useState<QuestWorkspaceMode>("details");
 	const [listMode, setListMode] = useState<QuestListMode>("quests");
-	const [groupByMap, setGroupByMap] = useState(false);
-	const [groupByTrader, setGroupByTrader] = useState(true);
-	const [groupByLoyaltyLevel, setGroupByLoyaltyLevel] = useState(true);
+	const { groupByMap, groupByTrader, groupByLoyaltyLevel } = useAppPreferencesStore((s) => s.questList);
+	const setQuestList = useAppPreferencesStore((s) => s.setQuestList);
 	const [retainedCompletedQuestIds, setRetainedCompletedQuestIds] = useState<Set<string>>(() => new Set());
 	const [highlightedQuestId, setHighlightedQuestId] = useState<string | null>(null);
 	const [visualizerLineId, setVisualizerLineId] = useState<string | null>(null);
@@ -473,7 +473,7 @@ export function QuestWorkspaceProvider({
 				pinnedQuests: store.pinnedQuests,
 				showPinnedOnly: store.showPinnedOnly,
 				groupByMap,
-				setGroupByMap,
+				setGroupByMap: (groupByMap: boolean) => setQuestList({ groupByMap }),
 				groupByTrader,
 				groupByLoyaltyLevel,
 				sortMode: store.sortMode,
@@ -527,13 +527,13 @@ export function QuestWorkspaceProvider({
 					clearRetainedCompletedQuests();
 					store.setShowHiddenQuests(enabled);
 				},
-				setGroupByTrader,
+				setGroupByTrader: (groupByTrader: boolean) => setQuestList({ groupByTrader }),
 				setShowPinnedOnly: (enabled) => {
 					store.setShowPinnedOnly(enabled);
 					setListMode("quests");
 					setOpenFilter(null);
 				},
-				setGroupByLoyaltyLevel,
+				setGroupByLoyaltyLevel: (groupByLoyaltyLevel: boolean) => setQuestList({ groupByLoyaltyLevel }),
 				setSortMode: store.setSortMode,
 				setOpenFilter,
 				setSearchQuery: (query) => {

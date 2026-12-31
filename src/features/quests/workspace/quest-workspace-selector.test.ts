@@ -170,3 +170,37 @@ test("reuses one completion snapshot for gate reasons and active prerequisites o
 	assert.equal(switched.statusByQuestId.get("child")?.status, "locked");
 	assert.equal(switched.statusByQuestId.get("next")?.reasons[0].currentValue, 0);
 });
+
+test("show all locked tasks includes Gunsmith Master even with the trader filter on", () => {
+	const q = makeQuest("639872fe8871e1272b10ccf6", "Gunsmith Master - Part 1");
+	q.minPlayerLevel = 40;
+	q.traderRequirements = [{ id: "mechanic-4", trader, requirementType: "loyaltyLevel", compareMethod: ">=", value: 4 }];
+	const opts: QuestWorkspaceSelectionOptions = {
+		selectedTraderIds: new Set(),
+		filterByTraderRequirements: true,
+		selectedMapKeys: new Set(),
+		selectedStatuses: new Set(["locked"]),
+		lockedFilters: { ...lockedFilters, showAll: true },
+		selectedObjectiveCategories: new Set(),
+		hiddenQuests: {},
+		showHiddenQuests: false,
+		retainedCompletedQuestIds: new Set(),
+		searchQuery: "",
+	};
+	const select = (options: QuestWorkspaceSelectionOptions) =>
+		selectWorkspaceQuests([q], new Map([[q.id, q]]), { ...profile, playerLevel: 1 }, options);
+	assert.deepEqual(select(opts).filteredQuestIds, [q.id]);
+	assert.deepEqual(
+		select(opts)
+			.statusByQuestId.get(q.id)
+			?.reasons.map((r) => r.kind),
+		["level", "loyalty"],
+	);
+	assert.deepEqual(
+		select({ ...opts, lockedFilters: { ...lockedFilters, showPlayerLevel: true, playerLevelUpcomingOnly: false } })
+			.filteredQuestIds,
+		[],
+	);
+	assert.deepEqual(select({ ...opts, selectedStatuses: new Set(["active"]) }).filteredQuestIds, []);
+	assert.deepEqual(select({ ...opts, hiddenQuests: { [q.id]: true } }).filteredQuestIds, []);
+});
