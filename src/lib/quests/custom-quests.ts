@@ -1,6 +1,6 @@
 import type { TarkovDataMode } from "@/types/common";
 import type { MapPoint3D } from "@/types/maps";
-import type { FullQuest, FullQuestObjective, QuestMap, QuestPrerequisite } from "@/types/quests";
+import type { FullQuest, QuestIdentity, FullQuestObjective, QuestMap, QuestPrerequisite } from "@/types/quests";
 import customQuestData from "../data/custom-quests.json";
 
 /**
@@ -186,8 +186,18 @@ function expandRequirements(def: CustomQuestDef, names: Map<string, string>) {
 export function applyCustomQuests(
 	quests: FullQuest[],
 	mode: TarkovDataMode,
+	manifest?: CustomQuestManifest,
+): FullQuest[];
+export function applyCustomQuests(
+	quests: QuestIdentity[],
+	mode: TarkovDataMode,
+	manifest?: CustomQuestManifest,
+): QuestIdentity[];
+export function applyCustomQuests(
+	quests: QuestIdentity[],
+	mode: TarkovDataMode,
 	manifest: CustomQuestManifest = CUSTOM_QUEST_MANIFEST,
-): FullQuest[] {
+): QuestIdentity[] {
 	const defs = manifest.quests.filter((def) => !def.modes || def.modes.includes(mode));
 	// An empty provider set means the read failed or is partial; never publish custom data alone.
 	if (defs.length === 0 || quests.length === 0) return quests;
@@ -205,7 +215,7 @@ export function applyCustomQuests(
 	for (const def of manifest.quests) names.set(def.id, names.get(def.id) ?? def.name);
 	for (const def of applicable) names.set(def.id, def.name);
 
-	const patches = new Map<string, FullQuest>();
+	const patches = new Map<string, QuestIdentity>();
 	const additions: FullQuest[] = [];
 	for (const def of applicable) {
 		const requirements = expandRequirements(def, names);

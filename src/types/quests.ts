@@ -277,6 +277,8 @@ export interface QuestItemNeed {
 	firCount: number;
 }
 
+export type QuestIdentity = Pick<FullQuest, "id" | "name" | "normalizedName" | "trader" | "lightkeeperRequired">;
+
 /** References the shared search text by character range, without repeating descriptions. */
 export interface RaidObjective {
 	id: string;
