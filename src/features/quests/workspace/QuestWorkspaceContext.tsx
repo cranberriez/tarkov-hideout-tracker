@@ -72,7 +72,6 @@ interface QuestWorkspaceContextValue {
 	objectiveCategories: QuestObjectiveCategory[];
 	statusByQuestId: Map<string, QuestWorkspaceStatusInfo>;
 	branchLines: QuestBranchLine[];
-	branchLineByQuestId: Map<string, QuestBranchLine>;
 	branchLinesByQuestId: Map<string, QuestBranchLine[]>;
 	selectedQuestId: string | null;
 	/** The quest the routed page segment rendered on the server; may differ after in-place selection. */
@@ -140,7 +139,6 @@ type QuestRowData = Pick<
 	| "questsById"
 	| "statusByQuestId"
 	| "upcomingLockedQuestIds"
-	| "branchLineByQuestId"
 	| "questHref"
 	| "markInternalSelection"
 	| "retainQuestAfterCompletion"
@@ -306,15 +304,6 @@ export function QuestWorkspaceProvider({
 	const traders = questDataIndex.traders;
 	const objectiveCategories = useMemo(() => getAvailableObjectiveCategories(quests), [quests]);
 	const branchLines = useMemo(() => buildQuestBranchLines(quests), [quests]);
-	const branchLineByQuestId = useMemo(() => {
-		const result = new Map<string, QuestBranchLine>();
-		for (const line of branchLines) {
-			for (const node of line.nodes) {
-				if (!result.has(node.quest.id)) result.set(node.quest.id, line);
-			}
-		}
-		return result;
-	}, [branchLines]);
 	const branchLinesByQuestId = useMemo(() => {
 		const result = new Map<string, QuestBranchLine[]>();
 		for (const line of branchLines) {
@@ -409,7 +398,6 @@ export function QuestWorkspaceProvider({
 			questsById,
 			statusByQuestId,
 			upcomingLockedQuestIds,
-			branchLineByQuestId,
 			questHref,
 			markInternalSelection,
 			retainQuestAfterCompletion,
@@ -420,7 +408,6 @@ export function QuestWorkspaceProvider({
 			questsById,
 			statusByQuestId,
 			upcomingLockedQuestIds,
-			branchLineByQuestId,
 			questHref,
 			markInternalSelection,
 			retainQuestAfterCompletion,
@@ -481,7 +468,6 @@ export function QuestWorkspaceProvider({
 				objectiveCategories,
 				statusByQuestId,
 				branchLines,
-				branchLineByQuestId,
 				branchLinesByQuestId,
 				selectedQuestId,
 				routedQuestId,

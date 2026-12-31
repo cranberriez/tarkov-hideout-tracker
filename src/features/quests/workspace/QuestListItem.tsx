@@ -7,7 +7,6 @@ import {
 	Crown,
 	Eye,
 	EyeOff,
-	GitBranch,
 	KeyRound,
 	Lock,
 	MapPin,
@@ -199,7 +198,6 @@ export const QuestListItem = memo(function QuestListItem({
 		questsById,
 		statusByQuestId,
 		upcomingLockedQuestIds,
-		branchLineByQuestId,
 		retainQuestAfterCompletion,
 	} = useQuestRowData();
 	const quest = questsById.get(questId)!;
@@ -208,7 +206,6 @@ export const QuestListItem = memo(function QuestListItem({
 			? quest.objectives.some((o) => o.locations?.some((location) => location.position))
 			: quest.hasMappedLocation;
 	const status = statusByQuestId.get(questId)!;
-	const branchLine = branchLineByQuestId.get(questId);
 	const pinned = useUserStore((state) => !!state.pinnedQuests[questId]);
 	const hidden = useUserStore((state) => !!state.ignoredQuests[questId]);
 	const togglePinnedQuest = useUserStore((state) => state.togglePinnedQuest);
@@ -300,8 +297,8 @@ export const QuestListItem = memo(function QuestListItem({
 					compact
 						? singleLine
 							? "flex items-center gap-2 min-w-0"
-							: "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-y-0.5 @min-[850px]:grid-cols-[clamp(180px,23cqw,320px)_130px_165px_minmax(0,1fr)_146px]"
-						: "min-w-0 px-3 py-2.5 @min-[750px]:grid @min-[750px]:grid-cols-[clamp(190px,26cqw,340px)_minmax(0,1fr)_146px] @min-[750px]:gap-x-4"
+							: "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-y-0.5 @min-[850px]:grid-cols-[clamp(180px,23cqw,320px)_130px_165px_minmax(0,1fr)_auto]"
+						: "min-w-0 px-3 py-2.5 @min-[750px]:grid @min-[750px]:grid-cols-[clamp(190px,26cqw,340px)_minmax(0,1fr)_auto] @min-[750px]:gap-x-4"
 				}
 			>
 				<div className={compact ? "contents" : "flex min-w-0 items-start gap-2 @min-[750px]:contents"}>
@@ -365,16 +362,7 @@ export const QuestListItem = memo(function QuestListItem({
 							>
 								<Pin size={14} className={pinned ? "fill-current" : ""} />
 							</button>
-							<div className="flex shrink-0 items-center justify-end gap-0.5 lg:w-[88px]">
-								{branchLine && (
-									<span
-										className="flex h-7 w-7 shrink-0 items-center justify-center text-brand/70"
-										aria-label={`Part of ${branchLine.name}`}
-										title={`Part of ${branchLine.name}`}
-									>
-										<GitBranch size={14} />
-									</span>
-								)}
+							<div className="flex shrink-0 items-center justify-end gap-0.5 lg:w-[58px]">
 								{mapped && mapRowKey && onToggleMap && (
 									<button
 										type="button"
