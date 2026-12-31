@@ -88,7 +88,7 @@ export function buildQuestTraderBoard({
 			for (const questId of seriesQuestIds) sectionQuestIds.delete(questId);
 		}
 		if (sectionQuestIds.size > 0) {
-			groups.push({ id: `${sectionId}:ungrouped`, title: null, questIds: byStatus([...sectionQuestIds]) });
+			groups.unshift({ id: `${sectionId}:ungrouped`, title: null, questIds: byStatus([...sectionQuestIds]) });
 		}
 		return groups;
 	};

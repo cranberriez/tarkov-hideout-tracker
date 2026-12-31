@@ -122,7 +122,7 @@ export function buildQuestListModel({
 			questsBySeriesId.set(series.id, [...(questsBySeriesId.get(series.id) ?? []), quest]);
 		}
 
-		const entries: QuestListEntry[] = [];
+		const entries: QuestListEntry[] = ungroupedQuests.map(toQuestEntry);
 		for (const series of essentialSeries) {
 			const visibleSeriesQuests = questsBySeriesId.get(series.id);
 			if (!visibleSeriesQuests) continue;
@@ -137,7 +137,6 @@ export function buildQuestListModel({
 				activeQuestIds: questIds.filter((questId) => statusByQuestId.get(questId)?.status === "active"),
 			});
 		}
-		entries.push(...ungroupedQuests.map(toQuestEntry));
 
 		return {
 			kind: "essential-category",

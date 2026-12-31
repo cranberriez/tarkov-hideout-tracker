@@ -115,11 +115,12 @@ test("builds stable trader and nested loyalty descriptors containing quest IDs",
 });
 
 test("essential series descriptors retain manifest order and isolate active quests for condensation", () => {
+	const standalone = makeQuest("6752f6d83038f7df520c83e8", prapor);
 	const first = makeQuest("666314b4d7f171c4c20226c3", prapor);
 	const second = makeQuest("666314b0acf8442f8b0531a1", prapor, { prerequisiteId: first.id });
 	const model = buildQuestListModel({
-		quests: [second, first],
-		allQuests: [second, first],
+		quests: [second, first, standalone],
+		allQuests: [second, first, standalone],
 		statusByQuestId: new Map([
 			[first.id, status("completed")],
 			[second.id, status("active")],
@@ -132,8 +133,9 @@ test("essential series descriptors retain manifest order and isolate active ques
 		{
 			kind: "essential-category",
 			id: "all:essential",
-			count: 2,
+			count: 3,
 			entries: [
+				{ kind: "quest", questId: standalone.id },
 				{
 					kind: "essential-series",
 					id: "all:essential-series:the-good-times",

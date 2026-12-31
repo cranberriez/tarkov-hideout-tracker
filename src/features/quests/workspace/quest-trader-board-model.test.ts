@@ -122,10 +122,12 @@ test("orders Essential series quests by chain position rather than status", () =
 		makeQuest("custom-ttl-someone-called", mechanic),
 		makeQuest("custom-ttl-false-call", mechanic),
 		makeQuest("custom-ttl-trust-but-verify", mechanic),
+		makeQuest("6752f6d83038f7df520c83e8", mechanic),
 	];
 	const board = buildQuestTraderBoard({
 		quests,
 		statusByQuestId: new Map([
+			["6752f6d83038f7df520c83e8", status("active")],
 			["custom-ttl-trust-but-verify", status("completed")],
 			["custom-ttl-false-call", status("active")],
 			["custom-ttl-someone-called", status("locked", [{ kind: "quest", label: "False Call" }])],
@@ -140,7 +142,10 @@ test("orders Essential series quests by chain position rather than status", () =
 		[
 			[
 				"essential",
-				[["To the Light", ["custom-ttl-trust-but-verify", "custom-ttl-false-call", "custom-ttl-someone-called"]]],
+				[
+					[null, ["6752f6d83038f7df520c83e8"]],
+					["To the Light", ["custom-ttl-trust-but-verify", "custom-ttl-false-call", "custom-ttl-someone-called"]],
+				],
 			],
 		],
 	);

@@ -32,11 +32,11 @@ export function QuestGroupHeader({
 			className={cn(
 				"flex w-full cursor-pointer items-center gap-2.5 border-b border-highlight/10 px-3 text-left font-semibold transition-colors",
 				series
-					? "h-7 pl-10 text-xs text-muted-foreground hover:bg-highlight/5"
+					? "h-7 text-xs text-muted-foreground hover:bg-highlight/5"
 					: progress
 						? "h-11 border-t bg-[var(--surface-raised)] text-sm text-foreground hover:bg-highlight/10"
 						: nested
-							? "h-7 bg-highlight/[0.025] pl-6 text-[11px] text-muted-foreground hover:bg-highlight/[0.06]"
+							? "h-7 bg-highlight/[0.025] text-[11px] text-muted-foreground hover:bg-highlight/[0.06]"
 							: "h-9 border-t bg-[var(--surface-raised)] text-[13px] text-foreground hover:bg-highlight/10",
 			)}
 		>

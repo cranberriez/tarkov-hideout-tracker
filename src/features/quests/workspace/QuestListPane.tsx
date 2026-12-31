@@ -203,10 +203,14 @@ export function QuestListPane() {
 							type="button"
 							aria-label="Quest list options"
 							title="Quest list options"
-							className="flex h-7 shrink-0 items-center gap-1 rounded px-1.5 hover:bg-highlight/5 hover:text-foreground"
+							className="relative flex size-7 shrink-0 items-center justify-center rounded hover:bg-highlight/5 hover:text-foreground"
 						>
 							{essential !== "all" && (
-								<Star size={13} className={essential === "only" ? "fill-current text-warning" : "text-warning"} />
+								<Star
+									size={10}
+									aria-hidden
+									className={`pointer-events-none absolute -top-px left-1/2 -translate-x-1/2 text-warning ${essential === "only" ? "fill-current" : ""}`}
+								/>
 							)}
 							<Ellipsis size={16} />
 						</button>
