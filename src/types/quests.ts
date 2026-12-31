@@ -277,6 +277,19 @@ export interface QuestItemNeed {
 	firCount: number;
 }
 
+/** References the shared search text by character range, without repeating descriptions. */
+export interface RaidObjective {
+	id: string;
+	type: string;
+	start: number;
+	length: number;
+	maps?: string[];
+	count?: number;
+	optional?: boolean;
+	itemId?: string;
+	fir?: boolean;
+}
+
 /** List/progression metadata. Full objectives and rewards are fetched by quest ID on demand. */
 export interface QuestSummary extends Omit<
 	FullQuest,
@@ -290,6 +303,7 @@ export interface QuestSummary extends Omit<
 	objectiveTypes: string[];
 	objectiveCount: number;
 	objectiveSearchText: string;
+	raidObjectives?: RaidObjective[];
 	itemPreview?: string;
 	itemNeeds?: QuestItemNeed[];
 	hasMappedLocation?: boolean;

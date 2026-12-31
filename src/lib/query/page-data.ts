@@ -99,7 +99,7 @@ export function itemChecklistPageQueryOptions(mode: TarkovJsonGameMode) {
 }
 
 export function questWorkspacePageQueryOptions(mode: TarkovJsonGameMode, devQuery: string | null = null) {
-	const format = "index-v7";
+	const format = "index-v8";
 	const params = new URLSearchParams({ mode, format });
 	if (devQuery) params.set("q", devQuery);
 	return pageQueryOptions<QuestWorkspaceIndexData>(

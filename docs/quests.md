@@ -14,7 +14,7 @@ They do not enter standard inventory or item demand.
 [getQuestWorkspaceIndex](../src/server/queries/getQuestWorkspaceIndex.ts) loads a
 metadata-only database projection and prepares mode-specific quest summaries.
 It includes identity, progression gates, prerequisite/failure relationships, and
-derived map/category/key flags plus objective search text. It excludes full
+derived map/category/key flags plus objective search text. [Raid objectives](../src/lib/quests/quest-summary.ts) reference this text by character range and preserve objective IDs, map keys, counts and single-item references so the planner can skip checked objectives without detail reads. It excludes full
 objectives, item lists, rewards, and geometry, and performs no item or price reads.
 The summary type cannot be passed as a full detail record. The
 [quests layout](<../src/app/(data)/[mode]/quests/layout.tsx>) mounts a client query for that mode-keyed index once per segment; the index is not serialized into route HTML. Parent layouts still load nothing. See [data layer](data-layer.md) for

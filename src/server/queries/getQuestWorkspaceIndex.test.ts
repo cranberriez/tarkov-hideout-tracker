@@ -111,6 +111,8 @@ test("workspace index uses metadata source without item, price or full quest rea
 		assert.equal("finishItemRewards" in summary, false);
 		assert.equal("items" in data, false);
 		assert.equal(summary.objectiveSearchText, "Find this location");
+		assert.deepEqual(summary.raidObjectives?.[0]?.maps, ["map"]);
+		assert.equal(summary.raidObjectives?.[0]?.id, "obj");
 		assert.equal(summary.objectiveCount, 1);
 		assert.equal(summary.hasMappedLocation, true);
 		assert.equal("locations" in summary, false);

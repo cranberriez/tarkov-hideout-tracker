@@ -10,7 +10,6 @@ import { QuestFilterSummary } from "./QuestFilterBar";
 import {
 	ChevronDown,
 	Layers,
-	List,
 	Rows3,
 	PanelsTopLeft,
 	Ellipsis,
@@ -176,8 +175,7 @@ export function QuestListPane() {
 				>
 					{(
 						[
-							["compact", "Compact", List],
-							["standard", "Standard", Rows3],
+							["standard", "Auto · compact in split view", Rows3],
 							["expanded", "Expanded", PanelsTopLeft],
 						] as const
 					).map(([value, label, Icon]) => (
@@ -187,7 +185,7 @@ export function QuestListPane() {
 									{...props}
 									type="button"
 									aria-label={label}
-									aria-pressed={density === value}
+									aria-pressed={value === "standard" ? density !== "expanded" : density === value}
 									onClick={() => setQuestList({ density: value })}
 									className="flex size-6 items-center justify-center rounded text-muted-foreground hover:text-foreground aria-pressed:bg-brand/15 aria-pressed:text-brand @min-[460px]:size-7"
 								>
@@ -241,7 +239,7 @@ export function QuestListPane() {
 			</div>
 			<div className="min-h-0 flex-1 overflow-y-auto scroll-smooth bg-[var(--background)]">
 				<GroupedQuestRows
-					density={density}
+					density={density === "expanded" ? "expanded" : selectedQuestId ? "compact" : "standard"}
 					groupedTrader={showTraderGroups}
 					groupedLoyalty={groupByLoyaltyLevel}
 					model={model}

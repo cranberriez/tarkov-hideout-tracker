@@ -8,7 +8,7 @@ account for existing users' data.
 
 ## Persistent owners
 
-[Quest guide checks](../src/features/quests/workspace/QuestGuide.tsx) and direct map access flags are browser notes under `tarkov-guide-v1:`, scoped by mode, season and line. They stay outside character backups and resets. A catalog match can surface a note for review but never grants completion.
+[Quest guide checks](../src/features/quests/workspace/QuestGuide.tsx) are browser notes under `tarkov-guide-v1:`, scoped by mode, season and line. [Raid map access](../src/features/quests/workspace/QuestMapAccess.tsx) stores inaccessible maps separately under `tarkov-raid-access-v1:` by mode and season. Old direct-entry notes cannot establish whether transit is possible. They stay outside character backups and resets. A catalog match can surface a note for review but never grants completion.
 
 The optional [quest log folder](../src/features/quests/import/log-folder-picker.ts) is a device-wide
 read handle in IndexedDB `tarkov-quest-logs`, store `folders`, key `logs`. It is excluded from profile

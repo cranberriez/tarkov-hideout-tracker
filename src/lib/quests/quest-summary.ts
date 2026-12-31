@@ -1,4 +1,4 @@
-import type { FullQuest, QuestItemNeed, QuestSummary } from "@/types/quests";
+import type { FullQuest, QuestItemNeed, QuestSummary, RaidObjective } from "@/types/quests";
 
 /** A find and its hand-in describe the same stock. Separate deliveries and placements consume stock. */
 export function questItemNeeds(objectives: FullQuest["objectives"]): QuestItemNeed[] | undefined {
@@ -56,6 +56,28 @@ export function questItemPreview(objectives: FullQuest["objectives"]): string | 
 	return [...items].join(" · ") || undefined;
 }
 
+export function raidObjectives(objectives: FullQuest["objectives"]): RaidObjective[] {
+	let start = 0;
+	return objectives.map((o) => {
+		const length = o.description.length;
+		const maps = [...new Set((o.maps ?? []).map((m) => m.normalizedName))];
+		const need = o.type === "findItem" || o.type === "giveItem" ? questItemNeeds([o])?.[0] : undefined;
+		const row = {
+			id: o.id,
+			type: o.type,
+			start,
+			length,
+			maps: maps.length ? maps : undefined,
+			count: o.count,
+			optional: o.optional || undefined,
+			itemId: need?.itemId,
+			fir: need?.firCount ? true : undefined,
+		};
+		start += length + 1;
+		return row;
+	});
+}
+
 export function toQuestSummary(quest: FullQuest): QuestSummary {
 	const maps = new Map(
 		quest.objectives.flatMap((objective) => (objective.maps ?? []).map((map) => [JSON.stringify(map), map] as const)),
@@ -88,6 +110,7 @@ export function toQuestSummary(quest: FullQuest): QuestSummary {
 					("hasMappedLocation" in o && o.hasMappedLocation === true) ||
 					o.locations?.some((location) => !!location.position),
 			) || undefined,
+		raidObjectives: raidObjectives(quest.objectives),
 		objectiveSearchText: quest.objectives.map((objective) => objective.description).join(" "),
 		objectiveMaps: [...maps.values()],
 		hasRequiredKeys: quest.objectives.some((objective) => !!objective.requiredKeyIds?.length),
