@@ -11,6 +11,7 @@ import { QuestLink } from "@/components/entities/quest-link";
 import { useUserStoreHydrated } from "@/lib/query/game-data";
 import { hasDisplayQuestLevel } from "@/lib/quests/quest-display";
 import type { ItemSummary } from "@/types/items";
+import { ItemDetailSection } from "./ItemDetailSection";
 import { ItemDetailItemChip } from "./ItemDetailItemChip";
 import { itemImageUrl } from "@/lib/utils/item-images";
 
@@ -33,7 +34,7 @@ export function ItemDetailQuestRequirements({
 	itemDetailsById,
 	completedQuests,
 }: ItemDetailQuestRequirementsProps) {
-	const requiredQuestCount = (questItemState?.relatedQuestCount ?? 0) + anyOfGroups.length;
+	const requiredQuestCount = (questItemState?.relatedQuests.length ?? 0) + anyOfGroups.length;
 	const totalQuests = requiredQuestCount + questRewards.length;
 	if (totalQuests === 0) return null;
 
@@ -45,13 +46,10 @@ export function ItemDetailQuestRequirements({
 	);
 
 	return (
-		<div>
+		<div className="space-y-4">
 			{requiredQuestCount > 0 && (
-				<section>
-					<div className="bg-border-color px-3 py-2 text-xs font-semibold text-foreground">
-						Required for quests
-					</div>
-					<div className="divide-y divide-border-color">
+				<ItemDetailSection title="Required for quests">
+					<div className="space-y-1.5">
 						{relatedQuests.map((quest) => (
 							<QuestRow key={quest.questId} quest={quest} itemImageLink={selectedItemImageLink} />
 						))}
@@ -64,12 +62,11 @@ export function ItemDetailQuestRequirements({
 							/>
 						))}
 					</div>
-				</section>
+				</ItemDetailSection>
 			)}
 			{questRewards.length > 0 && (
-				<section>
-					<div className="bg-brand/10 px-3 py-2 text-xs font-semibold text-brand">Quest rewards</div>
-					<div className="divide-y divide-border-color">
+				<ItemDetailSection title="Quest rewards">
+					<div className="space-y-1.5">
 						{questRewards.map((reward) => (
 							<QuestRewardRow
 								key={reward.questId}
@@ -79,7 +76,7 @@ export function ItemDetailQuestRequirements({
 							/>
 						))}
 					</div>
-				</section>
+				</ItemDetailSection>
 			)}
 		</div>
 	);
@@ -95,8 +92,8 @@ function QuestRewardRow({
 	completed: boolean;
 }) {
 	return (
-		<div className="bg-shadow/10 px-3 py-2.5 hover:bg-highlight/[0.02]">
-			<div className="flex min-w-0 items-center gap-2.5">
+		<div className="rounded-xl bg-highlight/[0.035] px-4 py-3 hover:bg-highlight/[0.055]">
+			<div className="flex min-w-0 flex-wrap items-center gap-2.5 sm:flex-nowrap">
 				<Gift size={15} className="shrink-0 text-brand" />
 				{reward.traderImageLink ? (
 					<img
@@ -109,9 +106,9 @@ function QuestRewardRow({
 						{reward.traderName[0]}
 					</span>
 				)}
-				<div className="min-w-0 flex-1">
+				<div className="min-w-0 flex-1 max-sm:basis-[calc(100%-4rem)]">
 					<div className="flex flex-wrap items-center gap-2">
-						<span className="truncate text-sm font-medium text-foreground">{reward.questName}</span>
+						<span className="wrap-anywhere text-sm font-medium text-foreground">{reward.questName}</span>
 						{completed && (
 							<span className="rounded-md bg-success/10 px-1.5 py-0.5 text-[10px] text-success">Completed</span>
 						)}
@@ -133,8 +130,8 @@ function QuestRow({ quest, itemImageLink }: { quest: DerivedQuestItemQuest; item
 	const isCompleted = useUserStoreHydrated() && quest.status === "completed";
 
 	return (
-		<div className="bg-shadow/10 px-3 py-2.5 hover:bg-highlight/[0.02]">
-			<div className="flex min-w-0 items-center gap-2.5">
+		<div className="rounded-xl bg-highlight/[0.035] px-4 py-3 hover:bg-highlight/[0.055]">
+			<div className="flex min-w-0 flex-wrap items-center gap-2.5 sm:flex-nowrap">
 				{isCompleted ? (
 					<CheckCircle size={15} className="shrink-0 text-success" />
 				) : (
@@ -151,10 +148,10 @@ function QuestRow({ quest, itemImageLink }: { quest: DerivedQuestItemQuest; item
 						{quest.traderName[0]}
 					</span>
 				)}
-				<div className="min-w-0 flex-1">
+				<div className="min-w-0 flex-1 max-sm:basis-[calc(100%-4rem)]">
 					<div className="flex flex-wrap items-center gap-2">
 						<span
-							className={`truncate text-sm font-medium ${
+							className={`wrap-anywhere text-sm font-medium ${
 								isCompleted ? "text-muted-foreground line-through" : "text-foreground"
 							}`}
 						>
@@ -197,8 +194,8 @@ function AnyOfGroupRow({
 	const hiddenItemCount = Math.max(group.totalItemCount - previewItems.length, 0);
 
 	return (
-		<div className="bg-shadow/10 px-3 py-2.5 hover:bg-highlight/[0.02]">
-			<div className="flex min-w-0 items-center gap-2.5">
+		<div className="rounded-xl bg-highlight/[0.035] px-4 py-3 hover:bg-highlight/[0.055]">
+			<div className="flex min-w-0 flex-wrap items-center gap-2.5 sm:flex-nowrap">
 				{isCompleted ? (
 					<CheckCircle size={15} className="shrink-0 text-success" />
 				) : (
@@ -215,10 +212,10 @@ function AnyOfGroupRow({
 						{group.traderName[0]}
 					</span>
 				)}
-				<div className="min-w-0 flex-1">
+				<div className="min-w-0 flex-1 max-sm:basis-[calc(100%-4rem)]">
 					<div className="flex flex-wrap items-center gap-2">
 						<span
-							className={`truncate text-sm font-medium ${
+							className={`wrap-anywhere text-sm font-medium ${
 								isCompleted ? "text-muted-foreground line-through" : "text-foreground"
 							}`}
 						>
@@ -315,7 +312,7 @@ function QuestActions({
 	wikiLink?: string | null;
 }) {
 	return (
-		<div className="flex shrink-0 items-center gap-3 text-[11px]">
+		<div className="flex shrink-0 items-center gap-3 text-[11px] max-sm:ml-auto">
 			<QuestLink
 				questId={questId}
 				name={questName}

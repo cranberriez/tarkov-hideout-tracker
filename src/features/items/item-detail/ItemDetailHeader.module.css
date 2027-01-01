@@ -1,0 +1,25 @@
+.hero {
+	background-image: radial-gradient(
+		ellipse at top left,
+		color-mix(in oklab, var(--brand) 11%, transparent),
+		transparent 68%
+	);
+}
+
+.preview {
+	position: relative;
+	isolation: isolate;
+}
+
+.preview::before {
+	content: "";
+	position: absolute;
+	inset: -0.75rem;
+	background-image: radial-gradient(
+		circle,
+		color-mix(in oklab, var(--highlight) 18%, transparent) 1px,
+		transparent 1px
+	);
+	background-size: 10px 10px;
+	mask-image: radial-gradient(ellipse, black 25%, transparent 72%);
+}

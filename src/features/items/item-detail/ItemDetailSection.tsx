@@ -1,18 +1,23 @@
 import type { ReactNode } from "react";
-import { DetailSection } from "@/components/ui/detail-section";
+import { SectionLabel } from "@/components/ui/detail-section";
 
 interface ItemDetailSectionProps {
 	title: string;
-	description?: string;
 	aside?: ReactNode;
 	children: ReactNode;
 	className?: string;
 }
 
-export function ItemDetailSection({ title, description, aside, children, className }: ItemDetailSectionProps) {
+export function ItemDetailSection({ title, aside, children, className }: ItemDetailSectionProps) {
 	return (
-		<DetailSection title={title} description={description} actions={aside} className={className}>
+		<section className={className}>
+			<div className="mb-2 flex items-center justify-between gap-2">
+				<SectionLabel as="h3" className="mb-0 text-[11px] tracking-[0.12em] text-muted-foreground">
+					{title}
+				</SectionLabel>
+				{aside}
+			</div>
 			{children}
-		</DetailSection>
+		</section>
 	);
 }

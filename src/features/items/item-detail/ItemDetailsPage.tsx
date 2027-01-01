@@ -47,10 +47,8 @@ export function ItemDetailsPage({
 					<ItemDetailHeader
 						item={selectedItem}
 						headingLevel="h1"
-						totalRequiredCount={vm.demandSummary.totalRequiredCount}
+						demand={vm.demandSummary}
 						needsBreakdown={vm.needsBreakdown}
-						hideoutRequiredCount={vm.demandSummary.hideoutRequiredCount}
-						questRequiredCount={vm.demandSummary.questRequiredCount}
 					/>
 				</header>
 
@@ -72,11 +70,10 @@ export function ItemDetailsPage({
 					)}
 					<ItemDetailUsageTabs
 						key={`${vm.tarkovMode}:${vm.selectedItemId}`}
-						activeTab={vm.activeTab}
+						presentation={vm.presentation}
 						onTabChange={vm.setActiveTab}
-						usageLoaded={vm.usageLoaded}
 						contained={false}
-						className="min-h-80"
+
 						selectedItemId={selectedItem.id}
 						selectedItemImageLink={itemImageUrl(selectedItem)}
 						stationRequirements={vm.stationRequirements}

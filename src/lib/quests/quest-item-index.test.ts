@@ -444,6 +444,19 @@ test("deriveQuestItemStates includes next layer quest demand from available root
 	};
 
 	const availableOnly = deriveQuestItemStates(questItemIndex, baseOptions);
+	const bolts = questItemIndex.find((entry) => entry.itemId === "bolts")!;
+	const details = deriveQuestItemState(bolts, { ...baseOptions, includeFilteredUses: true });
+	assert.equal(details.relatedQuests[0]?.status, "future");
+	assert.equal(details.relatedQuestCount, 0);
+	assert.equal(details.requiredCount, 0);
+	assert.equal(details.requiredFirCount, 0);
+	const ignored = deriveQuestItemState(bolts, {
+		...baseOptions,
+		includeFilteredUses: true,
+		ignoredQuests: { "depth-2": true },
+	});
+	assert.equal(ignored.relatedQuests[0]?.status, "ignored");
+	assert.equal(ignored.requiredCount, 0);
 	const nextLayer = deriveQuestItemStates(questItemIndex, {
 		...baseOptions,
 		visibilityMode: "nextLayer",

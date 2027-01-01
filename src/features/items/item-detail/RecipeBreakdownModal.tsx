@@ -17,7 +17,8 @@ import { ITEM_DETAIL_LOADING_CLASS, ItemDetailLoading } from "./ItemDetailLoadin
 import { BACK_PANEL_HEIGHT_CLASS, ItemDetailBackButton, PANEL_HEIGHT_CLASS } from "./ItemDetailBackButton";
 import type { ItemDetailEntry } from "./item-detail-navigation";
 import { useRecipeBreakdownController } from "./useRecipeBreakdownController";
-import styles from "./RecipeBreakdownModal.module.css";
+import { ItemDetailSection } from "./ItemDetailSection";
+import headerStyles from "./ItemDetailHeader.module.css";
 
 export interface RecipeBreakdownModalProps {
 	recipe: RecipeBreakdownTarget;
@@ -33,14 +34,9 @@ export function RecipeBreakdownContent({ recipe, previousEntry, onBack, onClose 
 	const KindIcon = recipe.kind === "barter" ? RefreshCw : Wrench;
 
 	return (
-		// Same card as the dialog's Suspense fallback while loading, then widens into the full panel (as the item view does).
 		<div
 			aria-busy={vm.loading}
-			className={
-				vm.loading
-					? ITEM_DETAIL_LOADING_CLASS
-					: `${styles.panel} pointer-events-auto relative mx-auto w-full max-w-full lg:max-w-3xl`
-			}
+			className={vm.loading ? ITEM_DETAIL_LOADING_CLASS : "pointer-events-auto relative mx-auto w-full lg:max-w-5xl"}
 		>
 			<DialogTitle className="sr-only">{`${kindLabel} breakdown: ${vm.output.name}`}</DialogTitle>
 			{vm.loading ? (
@@ -49,16 +45,12 @@ export function RecipeBreakdownContent({ recipe, previousEntry, onBack, onClose 
 				<>
 					{previousEntry && <ItemDetailBackButton previousEntry={previousEntry} onBack={onBack} />}
 					<div
-						className={`flex w-full flex-col bg-background lg:min-h-0 lg:overflow-hidden lg:rounded-lg lg:border lg:border-border-color lg:shadow-2xl ${previousEntry ? BACK_PANEL_HEIGHT_CLASS : PANEL_HEIGHT_CLASS}`}
+						className={`${headerStyles.hero} flex w-full flex-col bg-card lg:min-h-0 lg:overflow-hidden lg:rounded-2xl lg:shadow-2xl ${previousEntry ? BACK_PANEL_HEIGHT_CLASS : PANEL_HEIGHT_CLASS}`}
 					>
-						<header className="flex shrink-0 items-center gap-3 border-b border-border-color bg-gradient-to-br from-card via-card to-background px-3 py-2.5 sm:px-4">
-							<div className="flex min-w-0 items-center gap-2.5">
-								<span
-									className={`flex size-10 shrink-0 items-center justify-center rounded-md ${recipe.kind === "barter" ? "bg-acquisition-barter/10 text-acquisition-barter" : "bg-acquisition-craft/10 text-acquisition-craft"}`}
-								>
-									<KindIcon size={22} aria-hidden="true" />
-								</span>
-								<p className="text-xs font-semibold uppercase tracking-wider text-foreground">{kindLabel} breakdown</p>
+						<header className="flex shrink-0 items-center gap-3 px-4 pt-4 sm:px-6">
+							<div className="flex min-w-0 items-center gap-2 text-brand">
+								<KindIcon size={16} aria-hidden="true" />
+								<p className="text-[11px] font-semibold uppercase tracking-[0.12em]">{kindLabel} breakdown</p>
 							</div>
 							<div className="ml-auto flex items-center gap-3">
 								<Link
@@ -71,7 +63,7 @@ export function RecipeBreakdownContent({ recipe, previousEntry, onBack, onClose 
 								<button
 									type="button"
 									onClick={onClose}
-									className="flex h-8 w-8 items-center justify-center rounded-full border border-transparent text-muted-foreground transition-colors hover:border-border-color hover:bg-shadow/20 hover:text-foreground"
+									className="flex size-9 items-center justify-center rounded-full bg-highlight/5 text-muted-foreground transition-colors hover:bg-highlight/10 hover:text-foreground"
 									aria-label="Close item details"
 								>
 									<X size={18} />
@@ -79,7 +71,7 @@ export function RecipeBreakdownContent({ recipe, previousEntry, onBack, onClose 
 							</div>
 						</header>
 
-						<div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+						<div className="space-y-5 p-4 sm:px-6 sm:pb-6 lg:min-h-0 lg:overflow-y-auto">
 							{vm.error || !vm.evaluation ? (
 								<div className="flex flex-wrap items-center gap-3 px-4 py-6 text-sm text-warning">
 									{vm.error ?? "Profit data is unavailable for this recipe."}
@@ -120,10 +112,14 @@ function Breakdown({
 
 	return (
 		<>
-			{vm.warning && <p className="border-b border-border-color px-4 py-2 text-xs text-warning">{vm.warning}</p>}
-			<section className="grid gap-4 border-b border-border-color px-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(200px,240px)] sm:px-4">
-				<div className="min-w-0">
+			{vm.warning && <p className="text-xs text-warning">{vm.warning}</p>}
+			<section className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(240px,32%)]">
+				<div className="relative min-w-0">
+					<span aria-hidden="true" className="pointer-events-none absolute left-0 top-0 size-20 sm:size-24">
+						<span className={`${headerStyles.preview} block size-full`} />
+					</span>
 					<RecipeItem
+						featured
 						item={vm.output}
 						count={evaluation.outputCount}
 						method={evaluation.kind}
@@ -140,7 +136,7 @@ function Breakdown({
 								: `Craft at ${sourceName ?? "unknown station"} level ${evaluation.craft?.level ?? "?"} · ${formatDuration(evaluation.craft?.duration ?? 0)}`
 						}
 					/>
-					<RecipeRequirements evaluation={evaluation} source={vm.source} itemById={routeContext.itemById} />
+					<RecipeRequirements inline evaluation={evaluation} source={vm.source} itemById={routeContext.itemById} />
 				</div>
 				<MetricList
 					warning={unpricedNames.length ? `No price: ${unpricedNames.join(", ")}` : undefined}
@@ -168,11 +164,10 @@ function Breakdown({
 				/>
 			</section>
 
-			<section className="px-3 py-3 sm:px-4">
-				<h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Ingredients</h3>
-				<div className="@container/ingredients">
+			<ItemDetailSection title="Ingredients">
+				<div className="@container/ingredients space-y-1.5">
 					{evaluation.requiredItems.map((plan, index) => (
-						<div key={`${plan.itemId}:${plan.isTool === true}`}>
+						<div key={`${plan.itemId}:${plan.isTool === true}`} className="rounded-lg bg-highlight/[0.035] px-2 py-1.5">
 							<RecipeItem
 								item={routeContext.itemById[plan.itemId]}
 								count={plan.quantity}
@@ -203,7 +198,7 @@ function Breakdown({
 						</div>
 					))}
 				</div>
-			</section>
+			</ItemDetailSection>
 		</>
 	);
 }

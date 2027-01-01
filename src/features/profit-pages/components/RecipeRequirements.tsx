@@ -23,10 +23,12 @@ export function RecipeRequirements({
 	evaluation,
 	source,
 	itemById,
+	inline = false,
 }: {
 	evaluation: RecipeEvaluation;
 	source?: Trader | ProfitStationSource;
 	itemById: Readonly<Record<string, ItemSummary>>;
+	inline?: boolean;
 }) {
 	const context = useProfitPricingContext();
 	const popupId = useId();
@@ -46,7 +48,7 @@ export function RecipeRequirements({
 		placement: "bottom-start",
 		openDelay: 250,
 		closeDelay: 200,
-		disabled: !locked || compact,
+		disabled: !locked || compact || inline,
 	});
 	const { open, hide } = preview;
 	// Click-opened popups (touch, or a deliberate click) close on an outside press.
@@ -76,9 +78,9 @@ export function RecipeRequirements({
 				<Image
 					src={source.imageLink}
 					alt=""
-					width={16}
-					height={16}
-					className="size-4 shrink-0 rounded-sm object-contain"
+					width={inline ? 24 : 16}
+					height={inline ? 24 : 16}
+					className={inline ? "size-6 shrink-0 rounded-md object-contain" : "size-4 shrink-0 rounded-sm object-contain"}
 					unoptimized
 				/>
 			)}
@@ -97,14 +99,38 @@ export function RecipeRequirements({
 		</>
 	);
 	// Fixed height below lg keeps compact cards at their estimated height.
-	const lineClass = "flex w-full min-w-0 items-center gap-1.5 text-left text-[11px] leading-5 max-lg:h-9";
+	const lineClass = inline
+		? "mt-3 flex w-full min-w-0 items-center gap-2 rounded-lg bg-highlight/[0.04] px-3 py-2 text-left text-xs"
+		: "flex w-full min-w-0 items-center gap-1.5 text-left text-[11px] leading-5 max-lg:h-9";
 	const groups = requirements.groups.map((group) => (
-		<div key={group.key} className="mt-2.5 first:mt-0">
-			<p className="truncate font-medium text-foreground">{group.title}</p>
+		<div key={group.key} className={inline ? "min-w-0" : "mt-2.5 first:mt-0"}>
+			<p className="wrap-anywhere font-medium text-foreground">{group.title}</p>
 			<LockChipList chips={group.chips} className="mt-1" />
 		</div>
 	));
 	if (!locked) return <span className={lineClass}>{summary}</span>;
+	if (inline)
+		return (
+			<>
+				<button
+					type="button"
+					aria-expanded={inlineOpen}
+					onClick={() => setInlineOpen((value) => !value)}
+					className={`${lineClass} transition-colors hover:bg-highlight/[0.08] focus-visible:outline-2 focus-visible:outline-brand`}
+				>
+					{summary}
+					<span className="ml-auto flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground">
+						Requirements
+						<ChevronDown aria-hidden className={`size-3.5 transition-transform ${inlineOpen ? "rotate-180" : ""}`} />
+					</span>
+				</button>
+				{inlineOpen && (
+					<div aria-label="Requirements" className="grid gap-x-4 gap-y-2 px-3 pt-3 text-xs lg:grid-cols-2">
+						{groups}
+					</div>
+				)}
+			</>
+		);
 	if (compact)
 		return (
 			<>

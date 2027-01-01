@@ -212,6 +212,23 @@ test("recipe requirements fold own source, sale and ingredient locks into one li
 	assert.equal(result.hasProblem, true);
 });
 
+test("a flea ban on both sides has one summary and two precise explanations", () => {
+	const lockReasons = [{ kind: "flea" as const, message: "Not on flea" }];
+	const result = summarizeRecipeRequirements({
+		lockReasons: [],
+		outputLockReasons: lockReasons,
+		requiredItems: [plan({ lockReasons })],
+	} as unknown as RecipeEvaluation);
+	assert.deepEqual(
+		result.line.map((chip) => chip.label),
+		["Flea restricted"],
+	);
+	assert.deepEqual(
+		result.groups.map((group) => group.chips[0].label),
+		["No flea sale", "No flea"],
+	);
+});
+
 test("selected lock reads as plain sentences and keeps only a recipe's own gates", () => {
 	const context = {
 		itemById: {},

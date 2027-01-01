@@ -37,7 +37,6 @@ test("stable and unstable market UI shows distinct price semantics and raw conte
 	assert.doesNotMatch(unstable, /excluded from automatic|Signals:/);
 	assert.doesNotMatch(unstable, /role="tooltip"|aria-label="Value unstable"/);
 	assert.match(unstable, /Flea estimate/);
-	assert.match(unstable, /rounded-md border border-border-color bg-shadow\/25 px-2\.5 py-2/);
 	assert.doesNotMatch(unstable, /Latest aggregate/);
 	assert.doesNotMatch(unstable, /Latest minimum/);
 	assert.match(unstable, /2 offers/);
@@ -66,8 +65,16 @@ test("stable and unstable market UI shows distinct price semantics and raw conte
 			marketPrice: { ...marketPrice, price: null, lastOfferCount: 0, fleaStability: "unavailable" },
 		}),
 	);
-	assert.match(unavailable, /Flea unavailable/);
-	assert.match(unavailable, /0 offers/);
+	assert.equal(unavailable, "");
+	const traderOnly = renderToStaticMarkup(
+		createElement(ItemDetailMarket, {
+			...props,
+			marketPrice: { fleaStability: "unavailable", lastOfferCount: 0, sellFor: [{ traderId: "test", priceRUB: 1234 }] },
+		}),
+	);
+	assert.match(traderOnly, /Sell to trader/);
+	assert.match(traderOnly, /1,234/);
+	assert.doesNotMatch(traderOnly, /flea|0 offers/i);
 	const empty = renderToStaticMarkup(createElement(ItemDetailMarket, { ...props, marketPrice: {} }));
 	assert.equal(empty, "");
 });

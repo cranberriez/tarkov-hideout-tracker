@@ -406,11 +406,11 @@ body.uploader-workspace-active {
 }
 
 @layer base {
-	body.quest-workspace-active * {
+	* {
 		scrollbar-width: thin;
 		scrollbar-color: color-mix(in oklab, var(--subtle-foreground) 48%, transparent) transparent;
 	}
-	body.quest-workspace-active :is(.overflow-auto, .overflow-y-auto, .overflow-x-auto):hover {
+	:is(.overflow-auto, .overflow-y-auto, .overflow-x-auto):hover {
 		scrollbar-color: color-mix(in oklab, var(--subtle-foreground) 80%, transparent) transparent;
 	}
 }

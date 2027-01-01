@@ -320,10 +320,12 @@ after the initial metadata domains settle. Their query keys distinguish unpriced
 metadata from older priced payloads. Compatibility API callers can still request
 the previous price-hydrated payloads.
 
-Item dialogs and direct item pages initially request relations for requirement
-totals and Hideout/Quests, plus the selected item's price. Usage and acquisition
-graphs are enabled on the first visit to Traders or Crafting for the current item;
-their ingredient prices follow when those requested graphs settle. Those queries
+Item dialogs and direct item pages initially request relations, usage and the selected item's
+price to identify relevant sections. [Relations](../src/server/queries/getItemRelationsData.ts)
+include prerequisites and quests contributing to trader-tier completion gates, since a
+completed task can unlock a quest without being a direct prerequisite. Acquisition
+starts when Traders or Crafting is first shown for the current item, including by default.
+Ingredient prices follow when those requested graphs settle. Those queries
 stay enabled when switching tabs. The unpriced relations read uses catalog summaries
 by ID and leaves mutable trader offers to the usage read. Previously opened items
 do not expand the price request. The server item page reads only the item's catalog

@@ -120,7 +120,7 @@ export function RouteSelector({
 						),
 					});
 				}}
-				className="relative z-10 h-full w-8 shrink-0 self-stretch outline-none ring-inset ring-highlight/30 hover:brightness-110 hover:ring-1 focus:ring-1 focus:ring-brand"
+				className="relative z-10 size-8 shrink-0 self-center overflow-hidden rounded-md bg-highlight/5 outline-none ring-inset ring-highlight/30 hover:bg-highlight/10 hover:ring-1 focus-visible:ring-1 focus-visible:ring-brand"
 			>
 				<RouteIcon
 					method={plan.method}

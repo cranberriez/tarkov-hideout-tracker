@@ -1,5 +1,7 @@
 "use client";
 
+import { ItemDetailSection } from "./ItemDetailSection";
+
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
@@ -286,10 +288,9 @@ function Glance({
 
 function AnalyticsSection({ title, children }: { title: string; children: ReactNode }) {
 	return (
-		<section>
-			<h3 className="mb-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">{title}</h3>
+		<ItemDetailSection title={title}>
 			<dl className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">{children}</dl>
-		</section>
+		</ItemDetailSection>
 	);
 }
 

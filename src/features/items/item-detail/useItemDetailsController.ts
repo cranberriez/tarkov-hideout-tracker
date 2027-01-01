@@ -25,7 +25,8 @@ import { useItemPrices } from "../useItemPrices";
 import { isPriceItemId } from "@/lib/query/price-contract";
 import { useUIStore } from "@/lib/stores/useUIStore";
 import type { ItemDetailModalProps } from "./ItemDetailModal";
-import type { UsageTab } from "./ItemDetailUsageTabs";
+import { itemDetailLayout, type UsageTab } from "./item-detail-layout";
+import { usesEuroTraders } from "@/lib/cfg/seasons";
 
 const EMPTY_OWNED = { have: 0, haveFir: 0 };
 
@@ -88,16 +89,16 @@ export function useItemDetailsController({
 	const { craftingSkillLevel, hideoutManagementSkillLevel, ignorePlayerLevel } = useProfitOptions(store.gameMode);
 	const tarkovMode = mode ?? toTarkovJsonGameMode(store.gameMode);
 	const tabScope = `${tarkovMode}:${activeItemId}`;
-	const [tabSelection, setTabSelection] = useState<{ scope: string; tab: UsageTab; recipesOpened: boolean }>({
+	const [tabSelection, setTabSelection] = useState<{ scope: string; tab: UsageTab | null; recipesOpened: boolean }>({
 		scope: tabScope,
-		tab: "hideout",
+		tab: null,
 		recipesOpened: false,
 	});
 	const sameScope = tabSelection.scope === tabScope;
-	const activeTab = sameScope ? tabSelection.tab : "hideout";
+	const selectedTab = sameScope ? tabSelection.tab : null;
 	// Keep recipe queries and prices subscribed after the first visit for this item.
 	const loadRecipes = sameScope && tabSelection.recipesOpened;
-	if (!sameScope) setTabSelection({ scope: tabScope, tab: "hideout", recipesOpened: false });
+	if (!sameScope) setTabSelection({ scope: tabScope, tab: null, recipesOpened: false });
 	const requests = useItemDetailRequestController({
 		activeItemId,
 		isOpen,
@@ -178,13 +179,14 @@ export function useItemDetailsController({
 			faction: store.questFaction,
 			traderLoyaltyLevels: store.questTraderLoyaltyLevels,
 			fenceReputation: store.questFenceReputation,
-			quests: itemRelations?.questAvailabilityQuests ?? [],
+			quests: requests.availabilityQuests ?? [],
 			visibilityMode: store.itemQuestVisibilityMode,
 			customLookahead: store.itemQuestCustomLookahead,
 			customLevelLookahead: store.itemQuestCustomLevelLookahead,
 			showFutureFir: store.itemShowFutureFir,
 			showIgnored: store.itemShowIgnored,
 			includeCompleted: true,
+			includeFilteredUses: true,
 		} as const;
 		const questItemEntry = itemRelations?.questItemIndex.find((entry) => entry.itemId === selectedItemId);
 		const anyOfGroups = itemRelations?.questAnyOfGroups.filter((group) => group.itemIds.includes(selectedItemId));
@@ -196,6 +198,7 @@ export function useItemDetailsController({
 	}, [
 		itemRelations,
 		selectedItemId,
+		requests.availabilityQuests,
 		store.extraTaskCounts,
 		store.completedQuests,
 		store.failedQuests,
@@ -396,8 +399,35 @@ export function useItemDetailsController({
 	const showPriceHistory =
 		!isRouble &&
 		!isFiat &&
+		!usesEuroTraders(tarkovMode) &&
+		marketPrice?.fleaStability !== "unavailable" &&
 		(marketPrice?.price != null || marketPrice?.avg24hPrice != null || marketPrice?.lastLowPrice != null);
 	const showSidebar = showInventory || showMarket;
+	const barterError = itemUsage?.bartersError ?? requests.usageError;
+	const craftError = itemUsage?.craftsError ?? requests.usageError;
+	const presentation = itemDetailLayout(
+		{
+			hideout: stationRequirements.reduce((sum, [, rows]) => sum + rows.length, 0),
+			quests: (questItemState?.relatedQuests.length ?? 0) + questAnyOfGroupState.length + questRewards.length,
+			traders: traderOffers.length + usedInBarters.length,
+			crafting: crafts.length + usedInCrafts.length,
+		},
+		{ ...requests.relationErrors, traders: barterError || usagePresentationError, crafting: craftError },
+		selectedTab,
+		showPriceHistory,
+	);
+	const { activeTab } = presentation;
+	// A recipe can be the first visible section without an explicit click.
+	if (
+		sameScope &&
+		!loadRecipes &&
+		(activeTab === "traders" || activeTab === "crafting") &&
+		!requests.relationsLoading &&
+		!requests.usageLoading &&
+		(traderOffers.length || crafts.length || usedInBarters.length || usedInCrafts.length)
+	) {
+		setTabSelection({ ...tabSelection, recipesOpened: true });
+	}
 	const debugData = {
 		item: selectedItem,
 		inventory: { owned, needsBreakdown, demandSummary },
@@ -462,8 +492,8 @@ export function useItemDetailsController({
 		relationsLoading: requests.relationsLoading,
 		relationErrors: requests.relationErrors,
 		retryRelations: requests.retryRelations,
-		activeTab,
-		setActiveTab: (tab: UsageTab) => {
+		presentation,
+		setActiveTab: (tab: UsageTab | null) => {
 			if (tab !== activeTab) {
 				setTabSelection({
 					scope: tabScope,
@@ -472,13 +502,12 @@ export function useItemDetailsController({
 				});
 			}
 		},
-		usageLoaded: itemUsage !== null,
-		initialDetailLoading: requests.relationsLoading,
+		initialDetailLoading: requests.relationsLoading || requests.usageLoading,
 		usageLoading: requests.usageLoading,
 		usageError: requests.usageError,
 		retryUsage: requests.retryUsage,
-		barterError: itemUsage?.bartersError ?? requests.usageError,
-		craftError: itemUsage?.craftsError ?? requests.usageError,
+		barterError,
+		craftError,
 		profitLoading: requests.treeLoading || pricesLoading,
 		profitError: requests.treeError ?? priceError,
 		priceError,

@@ -5,37 +5,44 @@ import type { NeedBreakdown } from "@/lib/utils/item-needs";
 import { ExternalLink, PackageOpen } from "lucide-react";
 import { itemImageUrl, itemTarkovDevUrl } from "@/lib/utils/item-images";
 
+import type { ItemDetailDemandSummary } from "./item-detail-summary";
+import styles from "./ItemDetailHeader.module.css";
+
 interface ItemDetailHeaderProps {
+	compact?: boolean;
 	item: ItemSummary;
 	headingLevel?: "h1" | "h2";
-	totalRequiredCount: number;
+	demand: ItemDetailDemandSummary;
 	needsBreakdown: NeedBreakdown | null;
-	hideoutRequiredCount: number;
-	questRequiredCount: number;
 }
 
 export function ItemDetailHeader({
+	compact,
 	item,
 	headingLevel: Heading = "h2",
-	totalRequiredCount,
+	demand,
 	needsBreakdown,
-	hideoutRequiredCount,
-	questRequiredCount,
 }: ItemDetailHeaderProps) {
 	const imageLink = itemImageUrl(item, "512");
 	const categoryLabel = item.category?.normalizedName !== "item" ? item.category?.name.replace(/\s+item$/i, "") : null;
 
 	return (
-		<div className="flex min-w-0 flex-1 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-			<div className="flex min-w-0 items-center gap-3 sm:gap-4">
-				<div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border-color bg-shadow/30 shadow-inner sm:h-20 sm:w-20">
+		<div
+			className={`${styles.hero} grid min-w-0 grid-cols-[5rem_minmax(0,1fr)] items-center gap-3 p-5 lg:gap-x-6 lg:p-6 ${compact ? "lg:grid-cols-[7rem_minmax(0,1fr)]" : "lg:grid-cols-[18.5rem_minmax(0,1fr)]"}`}
+		>
+			<div className="contents">
+				<div className={`${styles.preview} flex items-center justify-center lg:row-span-2 lg:h-full`}>
 					{imageLink ? (
-						<img src={imageLink} alt={item.name} className="h-full w-full object-contain p-2" />
+						<img
+							src={imageLink}
+							alt={item.name}
+							className={`relative size-20 object-contain p-1 drop-shadow-lg lg:w-full ${compact ? "lg:h-28" : "lg:h-36"}`}
+						/>
 					) : (
 						<PackageOpen className="h-7 w-7 text-muted-foreground" />
 					)}
 				</div>
-				<div className="min-w-0 flex-1">
+				<div className="min-w-0 pr-10 lg:pr-14">
 					{categoryLabel && (
 						<div className="mb-1.5 flex flex-wrap gap-1.5">
 							<span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-hover">
@@ -43,7 +50,9 @@ export function ItemDetailHeader({
 							</span>
 						</div>
 					)}
-					<Heading className="text-xl font-semibold leading-tight text-foreground">{item.name}</Heading>
+					<Heading className="text-base wrap-anywhere font-semibold leading-tight sm:text-2xl text-foreground">
+						{item.name}
+					</Heading>
 					<div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
 						{item.wikiLink && (
 							<a
@@ -66,31 +75,42 @@ export function ItemDetailHeader({
 					</div>
 				</div>
 			</div>
-			{totalRequiredCount > 0 && (
-				<dl className="grid w-full grid-cols-2 gap-x-4 gap-y-1 lg:w-auto lg:min-w-[500px] lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none lg:gap-0 lg:overflow-hidden lg:rounded-lg lg:border lg:border-border-color lg:bg-shadow/20">
-					<SummaryValue label="Required" value={totalRequiredCount} />
-					<SummaryValue label="Need" value={needsBreakdown?.neededNonFir ?? 0} accent="green" />
-					<SummaryValue label="Need FiR" value={needsBreakdown?.neededFir ?? 0} accent="orange" />
-					{hideoutRequiredCount > 0 && <SummaryValue label="Hideout" value={hideoutRequiredCount} />}
-					{questRequiredCount > 0 && <SummaryValue label="Quests" value={questRequiredCount} />}
+			{demand.totalRequiredCount > 0 && (
+				<dl className="col-span-full grid w-fit max-w-full grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 text-xs lg:col-start-2 lg:col-end-3">
+					<DemandRow label="Hideout" total={demand.hideoutRequiredCount} fir={demand.hideoutRequiredFirCount} />
+					<DemandRow label="Quests" total={demand.questRequiredCount} fir={demand.questRequiredFirCount} />
+					{needsBreakdown &&
+						needsBreakdown.effectiveHave > 0 &&
+						(needsBreakdown.isSatisfied ? (
+							<div className="col-span-2 text-brand">
+								<dt className="sr-only">Status</dt>
+								<dd>Covered by inventory</dd>
+							</div>
+						) : (
+							<DemandRow label="Still needed" total={needsBreakdown.neededTotal} fir={needsBreakdown.neededFir} />
+						))}
 				</dl>
 			)}
 		</div>
 	);
 }
 
-function SummaryValue({ label, value, accent }: { label: string; value: number; accent?: "green" | "orange" }) {
+function DemandRow({ label, total, fir }: { label: string; total: number; fir: number }) {
+	if (!total) return null;
 	return (
-		<div className="flex flex-wrap items-baseline gap-x-1 lg:block lg:border-r lg:border-border-color lg:px-3 lg:py-2.5 lg:last:border-r-0">
-			<dt className="text-[11px] text-muted-foreground lg:text-[10px] lg:font-medium lg:uppercase lg:tracking-[0.12em]">
-				{label}
-			</dt>
-			<dd
-				className={`font-mono text-xs font-semibold lg:mt-0.5 lg:text-base ${
-					accent === "green" ? "text-brand" : accent === "orange" ? "text-fir" : "text-foreground"
-				}`}
-			>
-				{value}
+		<div className="contents">
+			<dt className="font-medium text-muted-foreground">{label}</dt>
+			<dd className="flex flex-wrap gap-x-3 gap-y-1">
+				{total > fir && (
+					<span className="whitespace-nowrap">
+						<strong className="font-mono text-sm text-brand">{total - fir}</strong> standard
+					</span>
+				)}
+				{fir > 0 && (
+					<span className="whitespace-nowrap">
+						<strong className="font-mono text-sm text-fir">{fir}</strong> FiR
+					</span>
+				)}
 			</dd>
 		</div>
 	);

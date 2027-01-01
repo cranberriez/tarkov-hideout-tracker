@@ -24,18 +24,30 @@ export function ItemDetailModalContent(props: ItemDetailModalProps) {
 	const vm = useItemDetailModalController(props);
 	const { selectedItem } = vm;
 	if (!selectedItem) return null;
-	// Expand after the initial detail domains settle. Errors must remain visible;
+	// Show details after the initial detail domains settle. Errors must remain visible;
 	// acquisition/profit requests retain their own loading states in the full UI.
 	const loading = vm.initialDetailLoading;
+	const { layout } = vm.presentation;
+	const compact = layout === "compact";
+	const inventoryInHeader = !compact && vm.showSidebar;
+	const columns = !inventoryInHeader
+		? ""
+		: vm.showMarket
+			? "lg:grid-cols-[minmax(0,1fr)_36rem] xl:grid-cols-[minmax(0,1fr)_40rem]"
+			: "lg:grid-cols-[minmax(0,1fr)_22rem]";
+	const rows = layout === "full" ? "lg:min-h-0 lg:flex-1 lg:grid-rows-[fit-content(45%)_minmax(0,1fr)]" : "";
+	const width = compact
+		? vm.showMarket
+			? "lg:max-w-3xl"
+			: "lg:max-w-md"
+		: layout === "single"
+			? "lg:max-w-5xl"
+			: "lg:max-w-full";
 
 	return (
 		<div
 			aria-busy={loading}
-			className={
-				loading
-					? ITEM_DETAIL_LOADING_CLASS
-					: "pointer-events-auto relative mx-auto w-full max-w-full transition-[max-width] duration-200 motion-reduce:transition-none"
-			}
+			className={loading ? ITEM_DETAIL_LOADING_CLASS : `pointer-events-auto relative mx-auto w-full ${width}`}
 		>
 			<DialogTitle className="sr-only">{selectedItem.name}</DialogTitle>
 			{loading ? (
@@ -44,10 +56,10 @@ export function ItemDetailModalContent(props: ItemDetailModalProps) {
 				<>
 					{vm.previousEntry && <ItemDetailBackButton previousEntry={vm.previousEntry} onBack={vm.back} />}
 					<div
-						className={`flex w-full flex-col bg-background lg:min-h-0 lg:overflow-hidden lg:rounded-lg lg:border lg:border-border-color lg:shadow-2xl ${vm.previousEntry ? BACK_PANEL_HEIGHT_CLASS : PANEL_HEIGHT_CLASS}`}
+						className={`flex w-full flex-col bg-card ${layout === "full" || vm.showDebug ? "lg:h-[min(86dvh,43rem)] lg:overflow-hidden" : "lg:overflow-y-auto"} lg:min-h-0 lg:rounded-2xl lg:shadow-2xl ${vm.previousEntry ? BACK_PANEL_HEIGHT_CLASS : PANEL_HEIGHT_CLASS}`}
 					>
 						{vm.showDebug && vm.isDevelopment ? (
-							<section className="flex min-h-[420px] min-w-0 flex-col overflow-hidden bg-[var(--background)]">
+							<section className="flex min-h-0 flex-1 min-w-0 flex-col overflow-hidden bg-[var(--background)]">
 								<header className="flex items-center justify-between border-b border-border-color px-4 py-3">
 									<div>
 										<p className="text-xs font-semibold text-foreground">Item debug data</p>
@@ -67,87 +79,88 @@ export function ItemDetailModalContent(props: ItemDetailModalProps) {
 								</pre>
 							</section>
 						) : (
-							<>
-								<header className="relative shrink-0 border-b border-border-color bg-gradient-to-br from-card via-card to-background py-3 pl-3 pr-20 sm:py-4 sm:pl-4 sm:pr-24">
+							<div className={`relative grid min-w-0 grid-cols-1 ${columns} ${rows}`}>
+								<header
+									className={
+										inventoryInHeader
+											? "lg:min-h-0 lg:overflow-y-auto lg:self-center lg:max-h-full"
+											: "lg:col-span-full"
+									}
+								>
 									<ItemDetailHeader
+										compact
 										item={selectedItem}
-										totalRequiredCount={vm.demandSummary.totalRequiredCount}
+										demand={vm.demandSummary}
 										needsBreakdown={vm.needsBreakdown}
-										hideoutRequiredCount={vm.demandSummary.hideoutRequiredCount}
-										questRequiredCount={vm.demandSummary.questRequiredCount}
 									/>
 									<button
 										type="button"
 										onClick={vm.close}
-										className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border border-transparent text-muted-foreground transition-colors hover:border-border-color hover:bg-shadow/20 hover:text-foreground sm:right-4 sm:top-4"
+										className="absolute right-3 top-3 z-10 flex size-9 items-center justify-center rounded-full bg-highlight/5 text-muted-foreground transition-colors hover:bg-highlight/10 hover:text-foreground sm:right-4 sm:top-4"
 										aria-label="Close item details"
 									>
 										<X size={18} />
 									</button>
 								</header>
 
-								<div className="flex min-w-0 flex-col lg:min-h-0 lg:flex-1 lg:overflow-hidden">
-									<div
-										className={`grid shrink-0 grid-cols-1 gap-0 lg:min-h-0 lg:flex-1 lg:shrink ${vm.showSidebar ? "lg:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]" : ""}`}
-									>
-										{vm.showSidebar && (
-											<ItemDetailSidebar
-												key={vm.selectedItemId}
-												itemId={vm.selectedItemId}
-												owned={vm.owned}
-												marketPrice={vm.marketPrice}
-												priceLoadState={selectedItem.priceLoadState}
-												relativeUpdatedAt={vm.relativeUpdatedAt}
-												isFiat={vm.isFiat}
-												showMarket={vm.showMarket}
-												minLevelForFlea={selectedItem.minLevelForFlea}
-												playerLevel={vm.playerLevel}
-												onAddItemCounts={vm.addItemCounts}
-											/>
-										)}
-										<ItemDetailUsageTabs
-											activeTab={vm.activeTab}
-											onTabChange={vm.setActiveTab}
-											usageLoaded={vm.usageLoaded}
-											key={`usage-${vm.tarkovMode}-${vm.selectedItemId}`}
-											className=""
-											selectedItemId={selectedItem.id}
-											selectedItemImageLink={itemImageUrl(selectedItem)}
-											stationRequirements={vm.stationRequirements}
-											stationLevels={vm.stationLevels}
-											hiddenStations={vm.hiddenStations}
-											questItemState={vm.questItemState}
-											questRewards={vm.questRewards}
-											anyOfGroups={vm.questAnyOfGroupState}
-											itemDetailsById={vm.itemDetailsById}
-											traderOffers={vm.traderOffers}
-											crafts={vm.crafts}
-											usedInBarters={vm.usedInBarters}
-											usedInCrafts={vm.usedInCrafts}
-											relationsLoading={vm.relationsLoading}
-											relationErrors={vm.relationErrors}
-											onRetryRelations={vm.retryRelations}
-											acquisitionLoading={vm.usageLoading}
-											barterError={vm.barterError}
-											craftError={vm.craftError}
-											onRetryAcquisition={vm.retryUsage}
-											acquisitionWarning={vm.usagePresentationError}
-											profileReady={vm.profileReady}
-											completedQuests={vm.completedQuests}
-											traderLoyaltyLevels={vm.traderLoyaltyLevels}
-											gameEdition={vm.gameEdition}
-											gameMode={vm.tarkovMode}
-											showPriceHistory={vm.showPriceHistory}
-											barterEvaluationsById={vm.barterEvaluationsById}
-											craftEvaluationsById={vm.craftEvaluationsById}
-											overrides={vm.overrides}
-											profitLoading={vm.profitLoading}
-											profitError={vm.profitError}
-											onRetryProfit={vm.retryProfit}
-										/>
-									</div>
-								</div>
-							</>
+								{vm.showSidebar && (
+									<ItemDetailSidebar
+										inHeader={inventoryInHeader}
+										compact={compact}
+										key={vm.selectedItemId}
+										itemId={vm.selectedItemId}
+										owned={vm.owned}
+										marketPrice={vm.marketPrice}
+										priceLoadState={selectedItem.priceLoadState}
+										relativeUpdatedAt={vm.relativeUpdatedAt}
+										isFiat={vm.isFiat}
+										showMarket={vm.showMarket}
+										minLevelForFlea={selectedItem.minLevelForFlea}
+										playerLevel={vm.playerLevel}
+										onAddItemCounts={vm.addItemCounts}
+									/>
+								)}
+								<ItemDetailUsageTabs
+									className="lg:col-span-full"
+									presentation={vm.presentation}
+									onTabChange={vm.setActiveTab}
+									key={`usage-${vm.tarkovMode}-${vm.selectedItemId}`}
+
+									selectedItemId={selectedItem.id}
+									selectedItemImageLink={itemImageUrl(selectedItem)}
+									stationRequirements={vm.stationRequirements}
+									stationLevels={vm.stationLevels}
+									hiddenStations={vm.hiddenStations}
+									questItemState={vm.questItemState}
+									questRewards={vm.questRewards}
+									anyOfGroups={vm.questAnyOfGroupState}
+									itemDetailsById={vm.itemDetailsById}
+									traderOffers={vm.traderOffers}
+									crafts={vm.crafts}
+									usedInBarters={vm.usedInBarters}
+									usedInCrafts={vm.usedInCrafts}
+									relationsLoading={vm.relationsLoading}
+									relationErrors={vm.relationErrors}
+									onRetryRelations={vm.retryRelations}
+									acquisitionLoading={vm.usageLoading}
+									barterError={vm.barterError}
+									craftError={vm.craftError}
+									onRetryAcquisition={vm.retryUsage}
+									acquisitionWarning={vm.usagePresentationError}
+									profileReady={vm.profileReady}
+									completedQuests={vm.completedQuests}
+									traderLoyaltyLevels={vm.traderLoyaltyLevels}
+									gameEdition={vm.gameEdition}
+									gameMode={vm.tarkovMode}
+									showPriceHistory={vm.showPriceHistory}
+									barterEvaluationsById={vm.barterEvaluationsById}
+									craftEvaluationsById={vm.craftEvaluationsById}
+									overrides={vm.overrides}
+									profitLoading={vm.profitLoading}
+									profitError={vm.profitError}
+									onRetryProfit={vm.retryProfit}
+								/>
+							</div>
 						)}
 					</div>
 					{vm.isDevelopment && (

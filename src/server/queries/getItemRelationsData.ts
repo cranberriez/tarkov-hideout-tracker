@@ -3,6 +3,11 @@ import { buildQuestAnyOfGroups, buildQuestItemIndex, buildQuestRewardIndex } fro
 import { orderQuestsByPrerequisites } from "../../lib/quests/quest-ordering";
 import { prepareQuestDataForMode } from "../../lib/quests/quest-preparation";
 import { excludeRemovedQuests } from "../../lib/quests/removed-quests";
+import {
+	getTraderTierCompletionGate,
+	questCompletionTierKey,
+	traderTierCountKey,
+} from "../../lib/quests/quest-trader-completion-gates";
 import type { TarkovDataRepository } from "@/server/repositories/tarkov-data/types";
 import type { TarkovDataMode } from "@/types/common";
 import type { ItemHideoutRequirementRelation, ItemRelationsPayload } from "@/types/contracts";
@@ -40,19 +45,28 @@ function getHideoutRequirements(
 function getAvailabilityClosure(quests: readonly FullQuest[], referencedQuestIds: readonly string[]): FullQuest[] {
 	const questsById = new Map(quests.map((quest) => [quest.id, quest]));
 	const includedIds = new Set<string>();
+	const requiredTiers = new Set<string>();
 
 	function includeWithPrerequisites(questId: string) {
 		if (includedIds.has(questId)) return;
 		const quest = questsById.get(questId);
 		if (!quest) return;
 		includedIds.add(questId);
+		for (const requirement of quest.otherRequirements ?? []) {
+			const gate = getTraderTierCompletionGate(requirement);
+			if (gate) requiredTiers.add(traderTierCountKey(gate));
+		}
 		for (const requirement of quest.taskRequirements) {
 			includeWithPrerequisites(requirement.task.id);
 		}
 	}
 
 	for (const questId of referencedQuestIds) includeWithPrerequisites(questId);
-	return quests.filter((quest) => includedIds.has(quest.id));
+	// Tier gates count completions outside the direct prerequisite chain.
+	return quests.filter(
+		(quest) =>
+			includedIds.has(quest.id) || (requiredTiers.size > 0 && requiredTiers.has(questCompletionTierKey(quest))),
+	);
 }
 
 export async function getItemRelationsData(

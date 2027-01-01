@@ -235,9 +235,20 @@ export function summarizeRecipeRequirements(
 		names,
 		options,
 	);
-	const line = [...recipe.filter((chip) => chip.key !== ownSourceKey), ...sale, ...ingredientLine].filter(
+	const summary = [...recipe.filter((chip) => chip.key !== ownSourceKey), ...sale, ...ingredientLine].filter(
 		(chip, index, all) => all.findIndex((other) => other.label === chip.label) === index,
 	);
+	// Keep buying and selling distinct in the details, but combine matching bans on the short line.
+	const line =
+		summary.some((chip) => chip.label === "No flea sale") && summary.some((chip) => chip.label === "No flea")
+			? summary
+					.filter((chip) => chip.label !== "No flea")
+					.map((chip) =>
+						chip.label === "No flea sale"
+							? { ...chip, label: "Flea restricted", title: "Flea restrictions on output and ingredients" }
+							: chip,
+					)
+			: summary;
 	const groups: RequirementGroup[] = [
 		...(recipe.length ? [{ key: "recipe", title: "Recipe", chips: recipe }] : []),
 		...(sale.length ? [{ key: "sale", title: "Selling the output", chips: sale }] : []),

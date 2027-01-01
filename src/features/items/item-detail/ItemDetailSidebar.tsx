@@ -6,6 +6,8 @@ import { ItemDetailInventory } from "./ItemDetailInventory";
 import { ItemDetailMarket } from "./ItemDetailMarket";
 
 interface ItemDetailSidebarProps {
+	compact?: boolean;
+	inHeader?: boolean;
 	itemId: string;
 	priceLoadState?: "pending" | "error" | "ready";
 	owned: { have: number; haveFir: number };
@@ -19,6 +21,8 @@ interface ItemDetailSidebarProps {
 }
 
 export const ItemDetailSidebar = memo(function ItemDetailSidebar({
+	compact,
+	inHeader,
 	itemId,
 	priceLoadState,
 	owned,
@@ -45,7 +49,13 @@ export const ItemDetailSidebar = memo(function ItemDetailSidebar({
 	};
 
 	return (
-		<aside className="min-w-0 overflow-hidden border-b border-border-color bg-card/45 lg:border-r lg:border-b-0">
+		<aside
+			className={
+				inHeader
+					? `grid min-w-0 gap-5 px-4 pb-4 lg:min-h-0 lg:max-h-full lg:self-center lg:overflow-y-auto lg:py-4 lg:pl-0 lg:pr-16 ${showMarket ? "sm:grid-cols-2" : ""}`
+					: `min-w-0 p-5 lg:min-h-0 lg:overflow-y-auto lg:p-6 ${compact && showMarket ? "grid gap-7 sm:grid-cols-2" : "space-y-7"}`
+			}
+		>
 			<ItemDetailInventory
 				draftNonFir={draftNonFir}
 				draftFir={draftFir}

@@ -7,7 +7,7 @@ import styles from "./ItemDetailLoading.module.css";
 import { itemImageUrl } from "@/lib/utils/item-images";
 
 export const ITEM_DETAIL_LOADING_CLASS =
-	"pointer-events-auto relative mx-auto w-full max-w-sm overflow-hidden rounded-lg border border-border-color bg-card shadow-2xl transition-[max-width] duration-200 motion-reduce:transition-none max-lg:min-h-dvh max-lg:max-w-none max-lg:rounded-none max-lg:border-0";
+	"pointer-events-auto relative mx-auto w-full max-w-sm grid place-items-center overflow-auto rounded-2xl bg-card shadow-2xl transition-[max-width] duration-200 motion-reduce:transition-none max-lg:min-h-dvh max-lg:max-w-none max-lg:rounded-none max-lg:border-0";
 
 export function ItemDetailLoading({
 	item,
@@ -20,7 +20,7 @@ export function ItemDetailLoading({
 }) {
 	const image = itemImageUrl(item, "512");
 	return (
-		<div className="flex flex-col items-center px-8 pb-8 pt-10 text-center">
+		<div className="flex w-full max-w-sm flex-col items-center px-8 pb-8 pt-10 text-center">
 			<button
 				type="button"
 				onClick={onClose}

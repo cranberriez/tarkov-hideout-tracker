@@ -38,41 +38,33 @@ export function ItemDetailHideoutRequirements({
 	const levels = Array.from({ length: maxStationLevel }, (_, index) => index + 1);
 	const isRoomyLayout = maxStationLevel <= 3;
 	const precedingLevelColumns = maxStationLevel > 1 ? `repeat(${maxStationLevel - 1}, minmax(76px, 1fr)) ` : "";
-	const precedingStationRows =
-		stationRequirements.length > 1 ? `repeat(${stationRequirements.length - 1}, max-content) ` : "";
 
 	return (
 		<div className="min-h-0 flex-1 overflow-x-auto">
 			<div
 				role="table"
 				aria-label="Hideout station item requirements"
-				className="grid min-h-full w-full"
+				className="grid w-full gap-y-1.5"
 				style={{
 					gridTemplateColumns: `minmax(156px, 240px) ${precedingLevelColumns}minmax(80px, 1.05fr)`,
-					gridTemplateRows: `auto ${precedingStationRows}minmax(max-content, 1fr)`,
 				}}
 			>
 				<div
 					role="row"
-					className="col-span-full grid grid-cols-subgrid border-b border-border-color bg-shadow/15 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground"
+					className="col-span-full grid grid-cols-subgrid text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground"
 				>
-					<div role="columnheader" className="p-2">
+					<div role="columnheader" className="px-2 py-1">
 						Station
 					</div>
 					{levels.map((level) => (
-						<div
-							key={level}
-							role="columnheader"
-							className={`p-2 text-left ${level % 2 !== 0 ? "bg-highlight/[0.035]" : ""}`}
-						>
+						<div key={level} role="columnheader" className="px-2 py-1">
 							Level {level}
 						</div>
 					))}
 				</div>
 
-				{stationRequirements.map(([stationName, reqs], stationIndex) => {
+				{stationRequirements.map(([stationName, reqs]) => {
 					const station = reqs[0];
-					const isLastStation = stationIndex === stationRequirements.length - 1;
 					const currentLevel = stationLevels[station.stationId] ?? 0;
 					const isHidden = hiddenStations[station.stationId];
 					const isComplete = reqs.every((req) => req.isCompleted);
@@ -87,14 +79,11 @@ export function ItemDetailHideoutRequirements({
 						<div
 							key={station.stationId}
 							role="row"
-							className={`col-span-full grid grid-cols-subgrid border-b border-border-color last:border-b-0 ${
-								isComplete ? "bg-success/[0.025]" : ""
+							className={`col-span-full grid grid-cols-subgrid overflow-hidden rounded-lg ${
+								isComplete ? "bg-success/5" : "bg-highlight/[0.025]"
 							}`}
 						>
-							<div
-								role="cell"
-								className={`flex min-h-14 min-w-0 gap-2.5 p-2 ${isLastStation ? "items-start" : "items-center"}`}
-							>
+							<div role="cell" className="flex min-h-14 min-w-0 items-center gap-2.5 p-2">
 								<span
 									className={`relative shrink-0 overflow-hidden rounded-md bg-highlight/5 ${
 										isRoomyLayout ? "h-10 w-10" : "h-8 w-8"
@@ -135,9 +124,7 @@ export function ItemDetailHideoutRequirements({
 								<div
 									key={level}
 									role="cell"
-									className={`flex min-h-14 min-w-0 flex-col items-start p-2 ${
-										isLastStation ? "justify-start" : "justify-center"
-									} ${level % 2 !== 0 ? "bg-highlight/[0.035]" : ""}`}
+									className={`flex min-h-14 min-w-0 flex-col items-start p-2 justify-center ${level % 2 !== 0 ? "bg-highlight/[0.035]" : ""}`}
 								>
 									{(requirementsByLevel.get(level) ?? []).map((requirement) => (
 										<RequirementCell

@@ -50,7 +50,7 @@ export function ItemDetailAcquisition({
 			});
 
 	return (
-		<div className="divide-y divide-border-color">
+		<div className="space-y-1.5">
 			{sorted.map((offer) => {
 				const evaluation = evaluationsById[offer.id];
 				const currentLoyalty = traderLoyaltyLevels[offer.trader.id] ?? 1;
@@ -58,7 +58,7 @@ export function ItemDetailAcquisition({
 				const questMet = !offer.taskUnlock || completedQuests[offer.taskUnlock.id] === true;
 				const available = loyaltyMet && questMet;
 				return (
-					<div key={offer.id} className="bg-shadow/10 px-3 py-3 hover:bg-highlight/[0.02]">
+					<div key={offer.id} className="rounded-lg bg-highlight/[0.035] px-2.5 py-2 hover:bg-highlight/[0.055]">
 						<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
 							<div className="flex min-w-48 flex-1 items-center gap-2.5">
 								{offer.trader.imageLink ? (

@@ -25,7 +25,7 @@ export function ItemDetailInventory({
 }: ItemDetailInventoryProps) {
 	return (
 		<ItemDetailSection title="Inventory">
-			<div className="space-y-1 bg-shadow/10">
+			<div className="space-y-2">
 				<CountControl label="Standard" value={draftNonFir} onChange={setDraftNonFir} />
 				<CountControl label="Found in raid" value={draftFir} onChange={setDraftFir} fir />
 			</div>
@@ -75,7 +75,7 @@ function CountControl({
 				<span className={`h-2 w-2 rounded-full ${fir ? "bg-fir" : "bg-success"}`} />
 				{label}
 			</div>
-			<div className="flex items-center overflow-hidden rounded-md border border-border-color bg-shadow/35">
+			<div className="flex items-center overflow-hidden rounded-lg bg-highlight/5">
 				<button
 					type="button"
 					onClick={() => onChange(Math.max(0, value - 1))}
@@ -89,7 +89,7 @@ function CountControl({
 					min={0}
 					value={value}
 					onChange={(event) => updateFromInput(event.target.value)}
-					className="h-8 w-12 border-x border-border-color bg-transparent text-center font-mono text-sm font-semibold text-foreground outline-none focus:bg-highlight/5"
+					className="h-8 w-12 bg-transparent text-center font-mono text-sm font-semibold text-foreground outline-none focus:bg-highlight/5"
 					aria-label={`${label} item count`}
 				/>
 				<button

@@ -79,7 +79,7 @@ export function RouteIcon({
 	automaticFallback?: boolean;
 	title?: string;
 }) {
-	const classes = `${rowRail ? "relative h-full w-8 shrink-0 self-stretch rounded-none" : preview ? "relative size-7 shrink-0 rounded shadow-md" : inline ? "relative size-[18px] shrink-0 rounded-[3px] shadow-md" : "absolute -left-1 -top-1 z-10 size-[18px] rounded-[3px] shadow-md"} flex items-center justify-center`;
+	const classes = `${rowRail ? "relative h-full w-8 shrink-0 self-stretch rounded-md" : preview ? "relative size-7 shrink-0 rounded shadow-md" : inline ? "relative size-[18px] shrink-0 rounded-[3px] shadow-md" : "absolute -left-1 -top-1 z-10 size-[18px] rounded-[3px] shadow-md"} flex items-center justify-center`;
 	const iconClasses = preview ? "size-4 stroke-[3]" : "size-3.5 stroke-[3]";
 	const caret = switchable ? (
 		<ChevronDown className="absolute bottom-0.5 right-0.5 size-2 stroke-[3] text-foreground" />

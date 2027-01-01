@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { TarkovJsonGameMode } from "@/lib/game-mode";
 import { useGameDataEnabled } from "@/lib/query/game-data";
+import { itemChecklistPageQueryOptions } from "@/lib/query/page-data";
 import { PartialDataError, RequestError } from "@/lib/query/request";
 import type { ItemAcquisitionTreeData, ItemRelationsPayload, ItemUsageData } from "@/types/contracts";
 import { getItemRelationErrors } from "./item-detail-data";
@@ -40,7 +41,9 @@ export function useItemDetailRequestController({
 	const gameDataEnabled = useGameDataEnabled(mode);
 	const enabled = isOpen && activeItemId.length > 0 && gameDataEnabled;
 	const relationsQuery = useQuery({ ...itemRelationsQueryOptions(mode, activeItemId), enabled });
-	const usageQuery = useQuery({ ...itemUsageQueryOptions(mode, activeItemId), enabled: enabled && loadRecipes });
+	// Reuse the full availability set when the checklist is already open. Never fetch it for a dialog.
+	const checklist = useQuery({ ...itemChecklistPageQueryOptions(mode), enabled: false });
+	const usageQuery = useQuery({ ...itemUsageQueryOptions(mode, activeItemId), enabled });
 	const treeQuery = useQuery({ ...itemAcquisitionQueryOptions(mode, activeItemId), enabled: enabled && loadRecipes });
 
 	// Keys are mode-scoped, so hydrated or cached data renders before the saved profile
@@ -61,12 +64,13 @@ export function useItemDetailRequestController({
 
 	return {
 		relations,
+		availabilityQuests: checklist.data?.questAvailabilityQuests ?? relations?.questAvailabilityQuests,
 		relationErrors: getItemRelationErrors(relations, relationsRequestError),
 		relationsLoading: waiting(relations) || (enabled && relations === null && relationsQuery.isPending),
 		retryRelations: () => relationsQuery.refetch(),
 		usage,
 		usageError: usageRequestError,
-		usageLoading: loadRecipes && (waiting(usage) || (enabled && usage === null && usageQuery.isPending)),
+		usageLoading: waiting(usage) || (enabled && usage === null && usageQuery.isPending),
 		retryUsage: () => usageQuery.refetch(),
 		tree,
 		treeError: treeRequestError ?? treeDomainError,

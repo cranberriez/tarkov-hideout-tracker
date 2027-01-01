@@ -584,6 +584,24 @@ test("acquisition graph keeps barter routes when craft loading fails", async () 
 	assert.equal(data.freshness.craftsUpdatedAt, null);
 });
 
+test("relation availability includes tasks that count toward a trader tier gate", async () => {
+	const gated = fullQuest("gated", { objectiveItemIds: ["target"] });
+	gated.otherRequirements = [
+		{ type: "globalVariable", variableId: "6a59f3ba06c8949abad30871", compareMethod: ">=", value: 1 },
+	];
+	const contributor = fullQuest("skier-task");
+	contributor.trader = { id: "skier", name: "Skier", normalizedName: "skier" };
+	const repository = createRepository({
+		quests: async () => result([gated, contributor, fullQuest("unrelated")], 20),
+	});
+	const data = await getItemRelationsData("target", "regular", repository);
+	assert.deepEqual(data.questAvailabilityQuests.map((quest) => quest.id).sort(), ["gated", "skier-task"]);
+	assert.deepEqual(
+		data.questItemIndex[0].quests.map((quest) => quest.questId),
+		["gated"],
+	);
+});
+
 test("relations return only matching hideout and quest data with prerequisite availability", async () => {
 	const itemCalls: string[][] = [];
 	const priceCalls: string[][] = [];

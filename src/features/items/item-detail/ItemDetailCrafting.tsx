@@ -50,7 +50,7 @@ export function ItemDetailCrafting({
 					Number(isCraftAvailable(a, completedQuests, stationLevels, gameEdition)) || a.level - b.level,
 	);
 	return (
-		<div className="divide-y divide-border-color">
+		<div className="space-y-1.5">
 			{sorted.map((recipe) => {
 				const evaluation = evaluationsById[recipe.id];
 				const currentLevel = stationLevels[recipe.station.id] ?? 0;
@@ -59,7 +59,7 @@ export function ItemDetailCrafting({
 				const editionMet = isEditionAllowed(recipe.gameEditions, gameEdition);
 				const available = stationMet && questMet && editionMet;
 				return (
-					<div key={recipe.id} className="bg-shadow/10 px-3 py-3 hover:bg-highlight/[0.02]">
+					<div key={recipe.id} className="rounded-lg bg-highlight/[0.035] px-2.5 py-2 hover:bg-highlight/[0.055]">
 						<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
 							<div className="flex min-w-48 flex-1 items-center gap-2.5">
 								{recipe.station.imageLink ? (

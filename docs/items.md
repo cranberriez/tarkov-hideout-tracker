@@ -129,15 +129,20 @@ UI only when opened.
 - **Data:** the [details controller](../src/features/items/item-detail/useItemDetailsController.ts)
   derives values for both the dialog and the [item page](../src/features/items/item-detail/ItemDetailsPage.tsx);
   the [request controller](../src/features/items/item-detail/useItemDetailRequestController.ts)
-  owns mode-aware relations, usage and acquisition queries. Relations load on open; usage,
-  acquisition and ingredient prices wait until a Traders or Crafting tab is first visited.
+  owns mode-aware relations, usage and acquisition queries. Relations and usage load together
+  so the [layout model](../src/features/items/item-detail/item-detail-layout.ts) can omit empty
+  sections while keeping failed sections accessible. Acquisition and ingredient prices wait
+  until a trader or crafting section is shown, including when it opens by default.
   Only complete responses enter the reusable cache; partial payloads show their errors and stay
   retryable. Hideout and Quests tabs report their own errors. Current prices share one
   mode/item cache across lists, profits and details.
 - **Item page** `/items/[itemId]` server-renders catalog identity without mutable trader offers
   and is linked only from `/dev`. Profile-dependent status renders after the saved profile
   loads; until then the controller uses the store's initial state so server HTML and hydration agree.
-- Demand totals use the specific-item quest index: any-of groups appear as uses but neither add
+- Item details opt into filtered uses in the [quest index](../src/lib/quests/quest-item-index.ts).
+  Count displayed quest rows separately from active demand so checklist filters and completion
+  cannot hide an item's quest references. Only active specific-item requirements add demand.
+  Any-of groups appear as uses but neither add
   FiR demand to every eligible item nor subtract from that item's own requirements.
 
 ## Entity hover previews

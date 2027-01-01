@@ -33,11 +33,16 @@ test("usage tab content scrolls independently below a fixed tab bar", () => {
 				crafts: [],
 				usedInBarters: [],
 				usedInCrafts: [],
-				relationsLoading: true,
-				relationErrors: { hideout: null, quests: null },
+				relationsLoading: false,
+				relationErrors: { hideout: "Station data missing", quests: "Quest data missing" },
 				onRetryRelations: () => {},
 				acquisitionLoading: false,
-				usageLoaded: false,
+				presentation: {
+					layout: "full",
+					uses: ["hideout", "quests"],
+					counts: { hideout: 0, quests: 0, traders: 0, crafting: 0 },
+					activeTab: "hideout",
+				},
 				barterError: null,
 				craftError: null,
 				onRetryAcquisition: () => {},
@@ -58,8 +63,8 @@ test("usage tab content scrolls independently below a fixed tab bar", () => {
 	);
 
 	assert.match(markup, /class="[^"]*shrink-0[^"]*" role="tablist"/);
-	assert.match(markup, /role="tabpanel"[^>]*class="[^"]*max-h-\[700px\][^"]*overflow-y-auto/);
-	// Unrequested recipe tabs remain selectable, with no misleading zero count or hidden loading panel.
-	assert.match(markup, /role="tab" aria-selected="false"[^>]*>.*?Traders<\/button>/);
-	assert.doesNotMatch(markup, /Loading acquisition data/);
+	assert.match(markup, /role="tabpanel"[^>]*class="[^"]*min-h-0[^"]*overflow-y-auto/);
+	assert.match(markup, /Station data missing/);
+	assert.match(markup, /Try again/);
+	assert.doesNotMatch(markup, /Traders|Crafting|History|Analytics/);
 });

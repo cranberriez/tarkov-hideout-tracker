@@ -154,8 +154,15 @@ export function countCompletedTraderTierQuests(
 
 export type CompletedTraderTierQuestCounts = ReadonlyMap<string, number>;
 
-function traderTierCountKey(counter: TraderTierCompletionCounter) {
+export function traderTierCountKey(counter: TraderTierCompletionCounter) {
 	return `${normalizeTraderName(counter.trader)}:${counter.tier}`;
+}
+
+export function questCompletionTierKey(quest: TraderTierQuest) {
+	return traderTierCountKey({
+		trader: quest.trader.normalizedName || quest.trader.name,
+		tier: getQuestTraderTabLoyaltyLevel(quest),
+	});
 }
 
 /** Build counts for one quest set and profile snapshot; never share across modes. */
@@ -171,10 +178,7 @@ export function buildCompletedTraderTierQuestCounts(
 	}
 	for (const quest of quests) {
 		if (quest.removed || !completedQuests[quest.id] || isEssentialQuest(quest.id)) continue;
-		const key = traderTierCountKey({
-			trader: quest.trader.normalizedName || quest.trader.name,
-			tier: getQuestTraderTabLoyaltyLevel(quest),
-		});
+		const key = questCompletionTierKey(quest);
 		counts.set(key, (counts.get(key) ?? 0) + 1);
 	}
 	return counts;

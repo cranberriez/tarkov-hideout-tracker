@@ -4,7 +4,7 @@ import type { PreviewItem } from "@/components/entities/item-link";
 import { ItemDetailItemChip } from "./ItemDetailItemChip";
 
 /**
- * Inputs followed by `→ output` on one wrapping line inside a single shaded panel; the arrow
+ * Inputs followed by `→ output` on one wrapping line inside a recipe row; the arrow
  * and output wrap together. Children should be `flat` chips.
  */
 export function ItemDetailRecipeFlow({
@@ -23,7 +23,7 @@ export function ItemDetailRecipeFlow({
 	outputIsViewedItem: boolean;
 }) {
 	return (
-		<div className="mt-2.5 flex flex-wrap items-center gap-1 rounded-[4px] bg-highlight/[0.035] p-1">
+		<div className="mt-1.5 flex flex-wrap items-center gap-1">
 			{children}
 			<span className="flex items-center gap-2">
 				<ArrowRight size={16} className="mx-0.5 shrink-0 text-foreground/55" aria-hidden="true" />

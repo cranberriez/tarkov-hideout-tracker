@@ -1,6 +1,7 @@
 "use client";
 
 import { useUIStore } from "@/lib/stores/useUIStore";
+import Image from "next/image";
 import { useId, useState } from "react";
 import { useProfitPricingContext } from "./ProfitPricingContext";
 import { ItemImage } from "@/components/entities/item-image";
@@ -38,6 +39,7 @@ export function RecipeItem({
 	routeContext,
 	detail,
 	showRouteIcon = true,
+	featured = false,
 	compactLine = false,
 	onGoToRecipe,
 	recipePreview,
@@ -58,6 +60,8 @@ export function RecipeItem({
 	routeContext: RouteContext;
 	detail?: string;
 	showRouteIcon?: boolean;
+	/** Full-name output at the top of a recipe breakdown. */
+	featured?: boolean;
 	compactLine?: boolean;
 	onGoToRecipe?: GoToRecipeHandler;
 	recipePreview?: RecipePreviewData;
@@ -314,7 +318,7 @@ export function RecipeItem({
 						<RecipeItemLink
 							item={item}
 							linkProps={itemLinkProps}
-							className="relative flex size-12 shrink-0 items-center justify-center bg-highlight/[0.025] transition hover:bg-highlight/10"
+							className={`relative flex shrink-0 items-center justify-center transition hover:bg-highlight/10 ${featured ? "size-20 rounded-lg sm:size-24" : "size-12 bg-highlight/[0.025]"}`}
 						>
 							{showRouteIcon && <RouteIcon method={method} />}
 							{plan?.isTool && (
@@ -322,7 +326,16 @@ export function RecipeItem({
 									tool
 								</span>
 							)}
-							{item ? (
+							{featured && item ? (
+								<Image
+									src={itemImageUrl(item, "512")}
+									width={96}
+									height={96}
+									unoptimized
+									alt=""
+									className="size-full object-contain p-1 drop-shadow-lg"
+								/>
+							) : item ? (
 								<ItemImage item={item} size={48} className="size-12 object-contain" />
 							) : (
 								<span className="size-12" />
@@ -330,10 +343,14 @@ export function RecipeItem({
 						</RecipeItemLink>
 						<span className="flex min-w-0 flex-1 flex-col items-start justify-center gap-0.5">
 							<span
-								className="w-full truncate text-[13px] font-medium leading-tight text-foreground"
+								className={
+									featured
+										? "mb-1 wrap-anywhere text-lg font-semibold leading-tight text-foreground sm:text-2xl"
+										: "w-full truncate text-[13px] font-medium leading-tight text-foreground"
+								}
 								title={item?.name}
 							>
-								{item?.shortName ?? item?.name ?? "Unknown item"}
+								{(featured ? item?.name : (item?.shortName ?? item?.name)) ?? "Unknown item"}
 							</span>
 							{!plan?.isTool && (
 								<>

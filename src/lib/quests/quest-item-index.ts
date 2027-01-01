@@ -173,6 +173,8 @@ export interface QuestItemDeriveOptions {
 	showFutureFir?: boolean;
 	showIgnored?: boolean;
 	includeCompleted?: boolean;
+	/** Item details can list future and ignored uses without increasing checklist demand. */
+	includeFilteredUses?: boolean;
 }
 
 interface QuestItemDeriveContext {
@@ -192,6 +194,7 @@ interface QuestItemDeriveContext {
 	showFutureFir: boolean;
 	showIgnored: boolean;
 	includeCompleted: boolean;
+	includeFilteredUses: boolean;
 	questsById: ReadonlyMap<string, QuestAvailabilityQuest>;
 }
 
@@ -606,6 +609,7 @@ function createQuestItemDeriveContext(options: QuestItemDeriveOptions): QuestIte
 		showFutureFir,
 		showIgnored,
 		includeCompleted,
+		includeFilteredUses: options.includeFilteredUses ?? false,
 		questsById,
 	};
 }
@@ -695,7 +699,9 @@ function deriveQuestItemStateFromContext(
 				!isVisibleByMode;
 			const isActive = isVisibleByMode || isPinnedOverride || isFutureFirOverride;
 
-			if (!isActive && !(context.includeCompleted && isCompleted)) {
+			const showFiltered =
+				context.includeFilteredUses && matchesVisibilityFilters && !isCompleted && !isFailed && !isDisabled;
+			if (!isActive && !showFiltered && !(context.includeCompleted && isCompleted)) {
 				return null;
 			}
 
@@ -823,7 +829,7 @@ export function deriveQuestAnyOfGroups(
 				context.showFutureFir && group.requiredFirCount > 0 && !isCompleted && !isIgnored && !isVisibleByMode;
 			const isActive = isVisibleByMode || isPinnedOverride || isFutureFirOverride;
 
-			if (!isActive && !(context.includeCompleted && isCompleted)) return null;
+			if (!isActive && !(isCompleted ? context.includeCompleted : context.includeFilteredUses)) return null;
 
 			let status: DerivedQuestItemStatus = "future";
 			if (isCompleted) status = "completed";
