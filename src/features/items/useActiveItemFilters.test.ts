@@ -9,7 +9,22 @@ const neutral = () => ({
 	itemIgnoreStationGoals: true,
 	itemQuestVisibilityMode: "allFuture" as const,
 	itemShowFutureFir: true,
-	itemShowIgnored: true,
+	itemShowIgnored: false,
+});
+
+test("show ignored is only active when enabled and removing it hides ignored quests", () => {
+	const state = { ...neutral(), ignoredQuests: { quest: true } };
+	assert.deepEqual(createItemFilterControls(state, state, "", () => {}).filters, []);
+	let enabled = true;
+	const { filters } = createItemFilterControls(
+		{ ...state, itemShowIgnored: true },
+		{ ...state, setItemShowIgnored: (value) => { enabled = value; } },
+		"",
+		() => {},
+	);
+	assert.deepEqual(filters.map((filter) => filter.id), ["ignored"]);
+	filters[0].onRemove();
+	assert.equal(enabled, false);
 });
 
 test("item active filters exclude layout, sort and inactive numeric values", () => {
@@ -86,7 +101,7 @@ test("clear search and item filters preserves saved entities, progress and displ
 		itemSourceFilter: "quest" as const,
 		itemQuestVisibilityMode: "custom" as const,
 		itemShowFutureFir: false,
-		itemShowIgnored: false,
+		itemShowIgnored: true,
 		itemShowPinnedQuestOnly: true,
 		itemIgnoreStationGoals: false,
 	};
@@ -126,6 +141,6 @@ test("clear search and item filters preserves saved entities, progress and displ
 		setItemShowPinnedQuestOnly: false,
 		setItemQuestVisibilityMode: "allFuture",
 		setItemShowFutureFir: true,
-		setItemShowIgnored: true,
+		setItemShowIgnored: false,
 	});
 });

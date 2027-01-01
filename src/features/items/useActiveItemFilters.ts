@@ -21,7 +21,6 @@ const selectItemFilterState = (state: ReturnType<typeof useUserStore.getState>) 
 	itemShowPinnedQuestOnly: state.itemShowPinnedQuestOnly,
 	itemShowFutureFir: state.itemShowFutureFir,
 	itemShowIgnored: state.itemShowIgnored,
-	ignoredQuests: state.ignoredQuests,
 });
 
 export function createItemFilterControls(
@@ -99,12 +98,12 @@ export function createItemFilterControls(
 				icon: ScrollText,
 				onRemove: () => actions.setItemShowFutureFir(true),
 			});
-		if (!state.itemShowIgnored && Object.values(state.ignoredQuests).some(Boolean))
+		if (state.itemShowIgnored)
 			filters.push({
 				id: "ignored",
-				label: "Ignored quests excluded",
+				label: "Show ignored quests",
 				icon: ScrollText,
-				onRemove: () => actions.setItemShowIgnored(true),
+				onRemove: () => actions.setItemShowIgnored(false),
 			});
 	}
 	return {
@@ -120,7 +119,7 @@ export function createItemFilterControls(
 			actions.setItemShowPinnedQuestOnly(false);
 			actions.setItemQuestVisibilityMode("allFuture");
 			actions.setItemShowFutureFir(true);
-			actions.setItemShowIgnored(true);
+			actions.setItemShowIgnored(false);
 		},
 	};
 }

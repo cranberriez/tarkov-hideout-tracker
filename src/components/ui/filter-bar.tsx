@@ -18,22 +18,22 @@ export function FilterBar({ className, ...props }: ComponentProps<"div">) {
 	);
 }
 
-/** Collapsible strip tucked under the preceding `FilterBar`, which must stack above it (e.g. `relative z-40`). */
+/** Optionally collapsible strip tucked under the preceding `FilterBar`, which must stack above it (e.g. `relative z-40`). */
 export function FilterDrawer({
-	open,
+	open = true,
 	onOpenChange,
 	label,
 	className,
 	contentClassName,
 	children,
 }: {
-	open: boolean;
-	onOpenChange: (open: boolean) => void;
-	label: string;
 	className?: string;
 	contentClassName?: string;
 	children: ReactNode;
-}) {
+} & (
+	| { open: boolean; onOpenChange: (open: boolean) => void; label: string }
+	| { open?: never; onOpenChange?: never; label?: never }
+)) {
 	const contentId = useId();
 	return (
 		<div
@@ -49,22 +49,24 @@ export function FilterDrawer({
 					{children}
 				</div>
 			)}
-			<button
-				type="button"
-				aria-expanded={open}
-				aria-controls={open ? contentId : undefined}
-				aria-label={open ? `Hide ${label}` : `Show ${label}`}
-				title={open ? `Hide ${label}` : `Show ${label}`}
-				onClick={() => onOpenChange(!open)}
-				className={cn(
-					"flex shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand",
-					open
-						? "w-8 rounded-br-md hover:bg-highlight/5"
-						: "absolute -top-3 -right-3 size-7 rounded-full border border-highlight/15 bg-muted shadow-sm hover:bg-accent",
-				)}
-			>
-				{open ? <EyeOff size={14} /> : <Eye size={14} />}
-			</button>
+			{onOpenChange && (
+				<button
+					type="button"
+					aria-expanded={open}
+					aria-controls={open ? contentId : undefined}
+					aria-label={open ? `Hide ${label}` : `Show ${label}`}
+					title={open ? `Hide ${label}` : `Show ${label}`}
+					onClick={() => onOpenChange(!open)}
+					className={cn(
+						"flex shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand",
+						open
+							? "w-8 rounded-br-md hover:bg-highlight/5"
+							: "absolute -top-3 -right-3 size-7 rounded-full border border-highlight/15 bg-muted shadow-sm hover:bg-accent",
+					)}
+				>
+					{open ? <EyeOff size={14} /> : <Eye size={14} />}
+				</button>
+			)}
 		</div>
 	);
 }

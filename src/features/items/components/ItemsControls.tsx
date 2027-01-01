@@ -1,7 +1,7 @@
 "use client";
 
 import { type ChecklistSort, type ChecklistSortKey } from "../checklist-sort";
-import { useId, useState } from "react";
+import { useId } from "react";
 import { FilterDrawer, FilterPanel } from "@/components/ui/filter-bar";
 import { ActiveFilters } from "@/components/ui/active-filters";
 import { useActiveItemFilters } from "../useActiveItemFilters";
@@ -20,7 +20,6 @@ interface ItemsControlsProps {
 
 export function ItemsControls({ searchQuery, onSearchQueryChange, sort, onSortSelect, children }: ItemsControlsProps) {
 	const panelId = useId();
-	const [drawerOpen, setDrawerOpen] = useState(true);
 	const { filters } = useActiveItemFilters(searchQuery, onSearchQueryChange);
 	const {
 		itemFiltersOpen,
@@ -113,7 +112,7 @@ export function ItemsControls({ searchQuery, onSearchQueryChange, sort, onSortSe
 					useCategorization={useCategorization}
 					onUseCategorizationChange={setUseCategorization}
 				/>
-				<FilterDrawer label="active item filters" open={drawerOpen} onOpenChange={setDrawerOpen}>
+				<FilterDrawer contentClassName="py-1">
 					<ActiveFilters filters={filters} />
 				</FilterDrawer>
 			</div>

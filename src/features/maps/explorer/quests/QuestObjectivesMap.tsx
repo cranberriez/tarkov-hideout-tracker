@@ -53,6 +53,16 @@ export function QuestObjectivesMap({
 	const visited = useUserStore((state) => state.completedQuestObjectives);
 	const calibration = useMemo(() => resolveMap(mapKey), [mapKey]);
 	const map = useRef<TarkovMapHandle>(null);
+	const container = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		const element = container.current;
+		if (!element) return;
+		// React's passive wheel handler zooms the map but cannot cancel the page scroll.
+		const containWheel = (event: WheelEvent) => event.preventDefault();
+		element.addEventListener("wheel", containWheel, { passive: false });
+		return () => element.removeEventListener("wheel", containWheel);
+	}, []);
+
 	const markers = useMemo(() => buildQuestMarkers([quest], mapKey, visited), [quest, mapKey, visited]);
 	const fit = useMemo(() => markers.flatMap((marker) => [marker.position, ...(marker.outline ?? [])]), [markers]);
 	const markersById = useMemo(() => new Map(markers.map((marker) => [marker.id, marker])), [markers]);
@@ -119,7 +129,7 @@ export function QuestObjectivesMap({
 	const cardMarker = markersById.get(pinned ?? hovered ?? "");
 
 	return (
-		<div className="absolute inset-0">
+		<div ref={container} className="absolute inset-0">
 			<div className="map-explorer h-full w-full" aria-label={`${mapName(mapKey) ?? mapKey} objective map`}>
 				<TarkovMap
 					ref={map}
