@@ -12,6 +12,7 @@ import { formatDuration, formatRoundedRoubles, formatSignedRoubles } from "../ut
 import { toolsFirst } from "@/lib/price-calculation/recipe-input";
 import { acquisitionRouteKey, hasRecipeRoute, withRequiredItemRoute } from "../utils/recipes";
 import { ingredientLockReasons, unpricedIngredientIds } from "../utils/lock-summary";
+import { useProfitPricingContext } from "./ProfitPricingContext";
 import styles from "./ProfitTable.module.css";
 import { MetricList, ProfitCell, SellValueCell, useSellSourceNote } from "./ProfitCells";
 import { RecipeChainBranch } from "./RecipeChain";
@@ -55,6 +56,8 @@ export function ProfitRow({
 	routeSelections: Record<number, string>;
 	onRouteChange: (requirementIndex: number, routeKey: string) => void;
 }) {
+	const { valueOwnedInputs } = useProfitPricingContext();
+	const costLabel = valueOwnedInputs ? "Input value" : "Cost";
 	const [expanded, setExpanded] = useState(false);
 	const evaluation = useMemo(
 		() =>
@@ -183,7 +186,7 @@ export function ProfitRow({
 								totalPrice={plan.totalCost}
 								plan={plan}
 								lockReasons={ingredientLockReasons(plan)}
-								priceKind="buy"
+								priceKind={valueOwnedInputs && !plan.isTool && plan.method !== "empty" ? "sell" : "buy"}
 								overrides={overrides}
 								onPriceChange={onPriceChange}
 								routeContext={routeContext}
@@ -205,7 +208,7 @@ export function ProfitRow({
 				</div>
 				<div className={styles.metrics}>
 					<ProfitCell
-						label="Cost"
+						label={costLabel}
 						detail={unpricedNames.length ? `No price: ${unpricedNames.join(", ")}` : undefined}
 						detailTone="danger"
 					>
@@ -244,7 +247,7 @@ export function ProfitRow({
 					<MetricList
 						warning={unpricedNames.length ? `No price: ${unpricedNames.join(", ")}` : undefined}
 						rows={[
-							{ label: "Cost", value: evaluation.cost },
+							{ label: costLabel, value: evaluation.cost },
 							{ label: "Sale proceeds", note: sellSourceNote, value: evaluation.sellValue },
 							{
 								label: "Profit",

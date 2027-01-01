@@ -86,10 +86,13 @@ function normalizeQuestChangeHistory(value: unknown): QuestChangeHistoryEntry[] 
 }
 
 /** Setup choices committed to one profile, which becomes the active profile. */
+export type HideoutModifier = "advanced" | "ref" | null;
+
 export interface CompletedSetup {
 	gameMode: GameMode;
 	gameEdition: GameEdition | null;
 	editionBonusesAppliedFor: GameEdition | null;
+	hideoutModifier?: HideoutModifier;
 	stationLevels: Record<string, number>;
 }
 
@@ -115,6 +118,7 @@ export interface PlayerProfileState {
 	questFaction: "USEC" | "BEAR" | null;
 	gameEdition: GameEdition | null;
 	editionBonusesAppliedFor: GameEdition | null;
+	hideoutModifier?: HideoutModifier;
 	hasCompletedSetup: boolean;
 }
 
@@ -140,6 +144,7 @@ export function createDefaultPlayerProfile(): PlayerProfileState {
 		questFaction: "USEC",
 		gameEdition: null,
 		editionBonusesAppliedFor: null,
+		hideoutModifier: null,
 		hasCompletedSetup: false,
 	};
 }
@@ -252,6 +257,7 @@ interface UserState {
 	isSetupOpen: boolean;
 
 	editionBonusesAppliedFor: GameEdition | null;
+	hideoutModifier?: HideoutModifier;
 
 	// Actions
 	setStationLevel: (stationId: string, level: number) => void;
@@ -936,6 +942,7 @@ export const useUserStore = create<UserState>()(
 							...((seasonId ? state.seasonalProfiles[seasonId] : state.profiles[gameMode]) ??
 								createDefaultPlayerProfile()),
 							...setup,
+							hideoutModifier: seasonId === "season-2" ? (setup.hideoutModifier ?? null) : null,
 							hasCompletedSetup: true,
 						};
 						if (gameMode !== state.gameMode && typeof document !== "undefined") {

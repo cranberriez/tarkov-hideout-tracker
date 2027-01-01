@@ -1,3 +1,4 @@
+import { traderInfo } from "@/lib/data/traders";
 import { CraftingSettings } from "./CraftingSettings";
 import Image from "next/image";
 import { Pin, Users, Wrench } from "lucide-react";
@@ -27,6 +28,8 @@ export function ProfitPageControls({
 	onHideoutManagementSkillLevelChange,
 	search,
 	onSearchChange,
+	excludeRef,
+	onTraderPreset,
 	traderSourceIds,
 	onTraderSourceIdsChange,
 	stationSourceIds,
@@ -65,6 +68,8 @@ export function ProfitPageControls({
 	onHideoutManagementSkillLevelChange: (value: number) => void;
 	search: string;
 	onSearchChange: (value: string) => void;
+	excludeRef: boolean;
+	onTraderPreset: (include: boolean) => void;
 	traderSourceIds: string[];
 	onTraderSourceIdsChange: (value: string[]) => void;
 	stationSourceIds: string[];
@@ -106,6 +111,8 @@ export function ProfitPageControls({
 				/>
 			) : (
 				<TraderSourceSelect
+					excludeRef={excludeRef}
+					onPreset={onTraderPreset}
 					selectedSourceIds={traderSourceIds}
 					onSelectedSourceIdsChange={onTraderSourceIdsChange}
 					sources={sources}
@@ -248,10 +255,14 @@ function StationIcon({ source }: { source: SourceOption }) {
 }
 
 function TraderSourceSelect({
+	excludeRef,
+	onPreset,
 	selectedSourceIds,
 	onSelectedSourceIdsChange,
 	sources,
 }: {
+	excludeRef: boolean;
+	onPreset: (include: boolean) => void;
 	selectedSourceIds: string[];
 	onSelectedSourceIdsChange: (value: string[]) => void;
 	sources: SourceOption[];
@@ -260,7 +271,9 @@ function TraderSourceSelect({
 	const selectedSource = selectedSources.length === 1 ? selectedSources[0] : undefined;
 	const selectionLabel =
 		selectedSources.length === 0
-			? "All traders"
+			? excludeRef
+				? "All except Ref"
+				: "All traders"
 			: selectedSource
 				? selectedSource.name
 				: `${selectedSources.length} traders`;
@@ -280,12 +293,18 @@ function TraderSourceSelect({
 			}
 		>
 			<FilterMultiSelectItem
-				checked={selectedSourceIds.length === 0}
-				onCheckedChange={() => onSelectedSourceIdsChange([])}
+				checked={!excludeRef && selectedSourceIds.length === 0}
+				onCheckedChange={() => onPreset(true)}
 			>
 				<Users className="size-6 text-muted-foreground" />
 				<span className="flex-1">All traders</span>
 			</FilterMultiSelectItem>
+			{sources.some((source) => traderInfo(source.id).normalizedName === "ref") && (
+				<FilterMultiSelectItem checked={excludeRef} onCheckedChange={() => onPreset(false)}>
+					<Users className="size-6 text-muted-foreground" />
+					<span className="flex-1">All except Ref</span>
+				</FilterMultiSelectItem>
+			)}
 			{sources.map((source) => {
 				const checked = selectedSourceIds.includes(source.id);
 				return (

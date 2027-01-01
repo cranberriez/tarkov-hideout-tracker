@@ -7,6 +7,7 @@ import type { LockChipNames } from "../utils/lock-summary";
 export const ProfitPricingContext = createContext<
 	Pick<
 		PriceCalculationContext,
+		| "valueOwnedInputs"
 		| "playerLevel"
 		| "useTraderSaleForLockedOutputs"
 		| "stationLevels"

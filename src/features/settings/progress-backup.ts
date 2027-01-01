@@ -84,6 +84,7 @@ export function parseProgressBackup(raw: string): ProgressBackup {
 		const profile = exact(entry, ["progress", "kappa", "skills"]);
 		const progress = object(profile.progress);
 		if (!Object.hasOwn(progress, "extraTaskCounts")) progress.extraTaskCounts = {};
+		if (!Object.hasOwn(progress, "hideoutModifier")) progress.hideoutModifier = null;
 		const p = exact(progress, Object.keys(emptyBackupProfile().progress));
 		dictionary(p.extraTaskCounts, (v) => number(v));
 		if (scope !== "KORD:season-2" && Object.keys(object(p.extraTaskCounts)).length)
@@ -105,6 +106,11 @@ export function parseProgressBackup(raw: string): ProgressBackup {
 		if (![null, "USEC", "BEAR"].includes(p.questFaction as string | null)) throw new Error("Invalid faction.");
 		edition(p.gameEdition);
 		edition(p.editionBonusesAppliedFor);
+		if (
+			p.hideoutModifier !== null &&
+			(scope !== "KORD:season-2" || (p.hideoutModifier !== "advanced" && p.hideoutModifier !== "ref"))
+		)
+			throw new Error("Invalid UNTAR hideout modifier.");
 		boolean(p.hasCompletedSetup);
 		if (!Array.isArray(p.questChangeHistory)) throw new Error("Invalid quest history.");
 		for (const value of p.questChangeHistory) {
@@ -157,6 +163,7 @@ export const PROGRESS_LABELS: Record<keyof PlayerProgress, string> = {
 	questFaction: "Faction",
 	gameEdition: "Game edition",
 	editionBonusesAppliedFor: "Applied edition bonuses",
+	hideoutModifier: "UNTAR hideout modifier",
 	hasCompletedSetup: "Character setup complete",
 };
 export function comparisonRows(current: BackupProfile, incoming: BackupProfile) {

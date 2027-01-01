@@ -5,6 +5,8 @@ import type { GameMode } from "@/lib/game-mode";
 export interface ProfitOptions {
 	craftingSkillLevel: number;
 	hideoutManagementSkillLevel: number;
+	includeRef: boolean;
+	valueOwnedInputs: boolean | null;
 	availableOnly: boolean;
 	profitableOnly: boolean;
 	showTopOnly: boolean;
@@ -25,6 +27,8 @@ export interface ProfitOptions {
 export const DEFAULT_PROFIT_OPTIONS: ProfitOptions = {
 	craftingSkillLevel: 0,
 	hideoutManagementSkillLevel: 0,
+	includeRef: false,
+	valueOwnedInputs: null,
 	availableOnly: false,
 	profitableOnly: false,
 	showTopOnly: false,
@@ -58,6 +62,8 @@ export function parseProfitOptions(raw: string | null): ProfitOptions {
 		lockFilters: { ...DEFAULT_PROFIT_OPTIONS.lockFilters },
 	};
 	for (const key of [
+		"includeRef",
+		"valueOwnedInputs",
 		"availableOnly",
 		"profitableOnly",
 		"showTopOnly",

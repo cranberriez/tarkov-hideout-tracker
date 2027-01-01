@@ -6,6 +6,7 @@ import {
 	preferLockedRecipeRoutes,
 	passesLockFilters,
 	acquisitionRouteKey,
+	sortByIngredients,
 	compareEvaluations,
 	compareEvaluationsByBaseline,
 	topEvaluationsPerSource,
@@ -565,4 +566,16 @@ test("locked route preference selects priced recipes, preserves locks and recalc
 	assert.equal(preferLockedRecipeRoutes(barterOnly, true).requiredItems[0].method, "barter");
 	const unpriced = { ...barterOnly, requiredItems: [{ ...barterOnly.requiredItems[0], totalCost: null }] };
 	assert.equal(preferLockedRecipeRoutes(unpriced, true).cost, 120);
+});
+
+test("shared ingredient groups ignore input order and reusable tools", () => {
+	const row = (id: string, ...ids: string[]) => ({
+		...evaluation(id, {}),
+		requiredItems: ids.map((itemId) => ({ itemId, isTool: itemId === "tool" }) as AcquisitionPlan),
+	});
+	const rows = [row("1", "z", "a", "tool"), row("2", "b", "tool"), row("3", "c", "z", "tool")];
+	assert.deepEqual(
+		sortByIngredients(rows, "ascending", {}).map((row) => row.id),
+		["2", "1", "3"],
+	);
 });

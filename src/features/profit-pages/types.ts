@@ -18,7 +18,7 @@ export interface ProfitLockOptionsProps {
 }
 
 export type ProfitPageKind = "barter" | "craft";
-export type SortKey = "cost" | "sellValue" | "profit" | "profitPerHour";
+export type SortKey = "ingredients" | "cost" | "sellValue" | "profit" | "profitPerHour";
 export type SortDirection = "ascending" | "descending";
 export type RouteMethod = import("@/lib/price-calculation").AcquisitionMethod;
 export type ProfitStationSource = Pick<Station, "id" | "name" | "normalizedName" | "imageLink">;

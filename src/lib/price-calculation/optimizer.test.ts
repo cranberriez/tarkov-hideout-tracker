@@ -396,6 +396,18 @@ test("compares recipe output against selling the required items", () => {
 	assert.equal(evaluation.profit, 50);
 	assert.equal(evaluation.inputSellValue, 120);
 	assert.equal(evaluation.profitVsSellingInputs, -20);
+	const input = {
+		itemsById: Object.fromEntries(items.map((entry) => [entry.id, entry])),
+		crafts: [craft],
+		barters: [],
+		valueOwnedInputs: true,
+	};
+	const owned = createRecipeCalculator(input).evaluateCraft(craft);
+	assert.equal(owned.cost, 120);
+	assert.equal(owned.requiredItems[0].method, "sell");
+	assert.equal(owned.profit, -20);
+	assert.equal(owned.profitPerHour, -1200);
+	assert.equal(createRecipeCalculator({ ...input, itemsById: { A: items[0] } }).evaluateCraft(craft).profit, null);
 });
 
 test("compares flea and trader sales in roubles while retaining trader currency", () => {

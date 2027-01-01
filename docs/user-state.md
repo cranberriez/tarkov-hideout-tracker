@@ -270,7 +270,9 @@ Check the current `migrate` implementation and
 changing defaults or profile fields; adding a field involves more than an interface.
 
 [Setup](../src/features/setup/) edits a local [draft](../src/features/setup/setup-draft.ts)
-of mode, edition and station levels. Nothing reaches the store until Save/Complete,
+of mode, edition, station levels and an optional UNTAR hideout modifier.
+The modifier is a single choice in the seasonal profile and backup. Older saves default to neither.
+Advanced Hideout applies starting levels only on opt-in, so reopening setup preserves subsequent edits. Defective Wall starts at maximum to satisfy dependencies. Stash and Cultist Circle remain edition-controlled. Nothing reaches the store until Save/Complete,
 when `completeSetup` writes the chosen profile, marks it set up and makes it active
 (including the mode cookie) in one update; closing the dialog discards the draft.
 Once any profile has completed setup its edition is inherited, so first-time setup

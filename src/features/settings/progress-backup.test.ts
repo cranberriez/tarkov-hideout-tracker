@@ -350,6 +350,7 @@ test("setup creates the current season's character and refuses KORD in the gap",
 	const draft = {
 		gameMode: "KORD" as const,
 		gameEdition: "Edge of Darkness" as never,
+		hideoutModifier: "advanced" as const,
 		editionBonusesAppliedFor: null,
 		stationLevels: {},
 	};
@@ -360,6 +361,8 @@ test("setup creates the current season's character and refuses KORD in the gap",
 	const state = useUserStore.getState();
 	assert.equal(state.selectedSeasonId, "season-2");
 	assert.equal(state.seasonalProfiles["season-2"].hasCompletedSetup, true);
+	assert.equal(state.seasonalProfiles["season-2"].hideoutModifier, "advanced");
+	assert.equal(state.seasonalProfiles["season-1"].hideoutModifier, null);
 	assert.equal(state.seasonalProfiles["season-1"].hasCompletedSetup, false);
 });
 

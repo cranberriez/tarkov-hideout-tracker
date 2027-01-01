@@ -113,7 +113,10 @@ rather than selecting routes independently.
   fuel burn and the skill's fuel effect.
 - Route profit assumes acquisition of inputs. Owned-input opportunity value compares
   selling the ingredients individually with selling the recipe output; preserve
-  that distinction in labels and calculations.
+  that distinction in labels and calculations. [Profit options](../src/features/profit-pages/useProfitOptions.ts)
+  default UNTAR to owned inputs. In that view the [calculator](../src/lib/price-calculation/optimizer.ts)
+  values consumed inputs at net sale proceeds and excludes acquisition time. Unknown sales stay unpriced.
+  The Ref preset filters displayed barter rows only, leaving both acquisition graphs intact.
 
 ## Availability and UI
 

@@ -18,6 +18,7 @@ export const PROGRESS_KEYS = [
 	"questFaction",
 	"gameEdition",
 	"editionBonusesAppliedFor",
+	"hideoutModifier",
 	"hasCompletedSetup",
 ] as const satisfies readonly (keyof PlayerProfileState)[];
 
@@ -25,6 +26,13 @@ export type PlayerProgress = Pick<PlayerProfileState, (typeof PROGRESS_KEYS)[num
 
 export function pickPlayerProgress(profile: PlayerProfileState): PlayerProgress {
 	return Object.fromEntries(
-		PROGRESS_KEYS.map((key) => [key, key === "extraTaskCounts" ? (profile.extraTaskCounts ?? {}) : profile[key]]),
+		PROGRESS_KEYS.map((key) => [
+			key,
+			key === "extraTaskCounts"
+				? (profile.extraTaskCounts ?? {})
+				: key === "hideoutModifier"
+					? (profile.hideoutModifier ?? null)
+					: profile[key],
+		]),
 	) as PlayerProgress;
 }

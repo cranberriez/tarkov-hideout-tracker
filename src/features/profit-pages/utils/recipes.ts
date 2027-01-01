@@ -88,6 +88,33 @@ export function passesLockFilters(evaluation: RecipeEvaluation, availableOnly: b
 	);
 }
 
+/** Group by the most commonly shared ingredient, then by the remaining inputs. */
+export function sortByIngredients(
+	rows: RecipeEvaluation[],
+	direction: SortDirection,
+	items: Readonly<Record<string, ItemSummary>>,
+) {
+	const frequency = new Map<string, number>();
+	const entries = rows.map((row) => {
+		const ids = [...new Set(row.requiredItems.filter((input) => !input.isTool).map((input) => input.itemId))];
+		for (const id of ids) frequency.set(id, (frequency.get(id) ?? 0) + 1);
+		return { row, ids };
+	});
+	const name = (id: string) => (items[id]?.name ?? id) + "\0" + id;
+	const keyed = entries.map(({ row, ids }) => ({
+		row,
+		key: ids
+			.sort((a, b) => frequency.get(b)! - frequency.get(a)! || name(a).localeCompare(name(b)))
+			.map(name)
+			.join("\n"),
+	}));
+	return keyed
+		.sort(
+			(a, b) => (direction === "ascending" ? 1 : -1) * a.key.localeCompare(b.key) || a.row.id.localeCompare(b.row.id),
+		)
+		.map((entry) => entry.row);
+}
+
 export function compareEvaluations(
 	left: RecipeEvaluation,
 	right: RecipeEvaluation,
@@ -407,7 +434,7 @@ export function describeRoute(plan: AcquisitionPlan, context: RouteContext) {
 	if (plan.method === "flea")
 		return "Buy from the flea market using a minimum estimate, catalog estimate, or manual buy price.";
 	if (plan.method === "sell")
-		return "Use the item's sale value as its opportunity cost because no priced acquisition route is available.";
+		return "Use the item's sale value as its opportunity cost when consuming an item you already own.";
 	if (plan.method === "trader" && plan.traderOffer) {
 		const offer = plan.traderOffer;
 		const trader = context.tradersById[offer.traderId];

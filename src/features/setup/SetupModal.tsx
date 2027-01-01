@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { useUserStore } from "@/lib/stores/useUserStore";
+import { getCurrentSeason } from "@/lib/cfg/seasons";
+import { createDefaultPlayerProfile, useUserStore } from "@/lib/stores/useUserStore";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { EditionSelection } from "./EditionSelection";
 import { GameModeSelection } from "./GameModeSelection";
@@ -14,6 +15,7 @@ import {
 	selectDraftGameEdition,
 	selectDraftGameMode,
 	setDraftStationLevel,
+	setupLevels,
 	shouldStartOnHideoutLevels,
 } from "./setup-draft";
 
@@ -35,24 +37,41 @@ export function SetupModal() {
 }
 
 function SetupDialog() {
-	const { profiles, gameMode, completeSetup, setSetupOpen } = useUserStore(
+	const season = getCurrentSeason();
+	const {
+		profiles: savedProfiles,
+		seasonalProfiles,
+		gameMode,
+		completeSetup,
+		setSetupOpen,
+	} = useUserStore(
 		useShallow((state) => ({
 			profiles: state.profiles,
+			seasonalProfiles: state.seasonalProfiles,
 			gameMode: state.gameMode,
 			completeSetup: state.completeSetup,
 			setSetupOpen: state.setSetupOpen,
 		})),
 	);
+	const current = season?.id;
+	const profiles = current
+		? { ...savedProfiles, KORD: seasonalProfiles[current] ?? createDefaultPlayerProfile() }
+		: savedProfiles;
 	const stations = STATIC_STATIONS;
+	const [edited, setEdited] = useState(new Set<string>());
 	const [draft, setDraft] = useState(() => createSetupDraft(profiles, gameMode, stations));
 	const [activeView, setActiveView] = useState<"settings" | "quick-levels">(() =>
 		shouldStartOnHideoutLevels(profiles, gameMode) ? "quick-levels" : "settings",
 	);
 	const hasCompletedSetup = profiles[draft.gameMode].hasCompletedSetup;
 
+	const untar = draft.gameMode === "KORD" && current === "season-2";
+	const stationLevels = untar
+		? setupLevels(draft, stations, edited, profiles.KORD.hideoutModifier ?? null)
+		: draft.stationLevels;
 	const handleFinish = () => {
 		// RouteGameModeSync follows the new profile. Reloading the old URL would restore its mode.
-		completeSetup(draft);
+		completeSetup({ ...draft, stationLevels });
 	};
 
 	const canFinish = draft.gameEdition !== null;
@@ -89,7 +108,10 @@ function SetupDialog() {
 						<div className="space-y-8">
 							<GameModeSelection
 								selected={draft.gameMode}
-								onSelect={(mode) => setDraft((current) => selectDraftGameMode(current, profiles, mode, stations))}
+								onSelect={(mode) => {
+									if (mode !== draft.gameMode) setEdited(new Set());
+									setDraft((current) => selectDraftGameMode(current, profiles, mode, stations));
+								}}
 							/>
 							<EditionSelection
 								selected={draft.gameEdition}
@@ -97,13 +119,39 @@ function SetupDialog() {
 							/>
 						</div>
 					) : (
-						<QuickHideoutLevels
-							stations={stations}
-							stationLevels={draft.stationLevels}
-							setStationLevel={(stationId, level) =>
-								setDraft((current) => setDraftStationLevel(current, stationId, level))
-							}
-						/>
+						<>
+							{untar && (
+								<fieldset className="mb-4">
+									<legend className="mb-2 text-sm font-medium">UNTAR hideout modifier</legend>
+									<div className="flex flex-wrap gap-4 text-sm">
+										{([null, "advanced", "ref"] as const).map((choice) => (
+											<label key={choice ?? "none"} className="flex items-center gap-2 cursor-pointer">
+												<input
+													type="radio"
+													name="hideout-modifier"
+													checked={draft.hideoutModifier === choice}
+													onChange={() => setDraft({ ...draft, hideoutModifier: choice })}
+												/>
+												{choice === null ? "Neither" : choice === "advanced" ? "Advanced Hideout" : "Ref’s Builders"}
+											</label>
+										))}
+									</div>
+									{draft.hideoutModifier === "ref" && (
+										<p className="mt-2 text-xs text-muted-foreground">
+											Ref’s Builders is saved with your profile. Station costs still show standard requirements.
+										</p>
+									)}
+								</fieldset>
+							)}
+							<QuickHideoutLevels
+								stations={stations}
+								stationLevels={stationLevels}
+								setStationLevel={(stationId, level) => {
+									setEdited((prev) => new Set(prev).add(stationId));
+									setDraft((current) => setDraftStationLevel(current, stationId, level));
+								}}
+							/>
+						</>
 					)}
 				</div>
 

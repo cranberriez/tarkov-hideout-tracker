@@ -110,6 +110,7 @@ export interface PriceCalculationContext {
 	stationLevels?: Readonly<Record<string, number>>;
 	/** Defaults to true; applies to outputs, never input opportunity values. */
 	useTraderSaleForLockedOutputs?: boolean;
+	valueOwnedInputs?: boolean;
 	maxDepth?: number;
 	allowBarters?: boolean;
 	allowCrafts?: boolean;
@@ -130,6 +131,7 @@ export interface RecipeCalculatorInput {
 	stationLevels?: Readonly<Record<string, number>>;
 	/** Defaults to true; applies to outputs, never input opportunity values. */
 	useTraderSaleForLockedOutputs?: boolean;
+	valueOwnedInputs?: boolean;
 	maxDepth?: number;
 	allowBarters?: boolean;
 	allowCrafts?: boolean;

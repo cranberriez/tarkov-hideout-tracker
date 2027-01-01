@@ -13,6 +13,7 @@ import { createRecipeCalculator } from "@/lib/price-calculation";
 import { useUserStore } from "@/lib/stores/useUserStore";
 import type { ProfitPageData } from "@/types/contracts";
 import type { BarterRecord, CraftRecord } from "@/types/recipes";
+import { traderInfo } from "@/lib/data/traders";
 import type { Trader } from "@/types/traders";
 import { BackToTopChip } from "./components/BackToTopChip";
 import { ProfitPageControls } from "./components/ProfitPageControls";
@@ -28,6 +29,7 @@ import { PROFIT_KINDS } from "./profit-kinds";
 import { FLEA_UNLOCK_LEVEL, getProfileLockGaps } from "./utils/lock-summary";
 import {
 	preferLockedRecipeRoutes,
+	sortByIngredients,
 	compareEvaluationsByBaseline,
 	getRecipeSourceId,
 	isRecipeAvailable,
@@ -71,6 +73,10 @@ export function ProfitPageClient({ kind, data }: ProfitPageClientProps) {
 	const {
 		craftingSkillLevel,
 		hideoutManagementSkillLevel,
+		includeRef,
+		setIncludeRef,
+		valueOwnedInputs,
+		setValueOwnedInputs,
 		craftingSkillForced,
 		craftingSkillNote,
 		setCraftingSkillLevel,
@@ -113,6 +119,7 @@ export function ProfitPageClient({ kind, data }: ProfitPageClientProps) {
 			craftingSkillLevel,
 			hideoutManagementSkillLevel,
 			playerLevel: pricingPlayerLevel,
+			valueOwnedInputs,
 			stationLevels,
 			useTraderSaleForLockedOutputs,
 			itemsById: itemById,
@@ -127,6 +134,7 @@ export function ProfitPageClient({ kind, data }: ProfitPageClientProps) {
 			craftingSkillLevel,
 			hideoutManagementSkillLevel,
 			pricingPlayerLevel,
+			valueOwnedInputs,
 			stationLevels,
 			useTraderSaleForLockedOutputs,
 			allowBarters,
@@ -207,34 +215,35 @@ export function ProfitPageClient({ kind, data }: ProfitPageClientProps) {
 			}))
 			.sort((a, b) => a.name.localeCompare(b.name));
 	}, [data.barters, crafts, kind, stationLevels, stationsById, tradersById]);
+	const refId = sources.find((source) => traderInfo(source.id).normalizedName === "ref")?.id;
+	const excludeRef = kind === "barter" && !includeRef && !traderSourceIds.length && !!refId;
 	const visibleEvaluations = useMemo(() => {
 		const normalizedSearch = search.trim().toLowerCase();
-		const filtered = evaluations
-			.filter((evaluation) => {
-				if (PROFIT_KINDS[kind].supportsPinning && showPinnedOnly && !pinnedCrafts[evaluation.id]) return false;
-				if (evaluation.id === targetRecipeId) return true;
-				if (!passesLockFilters(evaluation, availableOnly, lockFilters)) return false;
-				const item = itemById[evaluation.outputItemId];
-				if (
-					normalizedSearch &&
-					!item?.name.toLowerCase().includes(normalizedSearch) &&
-					!item?.shortName?.toLowerCase().includes(normalizedSearch)
-				)
-					return false;
-				const recipeSourceId = getRecipeSourceId(evaluation);
-				if (
-					kind === "craft"
-						? stationSourceIds.length > 0 && !stationSourceIds.includes(recipeSourceId)
-						: traderSourceIds.length > 0 && !traderSourceIds.includes(recipeSourceId)
-				)
-					return false;
-				if (profitableOnly && (evaluation.profit ?? Number.NEGATIVE_INFINITY) <= 0) return false;
-				if (availableOnly && !isRecipeAvailable(evaluation, stationLevels, traderLoyaltyLevels, completedQuests))
-					return false;
-				return true;
-			})
-			.sort((a, b) => compareEvaluationsByBaseline(a, b, sortKey, sortDirection, itemById, baselineEvaluationsById));
-		return showTopOnly
+		const filtered = evaluations.filter((evaluation) => {
+			if (PROFIT_KINDS[kind].supportsPinning && showPinnedOnly && !pinnedCrafts[evaluation.id]) return false;
+			if (evaluation.id === targetRecipeId) return true;
+			if (!passesLockFilters(evaluation, availableOnly, lockFilters)) return false;
+			const item = itemById[evaluation.outputItemId];
+			if (
+				normalizedSearch &&
+				!item?.name.toLowerCase().includes(normalizedSearch) &&
+				!item?.shortName?.toLowerCase().includes(normalizedSearch)
+			)
+				return false;
+			const recipeSourceId = getRecipeSourceId(evaluation);
+			if (excludeRef && recipeSourceId === refId) return false;
+			if (
+				kind === "craft"
+					? stationSourceIds.length > 0 && !stationSourceIds.includes(recipeSourceId)
+					: traderSourceIds.length > 0 && !traderSourceIds.includes(recipeSourceId)
+			)
+				return false;
+			if (profitableOnly && (evaluation.profit ?? Number.NEGATIVE_INFINITY) <= 0) return false;
+			if (availableOnly && !isRecipeAvailable(evaluation, stationLevels, traderLoyaltyLevels, completedQuests))
+				return false;
+			return true;
+		});
+		const limited = showTopOnly
 			? topEvaluationsPerSource(
 					filtered,
 					topCount,
@@ -244,7 +253,14 @@ export function ProfitPageClient({ kind, data }: ProfitPageClientProps) {
 					targetRecipeId,
 				)
 			: filtered;
+		return sortKey === "ingredients"
+			? sortByIngredients(limited, sortDirection, itemById)
+			: limited.sort((a, b) =>
+					compareEvaluationsByBaseline(a, b, sortKey, sortDirection, itemById, baselineEvaluationsById),
+				);
 	}, [
+		excludeRef,
+		refId,
 		availableOnly,
 		baselineEvaluationsById,
 		kindConfig.defaultSortKey,
@@ -281,6 +297,8 @@ export function ProfitPageClient({ kind, data }: ProfitPageClientProps) {
 			icon: Search,
 			onRemove: () => setSearch(""),
 		});
+	if (excludeRef)
+		activeFilters.push({ id: "exclude-ref", label: "All except Ref", onRemove: () => setIncludeRef(true) });
 	const selectedSources = kind === "craft" ? stationSourceIds : traderSourceIds;
 	const setSelectedSources = kind === "craft" ? setStationSourceIds : setTraderSourceIds;
 	for (const id of selectedSources)
@@ -335,6 +353,7 @@ export function ProfitPageClient({ kind, data }: ProfitPageClientProps) {
 	function clearSearchAndFilters() {
 		setSearch("");
 		setTraderSourceIds([]);
+		if (excludeRef) setIncludeRef(true);
 		setStationSourceIds([]);
 		setShowPinnedOnly(false);
 		setAvailableOnly(false);
@@ -366,6 +385,7 @@ export function ProfitPageClient({ kind, data }: ProfitPageClientProps) {
 	return (
 		<ProfitPricingContext.Provider
 			value={{
+				valueOwnedInputs,
 				playerLevel: pricingPlayerLevel,
 				stationLevels,
 				hideoutManagementSkillLevel,
@@ -381,6 +401,17 @@ export function ProfitPageClient({ kind, data }: ProfitPageClientProps) {
 		>
 			<main className="container mx-auto px-4 py-8 sm:px-6">
 				<ProfitPageHeader kind={kind} />
+				<div className="mb-4 text-sm">
+					<label className="inline-flex items-center gap-2 font-medium cursor-pointer">
+						<input type="checkbox" checked={valueOwnedInputs} onChange={(e) => setValueOwnedInputs(e.target.checked)} />
+						I already own the ingredients
+					</label>
+					<p className="text-xs text-muted-foreground">
+						{valueOwnedInputs
+							? "Profit compares selling the output with selling the ingredients separately. Without flea prices, trader offers determine sale value."
+							: "Profit is the output’s sale proceeds minus the cost of acquiring the ingredients."}
+					</p>
+				</div>
 				{data.errors.taskUnlocks && (
 					<p role="status" className="mb-4 text-xs text-warning">
 						Quest unlock details are partially unavailable: {data.errors.taskUnlocks}
@@ -399,6 +430,11 @@ export function ProfitPageClient({ kind, data }: ProfitPageClientProps) {
 						kind={kind}
 						search={search}
 						onSearchChange={setSearch}
+						excludeRef={excludeRef}
+						onTraderPreset={(include) => {
+							setTraderSourceIds([]);
+							setIncludeRef(include);
+						}}
 						traderSourceIds={traderSourceIds}
 						onTraderSourceIdsChange={setTraderSourceIds}
 						stationSourceIds={stationSourceIds}
@@ -470,7 +506,7 @@ export function ProfitPageClient({ kind, data }: ProfitPageClientProps) {
 							return;
 						}
 						setSortKey(nextSortKey);
-						setSortDirection(nextSortKey === "cost" ? "ascending" : "descending");
+						setSortDirection(nextSortKey === "cost" || nextSortKey === "ingredients" ? "ascending" : "descending");
 					}}
 					onIngredientRouteChange={(recipeId, index, routeKey) =>
 						setIngredientRouteSelections((current) => ({

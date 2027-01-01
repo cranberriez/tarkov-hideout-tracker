@@ -1,6 +1,6 @@
 import { inputAttributes } from "./recipe-input";
 import { craftingDuration } from "./crafting-skill";
-import { emptyIngredientPlan, getEmptySale } from "./empty-value";
+import { emptyIngredientPlan } from "./empty-value";
 import { craftRequiredItems, isTrackedCraft } from "./craft-rules";
 import { getFleaLockReasons, getRecipeLockReasons, getTraderLockReasons } from "./availability";
 import { getFleaPrice } from "../utils/market-price";
@@ -88,26 +88,31 @@ function sumDisplayPlanCost(plans: AcquisitionPlan[]) {
 	return total;
 }
 
-function sumRequirementSellValue(requirements: ItemAmountRef[], context: PriceCalculationContext) {
-	let total = 0;
-	for (const requirement of requirements) {
-		if (requirement.isTool) continue;
-		const emptySale = getEmptySale(context.itemsById[requirement.itemId], context.overrides, context);
-		if (emptySale !== null) {
-			if (emptySale.net === null) return null;
-			total += emptySale.net * requirement.count;
-			continue;
-		}
-		const sale = getItemSellComparison(
-			context.itemsById[requirement.itemId],
-			context.overrides,
-			{ ...context, useTraderSaleForLockedOutputs: true },
-			requirement.count,
-		);
-		if (sale.netTotal === null) return null;
-		total += sale.netTotal;
-	}
-	return total;
+function ownedInputPlan({ itemId, count: quantity }: ItemAmountRef, context: PriceCalculationContext): AcquisitionPlan {
+	const item = context.itemsById[itemId];
+	const empty = emptyIngredientPlan(item, quantity, context.overrides, context);
+	if (empty) return empty;
+	const totalCost = getItemSellComparison(
+		item,
+		context.overrides,
+		{ ...context, useTraderSaleForLockedOutputs: true },
+		quantity,
+	).netTotal;
+	if (totalCost === null) return unavailablePlan(itemId, quantity);
+	return {
+		itemId,
+		quantity,
+		method: "sell",
+		batches: 1,
+		totalCost,
+		theoreticalCost: totalCost,
+		theoreticalMethod: "sell",
+		directBuyCost: null,
+		directBuyMethod: null,
+		durationSeconds: 0,
+		children: [],
+		alternatives: [],
+	};
 }
 
 export function createAcquisitionOptimizer(context: PriceCalculationContext) {
@@ -554,6 +559,7 @@ export function createRecipeCalculator(input: RecipeCalculatorInput) {
 		playerLevel: input.playerLevel,
 		stationLevels: input.stationLevels,
 		useTraderSaleForLockedOutputs: input.useTraderSaleForLockedOutputs,
+		valueOwnedInputs: input.valueOwnedInputs,
 		overrides: input.overrides,
 		maxDepth: input.maxDepth,
 		allowBarters: input.allowBarters,
@@ -618,7 +624,9 @@ function evaluateTopLevelRecipe(
 			: recipe.requiredItems;
 	const aggregatedRequirements = aggregateRequirements(recipeRequirements, 1);
 	const requiredItems = aggregatedRequirements.map((requirement) => ({
-		...optimizer.optimize(requirement.itemId, requirement.count, blocked, 0, true, !requirement.isTool),
+		...(context.valueOwnedInputs && !requirement.isTool
+			? ownedInputPlan(requirement, context)
+			: optimizer.optimize(requirement.itemId, requirement.count, blocked, 0, true, !requirement.isTool)),
 		...inputAttributes(requirement),
 	}));
 	const lockReasons = getRecipeLockReasons(recipe, context);
@@ -636,7 +644,14 @@ function evaluateTopLevelRecipe(
 	)[0];
 	const directBuyCost = cheapestDirect?.totalCost ?? null;
 	const profit = cost === null || sellValue === null ? null : sellValue - cost;
-	const inputSellValue = hasUnpricedRequirements ? null : sumRequirementSellValue(aggregatedRequirements, context);
+	const inputSellValue = hasUnpricedRequirements
+		? null
+		: context.valueOwnedInputs
+			? cost
+			: sumPlanCost(
+					aggregatedRequirements.filter((req) => !req.isTool).map((req) => ownedInputPlan(req, context)),
+					"totalCost",
+				);
 	const profitVsSellingInputs = inputSellValue === null || sellValue === null ? null : sellValue - inputSellValue;
 	const durationSeconds =
 		(kind === "craft" ? craftingDuration(recipe as CraftRecord, context.craftingSkillLevel) : 0) +
