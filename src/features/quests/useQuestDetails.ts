@@ -11,13 +11,14 @@ import { useDevQuestQuery } from "./useDevQuestQuery";
 // TanStack structurally shares the combined arrays so map/model derivations remain stable.
 function combineDetails(results: UseQueryResult<QuestDetailData, Error>[]) {
 	const data = results.map((result) =>
-		result.error instanceof PartialDataError ? (result.error.payload as QuestDetailData) : result.data,
+		!result.data && result.error instanceof PartialDataError ? (result.error.payload as QuestDetailData) : result.data,
 	);
 	return {
 		quests: data.flatMap((entry) => entry?.quest ?? []),
 		items: [...new Map(data.flatMap((entry) => entry?.items ?? []).map((item) => [item.id, item])).values()],
 		unresolvedItemIds: [...new Set(data.flatMap((entry) => entry?.unresolvedItemIds ?? []))],
 		missingIndices: data.flatMap((entry, index) => (entry && !entry.quest && !entry.error ? [index] : [])),
+		fetching: results.some((result) => result.isFetching),
 		pending: results.some((result) => result.isPending),
 		error:
 			results.find((result) => result.error)?.error?.message ??

@@ -2,12 +2,38 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { FullQuest } from "@/types/quests";
 import { toQuestSummary } from "../../../lib/quests/quest-summary";
-import { buildRaidPlan, orderedSections, raidSummary } from "./raid-plan";
+import { buildRaidPlan, orderedSections, raidColumns, raidSummary } from "./raid-plan";
 
 function fixture(id: string, objectives: unknown[]) {
 	return toQuestSummary({ id, name: id, objectives } as FullQuest);
 }
 const map = (normalizedName: string) => ({ normalizedName });
+test("raid previews shorten simple kills only when the map and all conditions are clear", () => {
+	const plain = "Eliminate Scavs on Interchange, Ground Zero, Woods, or Customs";
+	const restricted = [
+		"Eliminate Scavs on Woods with an AKS-74U",
+		"Eliminate Scavs from over 40 meters away",
+		"Eliminate Scavs on Woods and Customs",
+		"Eliminate Scavs on Woods, or near the dorms",
+		"Eliminate Scavs on Factory",
+	];
+	const quest = fixture(
+		"kills",
+		[plain, ...restricted, "Kill PMC operatives on Woods"].map((description, i) => ({
+			id: String(i),
+			type: "shoot",
+			description,
+			count: 20,
+			maps: [map("woods")],
+		})),
+	);
+	const sections = buildRaidPlan([quest], {}, new Set(["kills"]), true).buckets.get("woods")!.sections;
+	const scavs = sections.get("Scavs")!;
+	assert.deepEqual(raidSummary(scavs, "Woods"), ["20 × Scav kills", ...restricted.map((text) => "20 × " + text)]);
+	assert.deepEqual(raidSummary(sections.get("PMCs")!, "Woods"), ["20 × PMC kills"]);
+	assert.equal(scavs.tasks[0].description, plain);
+});
+
 test("bosses follow their own maps and variants count only once", () => {
 	const q = fixture("hunt", [
 		{ id: "k", type: "shoot", description: "Kill Killa", maps: [map("interchange")] },
@@ -73,4 +99,17 @@ test("combat targets stay together and quest pickups are separate from loot", ()
 		["Scavs", "PMCs", "Other combat", "Quest items", "Regular items"],
 	);
 	assert.equal(bucket?.sections.get("Scavs")?.tasks.length, 2);
+	const columns = raidColumns(bucket!);
+	assert.deepEqual(
+		columns.map((column) => column.tasks.length),
+		[2, 1, 0, 1, 2, 0, 0, 0],
+	);
+	assert.deepEqual(columns.flatMap((column) => column.tasks.map((task) => task.id)).sort(), [
+		"a",
+		"b",
+		"c",
+		"d",
+		"e",
+		"f",
+	]);
 });

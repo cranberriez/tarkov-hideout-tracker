@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getQuestPreviewItems, getQuestWorkspaceIndex } from "./getQuestWorkspaceIndex";
+import { DatabaseTransientReadError } from "../db/errors";
 import type { TarkovDataRepository } from "../repositories/tarkov-data/types";
 import type { FullQuest } from "../../types/quests";
 import { eligibleQuestStock, questItemNeeds, questItemPreview } from "../../lib/quests/quest-summary";
@@ -137,5 +138,12 @@ test("workspace index uses metadata source without item, price or full quest rea
 		assert.equal(preview.items.a.shortName, "Bat");
 		assert.deepEqual(preview.unresolvedItemIds, ["missing"]);
 		assert.ok(preview.error);
+		repo.quests.getIndexSource = async () => {
+			throw new DatabaseTransientReadError("Catalog changed");
+		};
+		const stale = await getQuestWorkspaceIndex(mode, repo);
+		assert.equal(stale.quests, null);
+		assert.equal(stale.retryable, true);
+		assert.equal((await getQuestPreviewItems(mode, repo, stale)).retryable, true);
 	}
 });

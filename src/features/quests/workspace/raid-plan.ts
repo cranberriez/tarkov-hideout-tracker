@@ -1,6 +1,7 @@
 import type { QuestWorkspaceQuest, QuestItemNeed } from "@/types/quests";
 import { raidObjectives } from "../../../lib/quests/quest-summary";
 import { getQuestMapGroupKey } from "../quest-map-groups";
+import { MAP_EXPLORER_MAPS } from "../../../lib/cfg/map-explorer";
 
 export type RaidSupply = QuestItemNeed & { quests: { id: string; name: string }[] };
 export type RaidTask = {
@@ -117,6 +118,21 @@ export function buildRaidPlan(
 	return { buckets, items: [...items.values()] };
 }
 
+/** Keep the same target and task positions when comparing different maps. */
+export function raidColumns(bucket: RaidBucket) {
+	const groups = [
+		...combatGroups.map((label) => ({ label, types: [label] })),
+		{ label: "Items", types: ["Quest items", "Regular items", "Hand over"] },
+		{ label: "Mark", types: ["Mark"] },
+		{ label: "Place", types: ["Place"] },
+		{ label: "Travel & other", types: ["Visit", "Extract", "Other"] },
+	];
+	return groups.map(({ label, types }) => ({
+		label,
+		tasks: types.flatMap((type) => bucket.sections.get(type)?.tasks ?? []),
+	}));
+}
+
 export function orderedSections(bucket?: RaidBucket) {
 	const order = [
 		...combatGroups,
@@ -132,10 +148,29 @@ export function orderedSections(bucket?: RaidBucket) {
 	return [...(bucket?.sections.values() ?? [])].sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
 }
 
-export function raidSummary({ tasks }: RaidSection) {
+const mapNames = new Set(MAP_EXPLORER_MAPS.map((map) => map.name.toLowerCase()));
+
+// Only drop a list of alternative maps when the current card already identifies one.
+function killSummary(description: string, count: number, mapName?: string) {
+	const match = /^(?:eliminate|kill) (scavs?|pmcs?|pmc operatives?)(?: on (.+?))?\.?$/i.exec(description);
+	if (!match) return;
+	if (match[2]) {
+		const locations = match[2].toLowerCase().split(/, (?:or )?| or /);
+		if (!mapName || !locations.includes(mapName.toLowerCase()) || !locations.every((name) => mapNames.has(name)))
+			return;
+	}
+	const target = /^scav/i.test(match[1]) ? "Scav" : "PMC";
+	return count === 1 ? target + " kill" : count + " × " + target + " kills";
+}
+
+export function raidSummary({ tasks, label }: RaidSection, mapName?: string) {
 	return [
 		...new Set(
 			tasks.map(({ count, description }) => {
+				if (label === "Scavs" || label === "PMCs") {
+					const summary = killSummary(description, count, mapName);
+					if (summary) return summary;
+				}
 				const includesCount =
 					description.startsWith("Eliminate " + count + " ") || description.includes("for " + count + " kills");
 				return count > 1 && !includesCount ? count + " \u00d7 " + description : description;

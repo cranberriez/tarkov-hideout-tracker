@@ -2,7 +2,8 @@
 
 import type { ReactNode } from "react";
 import { QuestDetailsPane } from "./QuestDetailsPane";
-import { QuestNotFound } from "./QuestSelectionPrompt";
+import { QuestDataAlert } from "../QuestDataAlert";
+import { QuestDetailLoading, QuestNotFound } from "./QuestSelectionPrompt";
 import { useOptionalQuestWorkspace, useQuestWorkspace } from "./QuestWorkspaceContext";
 import { useQuestDetails } from "../useQuestDetails";
 import { QuestItemsProvider } from "../QuestActionsContext";
@@ -47,31 +48,34 @@ function QuestDetailContent({
 	if (!questsById.has(questId) || details.missingQuestIds.includes(questId)) {
 		return <QuestNotFound message="This quest is not part of the loaded quest data for the current game mode." />;
 	}
-	if (!quest)
+	if (!quest) {
+		if (!details.error) return <QuestDetailLoading />;
 		return (
-			<div className="p-6" role={details.error ? "alert" : "status"}>
-				{details.error ?? "Loading quest details…"}
-				{details.error && (
-					<button className="ml-2 underline" onClick={details.retry}>
-						Retry
-					</button>
-				)}
+			<div className="min-h-0 flex-1 overflow-y-auto p-4">
+				<QuestDataAlert
+					blocking
+					title="Quest details unavailable"
+					message="Retry loading this quest or choose another from the list."
+					busy={details.fetching}
+					retry={details.retry}
+				/>
 			</div>
 		);
+	}
+	const missing = details.unresolvedItemIds.length;
 	return (
 		<QuestItemsProvider itemById={Object.fromEntries(details.items.map((item) => [item.id, item]))}>
-			{details.error && (
-				<div role="alert" className="p-3 text-sm">
-					{details.error}{" "}
-					<button className="underline" onClick={details.retry}>
-						Retry
-					</button>
-				</div>
-			)}
-			{details.unresolvedItemIds.length > 0 && (
-				<div role="status" className="p-3 text-sm">
-					{details.unresolvedItemIds.length} referenced items are unavailable.
-				</div>
+			{(details.error || missing > 0) && (
+				<QuestDataAlert
+					title="Quest data incomplete"
+					message={
+						missing
+							? missing + " referenced item" + (missing === 1 ? " is" : "s are") + " unavailable."
+							: "Some details or item previews could not be updated."
+					}
+					busy={details.fetching}
+					retry={details.retry}
+				/>
 			)}
 			<QuestDetailsPane key={quest.id} quest={quest} />
 		</QuestItemsProvider>

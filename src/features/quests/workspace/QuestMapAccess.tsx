@@ -43,9 +43,12 @@ export function QuestMapAccess({ maps, access }: { maps: HubGroup[]; access: Ret
 				</span>
 			)}
 			<DropdownMenu>
-				<DropdownMenuTrigger className="flex items-center gap-1.5 rounded border border-highlight/10 px-2 py-1.5 text-muted-foreground hover:text-brand">
+				<DropdownMenuTrigger
+					aria-label={count ? "Map access · " + count + " hidden" : "Map access"}
+					className="flex items-center gap-1.5 rounded border border-highlight/10 px-2 py-1.5 text-muted-foreground hover:text-brand"
+				>
 					<Settings2 size={14} />
-					Map access{count > 0 ? " · " + count + " hidden" : ""}
+					<span className="hidden sm:inline">Map access{count > 0 ? " · " + count + " hidden" : ""}</span>
 				</DropdownMenuTrigger>
 				<DropdownMenuContent
 					align="end"

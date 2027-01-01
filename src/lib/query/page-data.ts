@@ -98,29 +98,44 @@ export function itemChecklistPageQueryOptions(mode: TarkovJsonGameMode) {
 	);
 }
 
+// A closing catalog-version check can invalidate the cached version. A new request
+// acquires a fresh repository for the same mode, including for the parallel preview read.
+function retryMissingIndex(failures: number, error: Error) {
+	if (failures || !(error instanceof PartialDataError)) return false;
+	return error.payload?.retryable === true;
+}
+
 export function questWorkspacePageQueryOptions(mode: TarkovJsonGameMode, devQuery: string | null = null) {
 	const format = "index-v8";
 	const params = new URLSearchParams({ mode, format });
 	if (devQuery) params.set("q", devQuery);
-	return pageQueryOptions<QuestWorkspaceIndexData>(
-		mode,
-		"quests-page",
-		`/api/page-data/quests?${params}`,
-		isCompleteQuestWorkspaceIndex,
-		[devQuery, format],
-	);
+	return {
+		...pageQueryOptions<QuestWorkspaceIndexData>(
+			mode,
+			"quests-page",
+			`/api/page-data/quests?${params}`,
+			isCompleteQuestWorkspaceIndex,
+			[devQuery, format],
+		),
+		retry: retryMissingIndex,
+		retryDelay: 250,
+	};
 }
 
 export function questPreviewItemsQueryOptions(mode: TarkovJsonGameMode, devQuery: string | null) {
 	const params = new URLSearchParams({ mode });
 	if (devQuery) params.set("q", devQuery);
-	return pageQueryOptions<QuestPreviewItems>(
-		mode,
-		"quest-preview-items",
-		`/api/page-data/quests/items?${params}`,
-		(data) => !data.error,
-		[devQuery],
-	);
+	return {
+		...pageQueryOptions<QuestPreviewItems>(
+			mode,
+			"quest-preview-items",
+			`/api/page-data/quests/items?${params}`,
+			(data) => !data.error,
+			[devQuery],
+		),
+		retry: retryMissingIndex,
+		retryDelay: 250,
+	};
 }
 
 export function isCompleteQuestWorkspaceIndex(data: QuestWorkspaceIndexData) {

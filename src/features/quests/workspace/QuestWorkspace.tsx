@@ -9,6 +9,7 @@ import type { QuestWorkspaceQuest } from "@/types/quests";
 import { useModeRoute } from "@/lib/useModeRoute";
 import { cn } from "@/lib/utils";
 import { isQuestWorkspaceUrl, pushQuestUrl } from "../quest-routes";
+import { QuestDetailDrawer } from "./QuestDetailDrawer";
 import { QuestDetailRoute } from "./QuestDetailRoute";
 import { QuestSelectionPrompt } from "./QuestSelectionPrompt";
 import { useQuestWorkspace } from "./QuestWorkspaceContext";
@@ -71,13 +72,8 @@ function useInPlaceQuestLinks() {
 	}, [mode]);
 }
 
-/**
- * Shows the routed page while it matches the URL's selection (direct visits keep their server-rendered
- * detail); after in-place selection, renders the selected quest from the workspace index plus its
- * CDN-cached detail request.
- */
-function QuestDetailOutlet({ routed, displayId }: { routed: ReactNode; displayId: string | null }) {
-	const { selectedQuestId, routedQuestId, questsById } = useQuestWorkspace();
+function useQuestTitle() {
+	const { selectedQuestId, questsById } = useQuestWorkspace();
 	const selected = selectedQuestId ? questsById.get(selectedQuestId) : null;
 	// No navigation runs for in-place selection, so keep the tab title in step with the URL
 	// (same strings as the routes' metadata, including after Back to the routed quest).
@@ -87,6 +83,15 @@ function QuestDetailOutlet({ routed, displayId }: { routed: ReactNode; displayId
 			? `${selected.name} – ${selected.trader.name} Quest · Tarkov Hideout Tracker`
 			: "Escape from Tarkov Quests & Required Items · Tarkov Hideout Tracker";
 	}, [selected, selectedQuestId]);
+}
+
+/**
+ * Shows the routed page while it matches the URL's selection (direct visits keep their server-rendered
+ * detail); after in-place selection, renders the selected quest from the workspace index plus its
+ * CDN-cached detail request.
+ */
+function QuestDetailOutlet({ routed, displayId }: { routed: ReactNode; displayId: string | null }) {
+	const { routedQuestId } = useQuestWorkspace();
 	if (displayId === routedQuestId) return routed;
 	return displayId ? <QuestDetailRoute key={displayId} questId={displayId} /> : <QuestSelectionPrompt />;
 }
@@ -130,14 +135,27 @@ function useDetailSlide(active: boolean, selectedId: string | null) {
 }
 
 /** `children` is the routed detail outlet: the selection prompt or `/quests/[questId]`. */
-export function QuestWorkspace({ quests, children }: { quests: QuestWorkspaceQuest[]; children: ReactNode }) {
+export function QuestWorkspace({
+	quests,
+	notice,
+	children,
+}: {
+	quests: QuestWorkspaceQuest[];
+	notice?: ReactNode;
+	children: ReactNode;
+}) {
 	const { mode, setMode, selectedQuestId, origin, indexHref, markInternalSelection, consumeInternalSelection } =
 		useQuestWorkspace();
 	useInPlaceQuestLinks();
+	useQuestTitle();
 	const split = useAppPreferencesStore((state) => state.questSplitView);
 	const setSplit = useAppPreferencesStore((state) => state.setQuestSplitView);
-	const { pane, closing, displayId } = useDetailSlide(mode === "details", selectedQuestId);
-	const fullDetail = mode === "details" && !!selectedQuestId && !split;
+	const { pane, closing, displayId } = useDetailSlide(
+		mode === "details" && origin === "quests",
+		origin === "quests" ? selectedQuestId : null,
+	);
+	const drawer = origin !== "quests" && !!selectedQuestId;
+	const fullDetail = mode === "details" && !drawer && !!selectedQuestId && !split;
 	useEffect(() => {
 		document.body.classList.add("quest-workspace-active");
 		return () => document.body.classList.remove("quest-workspace-active");
@@ -148,27 +166,28 @@ export function QuestWorkspace({ quests, children }: { quests: QuestWorkspaceQue
 	useEffect(() => {
 		if (previousQuestId.current === selectedQuestId) return;
 		previousQuestId.current = selectedQuestId;
-		if (consumeInternalSelection(selectedQuestId) || !selectedQuestId) return;
+		if (consumeInternalSelection(selectedQuestId) || !selectedQuestId || drawer) return;
 		setMode("details");
 		requestAnimationFrame(() =>
 			document.getElementById(`quest-workspace-${selectedQuestId}`)?.scrollIntoView({ block: "center" }),
 		);
-	}, [consumeInternalSelection, selectedQuestId, setMode]);
+	}, [consumeInternalSelection, selectedQuestId, setMode, drawer]);
 	return (
 		<main data-quest-workspace className="flex min-h-0 flex-col self-stretch overflow-clip">
 			<QuestActionBar quests={quests} fullDetail={fullDetail} />
+			{notice}
 			<div
 				data-quest-workspace-grid
 				className={cn(
 					"relative grid min-h-0 flex-1 grid-cols-1 grid-rows-1 overflow-clip bg-[var(--background)] [--quest-list-width:clamp(460px,39vw,680px)]",
-					(mode === "visualizer" || (mode === "details" && selectedQuestId && split)) &&
+					(mode === "visualizer" || (mode === "details" && !drawer && selectedQuestId && split)) &&
 						"lg:grid-cols-[var(--quest-list-width)_minmax(0,1fr)]",
 				)}
 			>
 				<section
 					className={cn(
 						"min-h-0 min-w-0 flex-col border-highlight/10 lg:border-r",
-						mode === "details" && !selectedQuestId ? "flex" : "hidden",
+						mode === "details" && (!selectedQuestId || drawer) ? "flex" : "hidden",
 						mode !== "board" && !fullDetail && "lg:flex",
 					)}
 					data-quest-list-pane
@@ -188,7 +207,7 @@ export function QuestWorkspace({ quests, children }: { quests: QuestWorkspaceQue
 					{mode === "details" && displayId && (
 						<div
 							data-quest-mobile-back-bar
-							className="flex h-12 shrink-0 items-stretch justify-between border-b border-highlight/10 bg-[var(--card-bg)] text-xs font-medium lg:h-9"
+							className="flex h-10 shrink-0 items-stretch justify-between border-b border-highlight/10 bg-[var(--card-bg)] text-xs font-medium"
 						>
 							<Link
 								href={indexHref}
@@ -225,11 +244,16 @@ export function QuestWorkspace({ quests, children }: { quests: QuestWorkspaceQue
 					)}
 					{mode === "board" ? null : mode === "visualizer" ? (
 						<QuestVisualizerPane />
-					) : (
+					) : drawer ? null : (
 						<QuestDetailOutlet routed={children} displayId={displayId} />
 					)}
 				</section>
 			</div>
+			{drawer && (
+				<QuestDetailDrawer onClose={() => pushQuestUrl(indexHref)}>
+					<QuestDetailOutlet routed={children} displayId={selectedQuestId} />
+				</QuestDetailDrawer>
+			)}
 			<QuestMobileMenu />
 		</main>
 	);

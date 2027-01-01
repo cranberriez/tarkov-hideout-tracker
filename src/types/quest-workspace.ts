@@ -8,12 +8,14 @@ export type QuestSummaryPayload = Omit<QuestSummary, "trader" | "traderRequireme
 };
 
 export interface QuestWorkspaceIndexData {
+	retryable?: boolean;
 	quests: QuestSummaryPayload[] | null;
 	updatedAt: number | null;
 	error: string | null;
 }
 
 export interface QuestPreviewItems {
+	retryable?: boolean;
 	items: Record<string, ItemSummary>;
 	unresolvedItemIds: string[];
 	error: string | null;

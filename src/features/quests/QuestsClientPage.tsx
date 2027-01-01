@@ -13,6 +13,7 @@ import { useUserStore } from "@/lib/stores/useUserStore";
 
 interface QuestsClientPageProps {
 	quests: QuestSummary[];
+	notice?: ReactNode;
 	itemById?: Readonly<Record<string, ItemSummary>>;
 	devQuery: string | null;
 	/** The routed detail pane (`/quests` prompt or `/quests/[questId]`). */
@@ -21,7 +22,13 @@ interface QuestsClientPageProps {
 
 const NO_ITEMS: Readonly<Record<string, ItemSummary>> = {};
 
-export function QuestsClientPage({ quests: catalog, devQuery, children, itemById = NO_ITEMS }: QuestsClientPageProps) {
+export function QuestsClientPage({
+	quests: catalog,
+	devQuery,
+	notice,
+	children,
+	itemById = NO_ITEMS,
+}: QuestsClientPageProps) {
 	const faction = useUserStore((state) => state.questFaction);
 	const quests = useMemo(() => catalog.map((q) => withFactionPrerequisite(q, faction)), [catalog, faction]);
 	const questDataIndex = useMemo(() => buildQuestDataIndex(quests), [quests]);
@@ -29,7 +36,9 @@ export function QuestsClientPage({ quests: catalog, devQuery, children, itemById
 	return (
 		<QuestActionsProvider questDataIndex={questDataIndex} itemById={itemById}>
 			<QuestWorkspaceProvider quests={quests} questDataIndex={questDataIndex} devQuery={devQuery}>
-				<QuestWorkspace quests={quests}>{children}</QuestWorkspace>
+				<QuestWorkspace quests={quests} notice={notice}>
+					{children}
+				</QuestWorkspace>
 			</QuestWorkspaceProvider>
 			<QuestCascadeConfirmDialog />
 		</QuestActionsProvider>

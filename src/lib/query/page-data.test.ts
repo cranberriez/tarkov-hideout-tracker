@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createQueryClient } from "./client";
 import { PartialDataError } from "./request";
-import { hideoutPageQueryOptions, profitPageQueryOptions, questWorkspacePageQueryOptions } from "./page-data";
+import {
+	hideoutPageQueryOptions,
+	profitPageQueryOptions,
+	questWorkspacePageQueryOptions,
+	questPreviewItemsQueryOptions,
+} from "./page-data";
 import type { QuestWorkspaceIndexData } from "../../types/quest-workspace";
 
 const completeHideout = {
@@ -54,6 +59,35 @@ test("complete page requests reuse cache and preserve explicitly missing item ID
 		globalThis.fetch = async () => Response.json(partial);
 		await assert.rejects(client.fetchQuery(options), PartialDataError);
 		assert.equal(client.getQueryData(options.queryKey), undefined);
+	} finally {
+		client.clear();
+		globalThis.fetch = originalFetch;
+	}
+});
+
+test("a catalog change retries the quest index and its previews only once in the same mode", async () => {
+	const originalFetch = globalThis.fetch;
+	const client = createQueryClient({ gcTime: Infinity });
+	try {
+		for (const mode of ["regular", "pve", "pvp-season"] as const) {
+			const requests: string[] = [];
+			globalThis.fetch = async (input) => {
+				requests.push(String(input));
+				return Response.json({ quests: null, error: "Catalog changed", retryable: true });
+			};
+			await assert.rejects(
+				client.fetchQuery({ ...questWorkspacePageQueryOptions(mode), retryDelay: 0 }),
+				PartialDataError,
+			);
+			await assert.rejects(
+				client.fetchQuery({ ...questPreviewItemsQueryOptions(mode, null), retryDelay: 0 }),
+				PartialDataError,
+			);
+			assert.equal(requests.length, 4);
+			assert.equal(requests[0], requests[1]);
+			assert.equal(requests[2], requests[3]);
+			assert.ok(requests.every((url) => new URL(url, "http://localhost").searchParams.get("mode") === mode));
+		}
 	} finally {
 		client.clear();
 		globalThis.fetch = originalFetch;

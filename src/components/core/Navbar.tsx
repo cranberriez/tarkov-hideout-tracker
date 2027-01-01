@@ -117,13 +117,14 @@ function NavbarContent({ syncEnabled }: { syncEnabled: boolean }) {
 		currentPage === "/games" ||
 		currentPage.startsWith("/games/");
 
-	const hidesNav = ["/quests", "/maps"].some((root) => currentPage === root || currentPage.startsWith(`${root}/`));
+	const compact = currentPage === "/quests" || currentPage.startsWith("/quests/");
+	const hidesNav = compact || currentPage === "/maps" || currentPage.startsWith("/maps/");
 	if (hidesNav && isMainNavHidden) return null;
 
 	return (
 		<>
 			<nav data-main-nav className="border-b bg-card">
-				<div className="container mx-auto px-3 py-3 sm:px-6 sm:py-4">
+				<div className={cn("container mx-auto px-3 sm:px-6", compact ? "py-1" : "py-3 sm:py-4")}>
 					<div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-2 xl:gap-4 2xl:gap-6">
 						<div className="flex items-center justify-between gap-2 sm:gap-3">
 							<NavLink href="/hideout" className="min-w-0 shrink-0">
@@ -231,7 +232,7 @@ function NavbarContent({ syncEnabled }: { syncEnabled: boolean }) {
 						else if (result.kind === "quest") {
 							const href = questHref(routeMode, result.id);
 							// Inside the quest workspace, select in place (see QuestWorkspace) instead of a route fetch.
-							if (currentPage === "/quests" || currentPage.startsWith("/quests/"))
+							if (compact)
 								window.history.pushState(null, "", href);
 							else router.push(href, { scroll: false });
 						} else router.push(stationHref(routeMode, result.id));

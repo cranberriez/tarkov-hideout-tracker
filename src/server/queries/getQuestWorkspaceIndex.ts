@@ -1,4 +1,5 @@
 import type { TarkovDataMode } from "@/types/common";
+import { DatabaseTransientReadError } from "../db/errors";
 import type { QuestPreviewItems, QuestWorkspaceIndexData } from "@/types/quest-workspace";
 import { toQuestWorkspaceItem } from "./quest-workspace-items";
 import type { TarkovDataRepository } from "@/server/repositories/tarkov-data/types";
@@ -15,7 +16,8 @@ export async function getQuestPreviewItems(
 	repo: TarkovDataRepository,
 	index: QuestWorkspaceIndexData,
 ): Promise<QuestPreviewItems> {
-	if (!index.quests) return { items: {}, unresolvedItemIds: [], error: "Quest index unavailable." };
+	if (!index.quests)
+		return { items: {}, unresolvedItemIds: [], error: "Quest index unavailable.", retryable: index.retryable };
 	const ids = [...new Set(index.quests.flatMap((q) => q.itemNeeds?.map((need) => need.itemId) ?? []))];
 	if (!ids.length) return { items: {}, unresolvedItemIds: [], error: null };
 	try {
@@ -26,8 +28,13 @@ export async function getQuestPreviewItems(
 			unresolvedItemIds,
 			error: unresolvedItemIds.length ? "Some quest items are unavailable." : null,
 		};
-	} catch {
-		return { items: {}, unresolvedItemIds: ids, error: "Quest item previews could not be loaded." };
+	} catch (error) {
+		return {
+			items: {},
+			unresolvedItemIds: ids,
+			error: "Quest item previews could not be loaded.",
+			retryable: error instanceof DatabaseTransientReadError,
+		};
 	}
 }
 
@@ -50,7 +57,13 @@ export async function getQuestWorkspaceIndex(
 			updatedAt: source.updatedAt,
 			error: null,
 		};
-	} catch {
-		return { quests: null, updatedAt: null, error: "Quest index could not be loaded." };
+	} catch (error) {
+		console.error("Quest index failure", mode, error instanceof Error ? error.name : "unknown");
+		return {
+			quests: null,
+			updatedAt: null,
+			error: "Quest index could not be loaded.",
+			retryable: error instanceof DatabaseTransientReadError,
+		};
 	}
 }

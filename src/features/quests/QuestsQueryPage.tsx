@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { DataLoadError, DataQueryRetryProvider, DataRefreshError } from "@/components/core/DataLoadError";
+import { QuestDataAlert } from "./QuestDataAlert";
 import { RouteLoader } from "@/components/core/RouteLoader";
 import type { TarkovJsonGameMode } from "@/lib/game-mode";
 import { useGameDataEnabled, useUserStoreHydrated } from "@/lib/query/game-data";
@@ -20,7 +20,7 @@ export function QuestsQueryPage({ mode, children }: { mode: TarkovJsonGameMode; 
 	const hydrated = useUserStoreHydrated();
 	const enabled = useGameDataEnabled(mode);
 	const previews = useQuery({ ...questPreviewItemsQueryOptions(mode, devQuery), enabled });
-	const previewData = pageDataFromQuery(previews.data, previews.error, null);
+	const previewData = previews.data ?? pageDataFromQuery(previews.data, previews.error, null);
 	const query = useQuery({
 		...questWorkspacePageQueryOptions(mode, devQuery),
 		enabled,
@@ -32,7 +32,7 @@ export function QuestsQueryPage({ mode, children }: { mode: TarkovJsonGameMode; 
 				{children}
 			</>
 		);
-	const data = pageDataFromQuery(query.data, query.error, null);
+	const data = query.data ?? pageDataFromQuery(query.data, query.error, null);
 	if ((!data && query.isPending) || (query.isPlaceholderData && query.isFetching))
 		return (
 			<>
@@ -40,30 +40,54 @@ export function QuestsQueryPage({ mode, children }: { mode: TarkovJsonGameMode; 
 				{children}
 			</>
 		);
+	const indexFailed = !!query.error || !data?.quests;
+	const previewsFailed = !!previews.error;
+	const retry = () => {
+		if (indexFailed) void query.refetch();
+		if (previewsFailed) void previews.refetch();
+	};
+	const busy = (indexFailed && query.isFetching) || (previewsFailed && previews.isFetching);
 	if (!data?.quests)
 		return (
-			<DataQueryRetryProvider retry={() => void query.refetch()}>
-				<main className="container mx-auto px-6 py-8">
-					<DataLoadError
-						title="Quest index is unavailable"
-						messages={[data?.error ?? query.error?.message ?? "Quest index could not be loaded."]}
-					/>
-				</main>
+			<main className="container mx-auto min-w-0 overflow-y-auto px-4 py-8">
+				<QuestDataAlert
+					blocking
+					title="Quest index unavailable"
+					message="The quest list could not load. Your saved progress is safe."
+					retry={retry}
+					busy={busy}
+				/>
 				{children}
-			</DataQueryRetryProvider>
+			</main>
 		);
+	const missing = previewData?.unresolvedItemIds?.length ?? 0;
+	const notice =
+		indexFailed || previewsFailed ? (
+			<QuestDataAlert
+				title={indexFailed ? "Quest index update failed" : "Item previews unavailable"}
+				message={[
+					indexFailed && (query.data ? "Showing the last loaded quest list." : "Some quests may be missing."),
+					previewsFailed &&
+						(previews.data
+							? "Showing previously loaded item previews."
+							: missing
+								? missing + " item preview" + (missing === 1 ? " is" : "s are") + " missing."
+								: "Some quest items may be missing."),
+				]
+					.filter(Boolean)
+					.join(" ")}
+				retry={retry}
+				busy={busy}
+			/>
+		) : null;
 	return (
-		<DataQueryRetryProvider
-			retry={() => {
-				void query.refetch();
-				void previews.refetch();
-			}}
+		<QuestsClientPage
+			notice={notice}
+			quests={expandQuestSummaries(data.quests)}
+			devQuery={devQuery}
+			itemById={previewData?.items}
 		>
-			{query.error && <DataRefreshError message="Updated quest index could not be loaded." />}
-			{previews.error && <DataRefreshError message={previewData?.error ?? "Quest item previews unavailable."} />}
-			<QuestsClientPage quests={expandQuestSummaries(data.quests)} devQuery={devQuery} itemById={previewData?.items}>
-				{children}
-			</QuestsClientPage>
-		</DataQueryRetryProvider>
+			{children}
+		</QuestsClientPage>
 	);
 }

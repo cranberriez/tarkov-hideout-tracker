@@ -1,6 +1,16 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUpRight, ChevronDown, Crosshair, MapPin, Package, Globe } from "lucide-react";
+import {
+	ArrowUpRight,
+	Flag,
+	Navigation,
+	PackageOpen,
+	ChevronDown,
+	Crosshair,
+	MapPin,
+	Package,
+	Globe,
+} from "lucide-react";
 import { useModeRoute } from "@/lib/useModeRoute";
 import { MAP_EXPLORER_MAPS, mapExplorerHref } from "@/lib/cfg/map-explorer";
 import { END_OF_THE_LINE_PATH } from "@/lib/cfg/seasons";
@@ -9,11 +19,12 @@ import { eligibleQuestStock } from "@/lib/quests/quest-summary";
 import { ItemThumbnail } from "@/components/entities/item-thumbnail";
 import { ItemLink } from "@/components/entities/item-link";
 import { useQuestActions } from "../QuestActionsContext";
+import { QuestMobileMenuSpacer } from "./QuestMobileMenu";
 import { useQuestWorkspace } from "./QuestWorkspaceContext";
 import { QuestMapAccess, useMapAccess } from "./QuestMapAccess";
 import { questMatchesSearch } from "./quest-workspace-selector";
 import type { HubGroup } from "./quest-hub";
-import { buildRaidPlan, raidSummary, isCombat, orderedSections, type RaidSupply, type RaidBucket } from "./raid-plan";
+import { buildRaidPlan, raidSummary, isCombat, raidColumns, type RaidSupply, type RaidBucket } from "./raid-plan";
 import { PreviewFact } from "@/components/entities/entity-preview";
 
 function Supplies({ needs }: { needs: RaidSupply[] }) {
@@ -28,12 +39,12 @@ function Supplies({ needs }: { needs: RaidSupply[] }) {
 	}
 	if (!needs.length) return null;
 	return (
-		<details open className="mb-3 rounded-md border border-highlight/10 bg-[var(--card-bg)]">
+		<details className="group mb-3 rounded-md border border-highlight/10 bg-[var(--card-bg)]">
 			<summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm font-semibold text-foreground">
-				<Package size={15} className="text-brand" />
+				<Package size={15} className="text-muted-foreground" />
 				Items needed{" "}
 				<span className="text-xs font-normal text-muted-foreground">Active quests · {needs.length} items</span>
-				<ChevronDown className="ml-auto" size={14} />
+				<ChevronDown className="ml-auto transition-transform group-open:rotate-180" size={14} />
 			</summary>
 			<div className="flex flex-wrap gap-x-5 gap-y-2 px-3 pb-3">
 				{[...categories]
@@ -92,42 +103,47 @@ function Supplies({ needs }: { needs: RaidSupply[] }) {
 	);
 }
 
-function Destination({
-	map,
-	bucket,
-	open,
-	onToggle,
-}: {
-	map: { name: string; key: string };
-	bucket?: RaidBucket;
-	open: boolean;
-	onToggle: () => void;
-}) {
+function Destination({ map, bucket }: { map: { name: string; key: string }; bucket?: RaidBucket }) {
 	const { mode } = useModeRoute();
 	const { questHref, selectedQuestId, statusByQuestId } = useQuestWorkspace();
+	const [open, setOpen] = useState(false);
+	const toggle = useRef<HTMLButtonElement>(null);
 	const links = MAP_EXPLORER_MAPS.filter(
 		(m) => m.key === map.key || (map.key === "ground-zero" && m.key === "ground-zero-21"),
 	);
 	const Icon = map.key === "any" ? Globe : MapPin;
-	const sections = orderedSections(bucket);
+	const expanded = open && !!bucket;
+	function collapse() {
+		setOpen(false);
+		toggle.current?.focus({ preventScroll: true });
+		toggle.current?.scrollIntoView({ block: "nearest" });
+	}
 	return (
 		<section
-			className={
-				"min-w-0 rounded-md border bg-[var(--card-bg)] " +
-				(open ? "col-span-full border-brand/40" : "border-highlight/10")
-			}
+			className="rounded-md border border-highlight/10 bg-card"
+			onKeyDown={(event) => {
+				if (expanded && event.key === "Escape" && !event.defaultPrevented) collapse();
+			}}
 		>
-			<div className="flex flex-wrap items-center gap-2 bg-highlight/[0.035] px-3">
+			<div className="flex flex-wrap items-center gap-3 rounded-t-md border-b border-highlight/10 bg-[var(--surface-raised)] px-3">
 				<button
+					ref={toggle}
+					type="button"
 					disabled={!bucket}
-					aria-expanded={open}
-					className="flex min-w-0 flex-1 items-center gap-2 py-3 text-left text-sm font-semibold text-foreground enabled:hover:text-brand"
-					onClick={onToggle}
+					aria-expanded={expanded}
+					className="flex min-w-0 flex-1 items-center gap-2 py-2.5 text-left text-sm font-semibold text-foreground enabled:hover:text-info"
+					onClick={() => (expanded ? collapse() : setOpen(true))}
 				>
-					<Icon className="shrink-0 text-brand" size={15} />
+					<Icon size={15} className="shrink-0 text-muted-foreground" />
 					{map.name}
-					<span className="text-xs font-normal tabular-nums text-muted-foreground">{bucket?.questIds.size ?? 0}</span>
-					{bucket && <ChevronDown className={open ? "rotate-180" : ""} size={14} />}
+					<span className="text-xs font-normal tabular-nums text-muted-foreground">
+						{bucket?.questIds.size ?? 0} {bucket?.questIds.size === 1 ? "quest" : "quests"}
+					</span>
+					{bucket && (
+						<span className="ml-auto flex items-center gap-1 text-xs font-medium text-muted-foreground">
+							{expanded ? "Collapse" : "Details"} <ChevronDown size={14} className={expanded ? "rotate-180" : ""} />
+						</span>
+					)}
 				</button>
 				{links.map((m, i) => (
 					<Link
@@ -135,81 +151,87 @@ function Destination({
 						href={mapExplorerHref(mode, m.key) + "?quests=1"}
 						aria-label={"Open " + m.name + " map with quests"}
 						prefetch={false}
-						className="flex items-center gap-1 text-xs text-brand hover:underline"
+						className="flex items-center gap-1 text-xs text-info hover:underline"
 					>
 						{i ? "21+" : "Open map"}
 						<ArrowUpRight size={12} />
 					</Link>
 				))}
 				{!links.length && map.key === "end-of-the-line" && (
-					<Link className="text-xs text-brand" href={END_OF_THE_LINE_PATH}>
+					<Link className="text-xs text-info" href={END_OF_THE_LINE_PATH}>
 						Location preview
 					</Link>
 				)}
 			</div>
 			{!bucket ? (
 				<p className="px-3 py-2 text-xs text-subtle-foreground">No matching objectives</p>
-			) : open ? (
-				<div className="grid gap-x-6 gap-y-3 px-4 pb-4 @min-[850px]:grid-cols-2">
-					{sections.map(({ label, tasks }) => (
-						<div key={label}>
-							<h3 className="border-b border-highlight/10 py-2 text-xs font-semibold text-brand">
-								{label} · {tasks.length} {tasks.length === 1 ? "objective" : "objectives"}
-							</h3>
-							{tasks.map(({ quest, id, description, count, optional }) => (
-								<Link
-									key={quest.id + ":" + id}
-									href={questHref(quest.id)}
-									scroll={false}
-									prefetch={false}
-
-									className="block border-b border-highlight/5 py-2.5 leading-relaxed text-xs text-foreground hover:text-brand aria-current:text-brand"
-									aria-current={quest.id === selectedQuestId ? "page" : undefined}
-								>
-									<strong>{quest.name}</strong>{" "}
-									<span className="text-[11px] text-subtle-foreground">
-										{quest.trader.name} · {statusByQuestId.get(quest.id)?.label}
-									</span>
-									<div className="mt-1 leading-5 text-muted-foreground">
-										{optional ? "Optional · " : ""}
-										{count > 1 ? count + " × " : ""}
-										{description}
-									</div>
-								</Link>
-							))}
-						</div>
-					))}
-				</div>
 			) : (
-				<button
-					className="block w-full divide-y divide-highlight/10 px-4 text-left text-xs leading-5 text-foreground/85 hover:bg-highlight/5"
-					onClick={onToggle}
-					aria-label={"Review " + map.name + " objectives"}
-				>
-					{sections.map((section) => {
-						const lines = raidSummary(section);
-						const combat = isCombat(section.label);
-						const limit = combat ? 5 : 3;
-						const extra = lines.length - limit;
+				<div className="grid grid-cols-1 gap-px bg-highlight/5 @min-[540px]:grid-cols-2 @min-[960px]:grid-cols-4">
+					{raidColumns(bucket).map((section) => {
+						const { label, tasks } = section;
+						const combat = isCombat(label);
+						const SymbolIcon = combat
+							? Crosshair
+							: label === "Items"
+								? PackageOpen
+								: label === "Travel & other"
+									? Navigation
+									: Flag;
+						const lines = expanded ? [] : raidSummary(section, map.name);
 						return (
-							<span className="block py-3" key={section.label}>
-								<span className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-brand">
-									{combat && <Crosshair className="shrink-0 text-warning" size={13} />}
-									{section.label}
-								</span>
-								<span className="block space-y-2">
-									{lines.slice(0, limit).map((line) => (
-										<span key={line} className="flex items-start gap-2">
-											<span className="mt-2 size-1 shrink-0 rounded-full bg-muted-foreground/60" />
-											{line}
-										</span>
-									))}
-									{extra > 0 && <span className="block pl-3 text-brand">+{extra} more</span>}
-								</span>
-							</span>
+							<div
+								key={label}
+								className={(tasks.length ? "flex" : "hidden @min-[960px]:flex") + " min-w-0 flex-col bg-card px-3 py-2"}
+							>
+								<h3 className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+									<SymbolIcon
+										size={13}
+										className={!tasks.length ? "text-subtle-foreground" : combat ? "text-warning" : "text-info"}
+									/>
+									{label}
+									<span className="ml-auto text-[11px] tabular-nums text-subtle-foreground">{tasks.length}</span>
+								</h3>
+								{!tasks.length ? (
+									<p className="mt-1.5 text-xs text-subtle-foreground">No objectives</p>
+								) : expanded ? (
+									tasks.map(({ quest, id, description, optional, count }) => (
+										<Link
+											key={quest.id + ":" + id}
+											href={questHref(quest.id)}
+											scroll={false}
+											prefetch={false}
+											className="mt-1 block border-t border-highlight/10 py-1.5 text-xs text-foreground aria-current:text-info"
+											aria-current={quest.id === selectedQuestId ? "page" : undefined}
+										>
+											<strong className="font-medium">{quest.name}</strong>{" "}
+											<span className="text-[11px] text-subtle-foreground">
+												{quest.trader.name} · {statusByQuestId.get(quest.id)?.label}
+											</span>
+											<div className="mt-1 leading-4 text-muted-foreground">
+												{optional ? "Optional · " : ""}
+												{count > 1 ? count + " × " : ""}
+												{description}
+											</div>
+										</Link>
+									))
+								) : (
+									<button
+										type="button"
+										className="mt-1.5 flex items-start gap-1 text-left text-xs leading-4 text-muted-foreground"
+										aria-label={"Review " + map.name + " " + label + " objectives"}
+										onClick={() => {
+											setOpen(true);
+											toggle.current?.focus({ preventScroll: true });
+										}}
+									>
+										<span className="line-clamp-2">{lines[0]}</span>
+										{lines.length > 1 && <span className="ml-auto shrink-0 text-info">+{lines.length - 1}</span>}
+									</button>
+								)}
+							</div>
 						);
 					})}
-				</button>
+				</div>
 			)}
 		</section>
 	);
@@ -220,17 +242,18 @@ export function RaidMaps({
 	activeOnly,
 	scope,
 	query,
+	toolbar,
 }: {
 	groups: HubGroup[];
 	activeOnly: boolean;
 	scope: string;
 	query: string;
+	toolbar: (access: ReactNode) => ReactNode;
 }) {
 	const { quests, statusByQuestId } = useQuestWorkspace();
 	const ignored = useUserStore((s) => s.ignoredQuests);
 	const checked = useUserStore((s) => s.completedQuestObjectives);
 	const access = useMapAccess(scope);
-	const [selected, setSelected] = useState("");
 	const mapSearch = query && groups.some((m) => m.name.toLowerCase().includes(query));
 	const plan = useMemo(() => {
 		const active = new Set(
@@ -262,25 +285,19 @@ export function RaidMaps({
 		});
 	return (
 		<>
-			<div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-				<span>{maps.filter((m) => plan.buckets.has(m.key)).length} maps with objectives</span>
-				<QuestMapAccess maps={groups} access={access} />
+			{toolbar(<QuestMapAccess maps={groups} access={access} />)}
+			<div className="min-h-0 flex-1 overflow-y-auto p-3 [overflow-anchor:none]">
+				{!mapSearch && <Supplies needs={plan.items} />}
+				<div className="grid gap-3">
+					{cards.map((map) => (
+						<Destination key={map.key} map={map} bucket={plan.buckets.get(map.key)} />
+					))}
+				</div>
+				{!cards.length && (
+					<p className="p-4 text-sm text-muted-foreground">No maps match your search and access settings.</p>
+				)}
+				<QuestMobileMenuSpacer />
 			</div>
-			{!mapSearch && <Supplies needs={plan.items} />}
-			<div className="grid items-start gap-3 @min-[740px]:grid-cols-2 @min-[1120px]:grid-cols-3">
-				{cards.map((map) => (
-					<Destination
-						key={map.key}
-						map={map}
-						bucket={plan.buckets.get(map.key)}
-						open={selected === map.key && plan.buckets.has(map.key)}
-						onToggle={() => setSelected(selected === map.key ? "" : map.key)}
-					/>
-				))}
-			</div>
-			{!cards.length && (
-				<p className="p-4 text-sm text-muted-foreground">No maps match your search and access settings.</p>
-			)}
 		</>
 	);
 }

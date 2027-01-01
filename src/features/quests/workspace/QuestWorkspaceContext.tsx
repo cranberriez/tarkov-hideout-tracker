@@ -212,8 +212,8 @@ export function QuestWorkspaceProvider({
 		if (tab !== "quests" || selectedQuestId) setOverlay(null);
 		if (tab !== "quests" || selectedQuestId) setOpenFilter(null);
 	}
-	const mode: QuestWorkspaceMode = tab === "board" ? "board" : overlay === "visualizer" ? "visualizer" : "details";
-	const listMode: QuestListMode = overlay === "history" ? "history" : tab === "board" ? "quests" : tab;
+	const mode: QuestWorkspaceMode = origin === "board" ? "board" : overlay === "visualizer" ? "visualizer" : "details";
+	const listMode: QuestListMode = overlay === "history" ? "history" : origin === "board" ? "quests" : origin;
 	const setMode = useCallback(
 		(next: QuestWorkspaceMode) => {
 			if (next === "board") pushQuestUrl(modeHref(routeMode, questViewPath("board")));

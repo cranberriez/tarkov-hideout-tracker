@@ -11,7 +11,7 @@ import { useOptionalQuestWorkspace } from "./QuestWorkspaceContext";
 
 function PaneMessage({ icon, children }: { icon: ReactNode; children: ReactNode }) {
 	return (
-		<div className="flex min-h-[420px] flex-1 items-center justify-center border-t border-highlight/10 bg-[radial-gradient(circle_at_50%_45%,color-mix(in_oklab,_var(--highlight)_2.5%,_transparent),transparent_45%)] p-8 text-center">
+		<div className="flex min-h-0 flex-1 overflow-y-auto items-center justify-center border-t border-highlight/10 bg-[radial-gradient(circle_at_50%_45%,color-mix(in_oklab,_var(--highlight)_2.5%,_transparent),transparent_45%)] p-8 text-center">
 			<div className="max-w-xs">
 				<span className="mx-auto mb-4 flex justify-center text-subtle-foreground">{icon}</span>
 				{children}
@@ -22,6 +22,7 @@ function PaneMessage({ icon, children }: { icon: ReactNode; children: ReactNode 
 
 /** `/<mode>/quests` detail outlet. Also translates legacy `#quest-<id>` links, which never reach the server. */
 export function QuestSelectionPrompt() {
+	const workspace = useOptionalQuestWorkspace();
 	const router = useRouter();
 	const { mode } = useModeRoute();
 	useEffect(() => {
@@ -29,6 +30,7 @@ export function QuestSelectionPrompt() {
 		if (questId) router.replace(questHref(mode, questId), { scroll: false });
 	}, [router, mode]);
 
+	if (!workspace) return null;
 	return (
 		<PaneMessage icon={<Flag size={24} />}>
 			<p className="text-sm text-subtle-foreground">
