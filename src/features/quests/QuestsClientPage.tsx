@@ -1,15 +1,10 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import type { QuestSummary } from "@/types/quests";
 import type { ItemSummary } from "@/types/items";
-import { QuestActionsProvider } from "./QuestActionsContext";
-import { QuestCascadeConfirmDialog } from "./components/QuestCascadeConfirmDialog";
-import { QuestWorkspaceProvider } from "./workspace/QuestWorkspaceContext";
+import { QuestProviders } from "./QuestProviders";
 import { QuestWorkspace } from "./workspace/QuestWorkspace";
-import { buildQuestDataIndex } from "./quest-data-index";
-import { withFactionPrerequisite } from "@/lib/quests/quest-faction-prerequisites";
-import { useUserStore } from "@/lib/stores/useUserStore";
 
 interface QuestsClientPageProps {
 	quests: QuestSummary[];
@@ -20,27 +15,14 @@ interface QuestsClientPageProps {
 	children: ReactNode;
 }
 
-const NO_ITEMS: Readonly<Record<string, ItemSummary>> = {};
-
-export function QuestsClientPage({
-	quests: catalog,
-	devQuery,
-	notice,
-	children,
-	itemById = NO_ITEMS,
-}: QuestsClientPageProps) {
-	const faction = useUserStore((state) => state.questFaction);
-	const quests = useMemo(() => catalog.map((q) => withFactionPrerequisite(q, faction)), [catalog, faction]);
-	const questDataIndex = useMemo(() => buildQuestDataIndex(quests), [quests]);
-
+export function QuestsClientPage({ notice, children, ...props }: QuestsClientPageProps) {
 	return (
-		<QuestActionsProvider questDataIndex={questDataIndex} itemById={itemById}>
-			<QuestWorkspaceProvider quests={quests} questDataIndex={questDataIndex} devQuery={devQuery}>
+		<QuestProviders {...props}>
+			{(quests) => (
 				<QuestWorkspace quests={quests} notice={notice}>
 					{children}
 				</QuestWorkspace>
-			</QuestWorkspaceProvider>
-			<QuestCascadeConfirmDialog />
-		</QuestActionsProvider>
+			)}
+		</QuestProviders>
 	);
 }

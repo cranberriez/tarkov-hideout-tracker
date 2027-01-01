@@ -241,13 +241,17 @@ export function ItemRow({ item, count, firCount = 0, size, isHideout = false, is
 				{!isCurrency && (
 					<div className="bg-shadow/30 p-1.5 rounded">
 						<div className="text-[10px] text-subtle-foreground uppercase tracking-wide mb-0.5">
-							{item.marketPrice?.traderCurrency === "EUR" ? "Trader value each" : "Est. Cost"}
+							{item.marketPrice?.traderCurrency === "EUR" ? "Trader value" : "Est. Cost"}
 						</div>
 						<div className="text-sm font-medium text-foreground leading-tight">
 							{priceState.kind === "price" ? (
 								formatFleaPriceState(priceState, { count: needs.neededNonFir })
 							) : (
-								<span className="text-subtle-foreground">{formatFleaPriceState(priceState)}</span>
+								<span className="text-subtle-foreground">
+									{item.marketPrice?.traderCurrency === "EUR" && priceState.kind === "unavailable"
+										? "????"
+										: formatFleaPriceState(priceState)}
+								</span>
 							)}
 						</div>
 					</div>

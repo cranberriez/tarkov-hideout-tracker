@@ -3,7 +3,15 @@ import test from "node:test";
 import { buildQuestItemIndex, deriveQuestItemStates } from "../../lib/quests/quest-item-index";
 import type { PoolingOptions } from "../../lib/utils/item-pooling";
 import type { UploaderQuest } from "../../types/uploader";
-import { checklistRequirements } from "./checklist-requirements";
+import { checklistRequirements, ownedForQuestGroup } from "./checklist-requirements";
+
+test("group counts include eligible inventory outside the preview and respect FiR", () => {
+	const group = { itemIds: ["a", "b"], additionalItemIds: ["c", "a"], isFirRequired: true };
+	const counts = { a: { have: 3, haveFir: 1 }, c: { have: 1, haveFir: 2 }, other: { have: 8, haveFir: 5 } };
+	assert.equal(ownedForQuestGroup(group, counts), 3);
+	assert.equal(ownedForQuestGroup({ ...group, isFirRequired: false }, counts), 7);
+	assert.equal(ownedForQuestGroup(group, {}), 0);
+});
 
 const hideout: PoolingOptions = {
 	stations: [

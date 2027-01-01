@@ -559,9 +559,11 @@ export function QuestWorkspaceProvider({
 			}}
 		>
 			{/* `?view=` is read in its own boundary so quest routes keep their prerendered content. */}
-			<Suspense fallback={null}>
-				<SearchParamListener name={QUEST_VIEW_PARAM} onChange={setViewParam} />
-			</Suspense>
+			{(selectedQuestId || questTabFromPath(pathname)) && (
+				<Suspense fallback={null}>
+					<SearchParamListener name={QUEST_VIEW_PARAM} onChange={setViewParam} />
+				</Suspense>
+			)}
 			<QuestRowContext.Provider value={rowData}>{children}</QuestRowContext.Provider>
 		</QuestWorkspaceContext.Provider>
 	);

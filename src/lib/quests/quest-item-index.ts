@@ -94,6 +94,8 @@ export interface QuestAnyOfGroupEntry {
 	isPartial: boolean;
 	totalItemCount: number;
 	itemIds: string[];
+	/** Checklist inventory matches beyond the preview. Never fetch item records for these alone. */
+	additionalItemIds?: string[];
 }
 
 export type DerivedQuestItemStatus = "available" | "future" | "completed" | "ignored";
@@ -146,6 +148,7 @@ export interface DerivedQuestAnyOfGroup {
 	isPartial: boolean;
 	totalItemCount: number;
 	itemIds: QuestAnyOfGroupEntry["itemIds"];
+	additionalItemIds?: string[];
 	status: DerivedQuestItemStatus;
 	isPinned: boolean;
 	isPinnedOverride: boolean;
@@ -364,7 +367,10 @@ export function buildQuestItemIndex(quests: QuestItemSource[]): QuestItemIndexEn
 	return Array.from(itemsById.values()).sort((a, b) => a.itemId.localeCompare(b.itemId));
 }
 
-export function buildQuestAnyOfGroups(quests: QuestItemSource[]): QuestAnyOfGroupEntry[] {
+export function buildQuestAnyOfGroups(
+	quests: QuestItemSource[],
+	options: { includeInventoryIds?: boolean } = {},
+): QuestAnyOfGroupEntry[] {
 	const depthMap = getQuestDepthMap(quests);
 	const groups: QuestAnyOfGroupEntry[] = [];
 
@@ -402,6 +408,9 @@ export function buildQuestAnyOfGroups(quests: QuestItemSource[]): QuestAnyOfGrou
 				isPartial,
 				totalItemCount,
 				itemIds,
+				...(options.includeInventoryIds && objectiveItemIds.length > itemIds.length
+					? { additionalItemIds: objectiveItemIds.slice(itemIds.length) }
+					: {}),
 			});
 		}
 	}
@@ -856,6 +865,7 @@ export function deriveQuestAnyOfGroups(
 				isPartial: group.isPartial,
 				totalItemCount: group.totalItemCount,
 				itemIds: group.itemIds,
+				additionalItemIds: group.additionalItemIds,
 				status,
 				isPinned,
 				isPinnedOverride,

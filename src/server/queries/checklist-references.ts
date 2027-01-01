@@ -12,7 +12,7 @@ import { dedupeIds, getStationItemIds } from "./query-utils";
 export function buildChecklistReferences(mode: TarkovDataMode, stations: Station[], rawQuests: FullQuest[]) {
 	const quests = orderQuestsByPrerequisites(excludeRemovedQuests(prepareQuestDataForMode(rawQuests, mode)));
 	const questItemIndex = buildQuestItemIndex(quests);
-	const questAnyOfGroups = buildQuestAnyOfGroups(quests);
+	const questAnyOfGroups = buildQuestAnyOfGroups(quests, { includeInventoryIds: true });
 	return {
 		questItemIndex,
 		questAnyOfGroups,

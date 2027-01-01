@@ -1,7 +1,20 @@
-import type { DerivedQuestItemState } from "@/lib/quests/quest-item-index";
+import type { DerivedQuestItemState, QuestAnyOfGroupEntry } from "@/lib/quests/quest-item-index";
 import type { ItemSourceFilter } from "@/lib/stores/useUserStore";
 import { forEachStationRequirement, type PoolingOptions } from "../../lib/utils/item-pooling";
 import type { SaveReason } from "./demand/item-demand-model";
+
+export function ownedForQuestGroup(
+	group: Pick<QuestAnyOfGroupEntry, "itemIds" | "additionalItemIds" | "isFirRequired">,
+	counts: Readonly<Record<string, { have: number; haveFir: number }>>,
+) {
+	const eligible = new Set([...group.itemIds, ...(group.additionalItemIds ?? [])]);
+	let owned = 0;
+	for (const id of eligible) {
+		const stock = counts[id];
+		if (stock) owned += stock.haveFir + (group.isFirRequired ? 0 : stock.have);
+	}
+	return owned;
+}
 
 /** Use the same filtered requirements for checklist totals and inventory explanations.
  * The specific-item index already excludes any-of objectives.

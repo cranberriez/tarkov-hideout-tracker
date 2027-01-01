@@ -106,6 +106,8 @@ export function ItemsClientPage({ data, dataMode }: ItemsClientPageProps) {
 								questAvailabilityQuests={questAvailabilityQuestList}
 							/> */}
 							<ItemsList
+								key={dataMode}
+								mode={dataMode}
 								onSearchQueryChange={setSearchQuery}
 								sort={sort}
 								searchQuery={searchQuery}

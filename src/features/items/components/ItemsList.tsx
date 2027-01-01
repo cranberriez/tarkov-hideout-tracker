@@ -3,7 +3,9 @@
 import { ItemLink } from "@/components/entities/item-link";
 import { ClearSearchAndFilters } from "@/components/ui/active-filters";
 import { useActiveItemFilters } from "../useActiveItemFilters";
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
+import type { TarkovJsonGameMode } from "@/lib/game-mode";
+import { QuestDetailDrawer } from "@/features/quests/workspace/QuestDetailDrawer";
 import { ItemRow } from "./ItemRow";
 import { ItemAnyOfGroupCard } from "./ItemAnyOfGroupCard";
 import type { ItemSummary } from "@/types/items";
@@ -12,6 +14,8 @@ import { buildChecklistSearchIds, findOutsideFilterMatches, matchesChecklistSear
 import { compareChecklistEntries } from "../checklist-sort";
 import { useChecklistItems, type ChecklistInput, type DisplayEntry, type DisplayItem } from "../useChecklistItems";
 import { ITEM_GROUPS, itemGroup } from "@/lib/data/item-groups";
+
+const ChecklistQuestDetails = lazy(() => import("./ChecklistQuestDetails"));
 
 /** Jewelry leaf category; split out of Barter so high-value items get their own section. */
 const VALUABLES_CATEGORY_ID = "57864a3d24597754843f8721";
@@ -25,11 +29,13 @@ function categorySection(item: ItemSummary): string {
 }
 
 interface ItemsListProps extends ChecklistInput {
+	mode: TarkovJsonGameMode;
 	searchQuery: string;
 	onSearchQueryChange: (value: string) => void;
 }
 
 export function ItemsList({
+	mode,
 	onSearchQueryChange,
 	sort,
 	searchQuery,
@@ -40,7 +46,7 @@ export function ItemsList({
 	questAvailabilityQuests,
 }: ItemsListProps) {
 	const { filters, clearSearchAndFilters } = useActiveItemFilters(searchQuery, onSearchQueryChange);
-	const [expandedGroupIds, setExpandedGroupIds] = useState<Record<string, boolean>>({});
+	const [questId, setQuestId] = useState<string | null>(null);
 
 	const { sourceItems, visibleQuestGroups, itemSourceFilter, getEntrySortValues, itemsSize, useCategorization } =
 		useChecklistItems({ sort, stations, itemById, questItemIndex, questAnyOfGroups, questAvailabilityQuests });
@@ -93,14 +99,8 @@ export function ItemsList({
 								items={entry.group.itemIds
 									.map((itemId) => itemById[itemId])
 									.filter((item): item is ItemSummary => !!item)}
-								expanded={!!expandedGroupIds[entry.group.groupId]}
 								size={itemsSize}
-								onToggleExpanded={() =>
-									setExpandedGroupIds((current) => ({
-										...current,
-										[entry.group.groupId]: !current[entry.group.groupId],
-									}))
-								}
+								onOpenQuest={setQuestId}
 							/>
 						);
 					}
@@ -170,7 +170,7 @@ export function ItemsList({
 		);
 	};
 
-	if (!searching && sourceItems.length === 0 && visibleQuestGroups.length === 0) {
+	if (!questId && !searching && sourceItems.length === 0 && visibleQuestGroups.length === 0) {
 		return (
 			<div className="py-20 text-center text-subtle-foreground">
 				<div className="mb-2 text-xl">No items needed!</div>
@@ -184,6 +184,13 @@ export function ItemsList({
 
 	return (
 		<div className="space-y-8">
+			{questId && (
+				<QuestDetailDrawer onClose={() => setQuestId(null)}>
+					<Suspense fallback={<p role="status" className="p-5 text-sm text-muted-foreground">Loading quest…</p>}>
+						<ChecklistQuestDetails mode={mode} questId={questId} />
+					</Suspense>
+				</QuestDetailDrawer>
+			)}
 			{searching && (
 				<p role="status" className="text-sm text-muted-foreground">
 					{matchingItems.length + matchingGroups.length} visible matches &middot; {outsideMatches.items.length} outside

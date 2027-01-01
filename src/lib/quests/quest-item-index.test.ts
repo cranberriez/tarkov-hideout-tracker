@@ -163,6 +163,10 @@ test("buildQuestAnyOfGroups marks broad any item objectives as partial previews"
 	assert.equal(group?.isPartial, true);
 	assert.equal(group?.totalItemCount, 24);
 	assert.equal(group?.itemIds.length, 15);
+	assert.equal(group.additionalItemIds, undefined);
+	const [checklist] = buildQuestAnyOfGroups(quests, { includeInventoryIds: true });
+	assert.deepEqual(checklist.itemIds, group.itemIds);
+	assert.deepEqual(checklist.additionalItemIds, Array.from({ length: 9 }, (_, i) => "item-" + (16 + i)));
 	assert.deepEqual(group?.itemIds, [
 		"item-1",
 		"item-2",
