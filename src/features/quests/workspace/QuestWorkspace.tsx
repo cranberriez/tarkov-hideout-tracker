@@ -6,9 +6,9 @@ import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useAppPreferencesStore } from "@/lib/stores/useAppPreferencesStore";
 import type { QuestWorkspaceQuest } from "@/types/quests";
-import { useModeRoute } from "@/lib/useModeRoute";
+import { useQuestNavigation } from "../useQuestNavigation";
 import { cn } from "@/lib/utils";
-import { isQuestWorkspaceUrl, pushQuestUrl } from "../quest-routes";
+import { pushQuestUrl } from "../quest-routes";
 import { QuestDetailDrawer } from "./QuestDetailDrawer";
 import { QuestDetailRoute } from "./QuestDetailRoute";
 import { QuestSelectionPrompt } from "./QuestSelectionPrompt";
@@ -42,35 +42,6 @@ const QuestVisualizerPane = dynamic(
 	() => import("./QuestVisualizerPane").then((module) => module.QuestVisualizerPane),
 	{ ssr: false, loading: PaneLoading },
 );
-
-/**
- * Quest links inside the workspace select in place: a plain left click on any same-mode link to
- * the quest index or a quest pushes native history (which Next syncs to `usePathname`) instead of
- * a route navigation, so no server render or route payload is fetched. Modified clicks, new tabs,
- * direct visits and reloads still use the cached quest routes.
- */
-function useInPlaceQuestLinks() {
-	const { mode } = useModeRoute();
-	useEffect(() => {
-		function onClick(event: MouseEvent) {
-			if (event.defaultPrevented || event.button !== 0) return;
-			if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-			const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
-			if (!(anchor instanceof HTMLAnchorElement) || anchor.hasAttribute("download")) return;
-			if (anchor.target && anchor.target !== "_self") return;
-			const url = new URL(anchor.href);
-			if (url.origin !== window.location.origin || !isQuestWorkspaceUrl(url, mode)) return;
-			// Capture phase: Next's Link sees the prevented default and skips its navigation; link
-			// onClick handlers (selection marks, mode switches) still run.
-			event.preventDefault();
-			const href = `${url.pathname}${url.search}${url.hash}`;
-			const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-			if (href !== current) pushQuestUrl(href);
-		}
-		document.addEventListener("click", onClick, true);
-		return () => document.removeEventListener("click", onClick, true);
-	}, [mode]);
-}
 
 function useQuestTitle() {
 	const { selectedQuestId, questsById } = useQuestWorkspace();
@@ -144,9 +115,20 @@ export function QuestWorkspace({
 	notice?: ReactNode;
 	children: ReactNode;
 }) {
-	const { mode, setMode, selectedQuestId, origin, indexHref, markInternalSelection, consumeInternalSelection } =
-		useQuestWorkspace();
-	useInPlaceQuestLinks();
+	const {
+		listMode,
+		mode,
+		setMode,
+		selectedQuestId,
+		origin,
+		indexHref,
+		markInternalSelection,
+		consumeInternalSelection,
+	} = useQuestWorkspace();
+
+	const [overlayQuest, setOverlayQuest] = useState<string | null>(null);
+	const overlay = listMode === "history" || mode === "visualizer";
+	useQuestNavigation(overlay ? setOverlayQuest : null, true);
 	useQuestTitle();
 	const split = useAppPreferencesStore((state) => state.questSplitView);
 	const setSplit = useAppPreferencesStore((state) => state.setQuestSplitView);
@@ -252,6 +234,11 @@ export function QuestWorkspace({
 			{drawer && (
 				<QuestDetailDrawer onClose={() => pushQuestUrl(indexHref)}>
 					<QuestDetailOutlet routed={children} displayId={selectedQuestId} />
+				</QuestDetailDrawer>
+			)}
+			{overlay && overlayQuest && (
+				<QuestDetailDrawer onClose={() => setOverlayQuest(null)}>
+					<QuestDetailRoute questId={overlayQuest} />
 				</QuestDetailDrawer>
 			)}
 			<QuestMobileMenu />

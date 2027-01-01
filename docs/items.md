@@ -63,9 +63,7 @@ Scanner, with Jewelry split out as Valuables.
 
 [Checklist references](../src/server/queries/checklist-references.ts) keep eligible IDs beyond
 the preview for inventory counts without expanding item or price reads.
-[Grouped quest details](../src/features/items/components/ChecklistQuestDetails.tsx) load the
-mode-scoped quest index on demand for prerequisite and completion actions. Keep selection
-local to the checklist so opening a quest preserves filters and scroll position.
+Grouped quests use the [global drawer](../src/features/quests/GlobalQuestDrawer.tsx) so opening a single quest preserves filters and scroll without requesting the workspace index.
 
 [Checklist search](../src/features/items/checklist-search.ts) is local and not persisted. It
 matches all terms against name, short name and normalized name, and also searches every

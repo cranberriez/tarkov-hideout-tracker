@@ -1,11 +1,22 @@
 "use client";
 
 import Image from "next/image";
-import { Calendar, ChevronDown, Menu, MessageSquare, Newspaper, Plus, RefreshCw, Search, Settings2 } from "lucide-react";
+import {
+	Calendar,
+	ChevronDown,
+	Menu,
+	MessageSquare,
+	Newspaper,
+	Plus,
+	RefreshCw,
+	Search,
+	Settings2,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { SearchPalette } from "@/features/search/SearchPalette";
-import { questHref, stationHref } from "@/lib/entity-routes";
+import { openQuest } from "@/features/quests/quest-routes";
+import { stationHref } from "@/lib/entity-routes";
 import { useModeRoute } from "@/lib/useModeRoute";
 import { isDev } from "@/lib/is-dev";
 import { SEASONS_PATH } from "@/lib/cfg/seasons";
@@ -169,9 +180,18 @@ function NavbarContent({ syncEnabled }: { syncEnabled: boolean }) {
 									</div>
 								)}
 
-								<MobileNavMenu sections={navMenus} currentPage={currentPage} LinkComponent={NavLink} highlighted={isSecondaryRoute}>
+								<MobileNavMenu
+									sections={navMenus}
+									currentPage={currentPage}
+									LinkComponent={NavLink}
+									highlighted={isSecondaryRoute}
+								>
 									<DropdownMenuSeparator />
-									<SecondaryMenuItems currentPage={currentPage} onSetup={() => setSetupOpen(true)} syncEnabled={syncEnabled} />
+									<SecondaryMenuItems
+										currentPage={currentPage}
+										onSetup={() => setSetupOpen(true)}
+										syncEnabled={syncEnabled}
+									/>
 								</MobileNavMenu>
 								{searchButton}
 							</div>
@@ -229,13 +249,8 @@ function NavbarContent({ syncEnabled }: { syncEnabled: boolean }) {
 					onSelect={(result) => {
 						setSearchOpen(false);
 						if (result.kind === "item") openItemDetail(result.item);
-						else if (result.kind === "quest") {
-							const href = questHref(routeMode, result.id);
-							// Inside the quest workspace, select in place (see QuestWorkspace) instead of a route fetch.
-							if (compact)
-								window.history.pushState(null, "", href);
-							else router.push(href, { scroll: false });
-						} else router.push(stationHref(routeMode, result.id));
+						else if (result.kind === "quest") openQuest(routeMode, result.id);
+						else router.push(stationHref(routeMode, result.id));
 					}}
 				/>
 			)}

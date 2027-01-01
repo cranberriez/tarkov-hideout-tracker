@@ -44,8 +44,21 @@ function QuestDetailContent({
 }) {
 	const { questsById } = useQuestWorkspace();
 	const details = useQuestDetails([questId], questsById.has(questId), fallbackData, fallbackMode);
+	if (!questsById.has(questId)) return <QuestNotFound />;
+	return <QuestDetailResult details={details} questId={questId} />;
+}
+
+export function QuestDetailResult({
+	details,
+	questId,
+	loadProgress,
+}: {
+	details: ReturnType<typeof useQuestDetails>;
+	questId: string;
+	loadProgress?: ReactNode;
+}) {
 	const quest = details.quests[0];
-	if (!questsById.has(questId) || details.missingQuestIds.includes(questId)) {
+	if (details.missingQuestIds.includes(questId)) {
 		return <QuestNotFound message="This quest is not part of the loaded quest data for the current game mode." />;
 	}
 	if (!quest) {
@@ -55,7 +68,7 @@ function QuestDetailContent({
 				<QuestDataAlert
 					blocking
 					title="Quest details unavailable"
-					message="Retry loading this quest or choose another from the list."
+					message="Retry loading this quest."
 					busy={details.fetching}
 					retry={details.retry}
 				/>
@@ -77,7 +90,7 @@ function QuestDetailContent({
 					retry={details.retry}
 				/>
 			)}
-			<QuestDetailsPane key={quest.id} quest={quest} />
+			<QuestDetailsPane key={quest.id} quest={quest} loadProgress={loadProgress} />
 		</QuestItemsProvider>
 	);
 }

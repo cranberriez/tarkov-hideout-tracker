@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckCircle2, Eye, EyeOff, ExternalLink, Map as MapIcon, Pin, RotateCcw, XCircle } from "lucide-react";
+import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { questCanFail } from "@/lib/quests/quest-failures";
@@ -11,6 +12,7 @@ import type { QuestWorkspaceStatusInfo } from "../quest-workspace-utils";
 /** Quest identity, status, and actions. Actions stay with the existing action owners via callbacks. */
 export function QuestDetailsHeader({
 	quest,
+	loadProgress,
 	status,
 	traderImage,
 	traderTabLabel,
@@ -29,6 +31,7 @@ export function QuestDetailsHeader({
 	onShowMap,
 }: {
 	quest: FullQuest;
+	loadProgress?: ReactNode;
 	status: QuestWorkspaceStatusInfo;
 	traderImage?: string | null;
 	traderTabLabel: string;
@@ -122,41 +125,45 @@ export function QuestDetailsHeader({
 						)}
 					</div>
 					<div className={cn("flex flex-wrap gap-1.5", isCondensed ? "mt-0" : "mt-4")}>
-						<Badge
-							size="md"
-							tone={
-								status.status === "locked" || status.status === "failed"
-									? "danger"
-									: status.status === "completed"
-										? "success"
-										: "info"
-							}
-							className={cn("h-8", isCondensed && "hidden")}
-						>
-							{status.label}
-						</Badge>
-						<Button
-							tone={status.status === "completed" ? "success" : "brand"}
-							selected={status.status === "completed"}
-							title={
-								status.status === "completed"
-									? "Return this quest to an incomplete state"
-									: "Mark this quest as completed"
-							}
-							onClick={onToggleCompletion}
-						>
-							<CheckCircle2 size={14} />
-							{status.status === "completed" ? "Mark incomplete" : "Mark complete"}
-						</Button>
-						{questCanFail(quest) && !status.terminal && (
-							<Button tone="danger" title="Mark this quest as failed" onClick={onFail}>
-								<XCircle size={14} /> Mark failed
-							</Button>
-						)}
-						{status.terminal === "failed" && (
-							<Button title="Clear the failed status" onClick={onResetStatus}>
-								<RotateCcw size={14} /> Reset status
-							</Button>
+						{loadProgress ?? (
+							<>
+								<Badge
+									size="md"
+									tone={
+										status.status === "locked" || status.status === "failed"
+											? "danger"
+											: status.status === "completed"
+												? "success"
+												: "info"
+									}
+									className={cn("h-8", isCondensed && "hidden")}
+								>
+									{status.label}
+								</Badge>
+								<Button
+									tone={status.status === "completed" ? "success" : "brand"}
+									selected={status.status === "completed"}
+									title={
+										status.status === "completed"
+											? "Return this quest to an incomplete state"
+											: "Mark this quest as completed"
+									}
+									onClick={onToggleCompletion}
+								>
+									<CheckCircle2 size={14} />
+									{status.status === "completed" ? "Mark incomplete" : "Mark complete"}
+								</Button>
+								{questCanFail(quest) && !status.terminal && (
+									<Button tone="danger" title="Mark this quest as failed" onClick={onFail}>
+										<XCircle size={14} /> Mark failed
+									</Button>
+								)}
+								{status.terminal === "failed" && (
+									<Button title="Clear the failed status" onClick={onResetStatus}>
+										<RotateCcw size={14} /> Reset status
+									</Button>
+								)}
+							</>
 						)}
 						<Button
 							tone={pinned ? "info" : "neutral"}

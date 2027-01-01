@@ -1,4 +1,4 @@
-import { questViewPath, questsHref, splitModePath } from "../../lib/entity-routes";
+import { questHref, questViewPath, questsHref, splitModePath } from "../../lib/entity-routes";
 import type { GameMode } from "../../lib/game-mode";
 import { decodeRouteParam } from "../../lib/utils/route-param";
 
@@ -41,7 +41,22 @@ export function isQuestWorkspaceUrl(url: URL, mode: GameMode): boolean {
 	return urlMode === mode && /^\/quests(?:\/[^/]+)?\/?$/.test(path);
 }
 
+/** Only same-profile detail links may open over another page. */
+export function questLinkDestination(url: URL, origin: string, mode: GameMode, workspace: boolean, drawer: boolean) {
+	if (url.origin !== origin || !isQuestWorkspaceUrl(url, mode)) return null;
+	const id = selectedQuestIdFromPath(url.pathname);
+	if (id && drawer) return { kind: "drawer" as const, id };
+	return workspace ? { kind: "workspace" as const, href: url.pathname + url.search + url.hash } : null;
+}
+
 /** Missing-quest pages can render before the workspace provider has loaded. */
 export function questNotFoundIndexHref(mode: GameMode, workspaceIndexHref?: string): string {
 	return workspaceIndexHref ?? questsHref(mode);
+}
+
+/** Search and graph selections follow the same policy as ordinary quest links. */
+export const QUEST_SELECTION = "tracker:select-quest";
+export function openQuest(mode: GameMode, id: string) {
+	const event = new CustomEvent(QUEST_SELECTION, { detail: { mode, id }, cancelable: true });
+	if (window.dispatchEvent(event)) pushQuestUrl(questHref(mode, id));
 }

@@ -57,7 +57,7 @@ The [quests layout](<../src/app/(data)/[mode]/quests/layout.tsx>) renders
 [QuestsClientPage](../src/features/quests/QuestsClientPage.tsx), which enters the current
 [QuestWorkspace](../src/features/quests/workspace/QuestWorkspace.tsx), backed by
 [QuestWorkspaceContext](../src/features/quests/workspace/QuestWorkspaceContext.tsx).
-The URL is the only selection source. `/quests` shows the full list and
+The URL selects the routed workspace quest. `/quests` shows the full list and
 `/quests/[questId]` renders [QuestDetailRoute](../src/features/quests/workspace/QuestDetailRoute.tsx),
 which uses the selected quest's scoped detail query (independent of list filters),
 with loading/retry and in-pane not-found states. Direct visits and reloads render the
@@ -72,6 +72,7 @@ and new tabs use the routes. Links to the quest index elsewhere do not prefetch 
 search, and shared links switch to Details. Completing a quest does not navigate.
 The [hub model](../src/features/quests/workspace/quest-hub.ts) groups the current mode's index independently of trader filters so cross-trader lines stay together. Winter tasks use reviewed IDs. Nonseasonal characters preview the current season without loading its progress. Christmas references use the regular PvP and PvE requirements only. KORD seasons share a provider feed, so the workspace applies the selected character’s season to reviewed exclusions and named seasonal lines. [Supplemental steps](../src/features/quests/workspace/quest-supplements.ts) share guide order with published quests. Matching names replace guide rows without creating quest IDs or applying guide checks to player progress. Raid maps include objective maps and merge explorer variants, while location questlines include access steps and exclude incidental multi-map objectives.
 The [workspace provider](../src/features/quests/workspace/QuestWorkspaceContext.tsx) derives tabs from static route segments and normalizes legacy `?view=` links, including visualizer links to Questlines. In-place detail entries carry the originating tab in browser history. The [workspace](../src/features/quests/workspace/QuestWorkspace.tsx) keeps secondary tabs mounted behind the detail drawer to preserve their local state. Shared quest URLs without that history use the main list layout.
+[Quest navigation](../src/features/quests/useQuestNavigation.ts) keeps history and graph selections local to their overlays. Outside the workspace, ordinary same-mode detail links and search open the [standalone drawer](../src/features/quests/StandaloneQuest.tsx) without changing the route. Only the selected detail and its items load on open. Reuse the cached summary index or request it explicitly before exposing completion, failure, trader counts or unlocks, because a single quest cannot establish a cascade.
 Below `lg`, [QuestMobileMenu](../src/features/quests/workspace/QuestMobileMenu.tsx)
 replaces the action bar and filter header: a floating pill opens views (including History)
 and filters. Log upload stays desktop-only, and global search replaces quest search. Scrolling panes end

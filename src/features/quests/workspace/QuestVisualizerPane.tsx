@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { openQuest } from "../quest-routes";
+import { useModeRoute } from "@/lib/useModeRoute";
 import { cn } from "@/lib/utils";
 import type { QuestBranchLine } from "./quest-branch-graph";
 import { buildQuestGraphLayout } from "./quest-graph-layout";
@@ -17,7 +19,8 @@ function SeriesGraph({
 	onBack: () => void;
 	focusedQuestId: string | null;
 }) {
-	const { statusByQuestId, setSelectedQuestId, setMode } = useQuestWorkspace();
+	const { statusByQuestId } = useQuestWorkspace();
+	const { mode } = useModeRoute();
 	const [hoveredQuestId, setHoveredQuestId] = useState<string | null>(null);
 	const layout = useMemo(() => buildQuestGraphLayout(line, hoveredQuestId), [hoveredQuestId, line]);
 	const { scrollContainerRef, zoom, isPanning, changeZoom, beginPan, continuePan, endPan, handleWheel } =
@@ -26,9 +29,8 @@ function SeriesGraph({
 			nodes: line.nodes,
 			focusedQuestId,
 		});
-	const openQuest = (questId: string) => {
-		setSelectedQuestId(questId);
-		setMode("details");
+	const openNode = (questId: string) => {
+		openQuest(mode, questId);
 	};
 
 	return (
@@ -75,7 +77,7 @@ function SeriesGraph({
 								statusByQuestId={statusByQuestId}
 								focusedQuestId={focusedQuestId}
 								activeQuestId={hoveredQuestId}
-								onOpen={openQuest}
+								onOpen={openNode}
 								onHover={setHoveredQuestId}
 							/>
 						))}

@@ -1,3 +1,4 @@
+import { GlobalQuestDrawer } from "@/features/quests/GlobalQuestDrawer";
 import type { Metadata, Viewport } from "next";
 import { IS_INDEXABLE_DEPLOYMENT, SITE_URL } from "@/lib/seo";
 import "./globals.css";
@@ -25,7 +26,8 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
 	metadataBase: new URL(SITE_URL),
 	title: { default: "Tarkov Hideout Tracker", template: "%s · Tarkov Hideout Tracker" },
-	description: "Track Escape from Tarkov hideout upgrades, quests, required items, and progress for PVP, PVE, and KORD.",
+	description:
+		"Track Escape from Tarkov hideout upgrades, quests, required items, and progress for PVP, PVE, and KORD.",
 	robots: { index: IS_INDEXABLE_DEPLOYMENT, follow: true },
 };
 
@@ -60,6 +62,7 @@ export default function RootLayout({
 							<SiteRating />
 							<QuickAddModal />
 							<GlobalItemDetailModal />
+							<GlobalQuestDrawer />
 						</HideOnSeasonPages>
 						<Analytics />
 					</HoverPreviewProvider>

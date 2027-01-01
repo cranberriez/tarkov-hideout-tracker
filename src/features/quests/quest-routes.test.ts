@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { modeHref, splitModePath, switchModeHref } from "../../lib/entity-routes";
 import {
+	questLinkDestination,
 	questTabFromPath,
 	getLegacyQuestHashId,
 	isQuestWorkspaceUrl,
@@ -52,4 +53,17 @@ test("workspace tabs are reserved across modes and never select a quest", () => 
 			assert.equal(questTabFromPath(path), name === "questlines" ? "lines" : name);
 			assert.equal(selectedQuestIdFromPath(path), null);
 		}
+});
+
+test("drawer selection respects the active mode, ordinary tabs and main workspace routing", () => {
+	const origin = "https://tracker.test";
+	const select = (href: string, workspace = false, drawer = true) =>
+		questLinkDestination(new URL(href, origin), origin, "KORD", workspace, drawer);
+	assert.deepEqual(select("/untar/quests/a%2Fb"), { kind: "drawer", id: "a/b" });
+	assert.equal(select("/pve/quests/abc"), null);
+	assert.equal(select("https://other.test/untar/quests/abc"), null);
+	assert.equal(select("/untar/quests/maps"), null);
+	assert.equal(select("/untar/quests"), null);
+	assert.deepEqual(select("/untar/quests/abc?q=x", true, false), { kind: "workspace", href: "/untar/quests/abc?q=x" });
+	assert.deepEqual(select("/untar/quests/abc", true, true), { kind: "drawer", id: "abc" });
 });

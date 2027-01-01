@@ -29,6 +29,7 @@ type QuestDetailsModel = ReturnType<typeof buildQuestDetailsModel>;
 /** Gates and prerequisites. Satisfaction comes from the existing quest-rule helpers. */
 export function QuestRequirements({
 	quest,
+	hasIndex = true,
 	statusByQuestId,
 	quests,
 	playerLevel,
@@ -43,6 +44,7 @@ export function QuestRequirements({
 	questsById,
 }: {
 	quest: FullQuest;
+	hasIndex?: boolean;
 	statusByQuestId: ReadonlyMap<string, QuestWorkspaceStatusInfo>;
 	quests: readonly QuestWorkspaceQuest[];
 	playerLevel: number;
@@ -102,6 +104,12 @@ export function QuestRequirements({
 					);
 				})}
 				{traderTierCompletionGates.map((gate) => {
+					if (!hasIndex)
+						return (
+							<RequirementRow key={gate.variableId} satisfied={null} label="Tasks completed">
+								{formatTraderTierCompletionGate(gate)}
+							</RequirementRow>
+						);
 					const completedCount =
 						(extraTaskCounts?.[gate.variableId] ?? 0) + countCompletedTraderTierQuests(quests, completedQuests, gate);
 					return (
@@ -151,7 +159,11 @@ export function QuestRequirements({
 							(branch.status === "active" ? " · Accept" : "")
 						}
 						satisfied={
-							branch.faction !== faction
+							branch.faction !== faction ||
+							(!hasIndex &&
+								branch.status === "active" &&
+								!completedQuests[branch.task.id] &&
+								!failedQuests[branch.task.id])
 								? null
 								: isTaskRequirementSatisfied(
 										[branch.status],
@@ -172,12 +184,19 @@ export function QuestRequirements({
 				{quest.taskRequirements.map((requirement) => (
 					<RequirementRow
 						key={requirement.task.id}
-						satisfied={isTaskRequirementSatisfied(
-							requirement.status,
-							!!completedQuests[requirement.task.id],
-							!!failedQuests[requirement.task.id],
-							statusByQuestId.get(requirement.task.id)?.status === "active",
-						)}
+						satisfied={
+							!hasIndex &&
+							requirement.status.some((s) => s.toLowerCase() === "active") &&
+							!completedQuests[requirement.task.id] &&
+							!failedQuests[requirement.task.id]
+								? null
+								: isTaskRequirementSatisfied(
+										requirement.status,
+										!!completedQuests[requirement.task.id],
+										!!failedQuests[requirement.task.id],
+										statusByQuestId.get(requirement.task.id)?.status === "active",
+									)
+						}
 						label={formatTaskRequirementStatus(requirement.status)}
 					>
 						<QuestLink

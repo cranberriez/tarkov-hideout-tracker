@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Bug } from "lucide-react";
 import { useUserStore } from "@/lib/stores/useUserStore";
 import { factionAlternatives } from "@/lib/quests/quest-faction-prerequisites";
@@ -25,7 +25,7 @@ import { QuestMobileMenuSpacer } from "./QuestMobileMenu";
 import { QuestEndingBanner, QuestEndingFailureBanner } from "./QuestEndingMarkers";
 
 /** Workspace adapter: store/action wiring around the reusable quest detail sections. */
-export function QuestDetailsPane({ quest }: { quest: FullQuest }) {
+export function QuestDetailsPane({ quest, loadProgress }: { quest: FullQuest; loadProgress?: ReactNode }) {
 	const { quests, statusByQuestId, questsById, maps, branchLinesByQuestId, retainQuestAfterCompletion } =
 		useQuestWorkspace();
 	const { itemById, leadsToByQuestId, requestToggleQuestCompletion, requestFailQuest, requestResetQuestStatus } =
@@ -53,17 +53,19 @@ export function QuestDetailsPane({ quest }: { quest: FullQuest }) {
 		[completedQuestObjectives, quest],
 	);
 	const multipleChoiceGroups = useMemo(() => buildMultipleChoiceQuestGroups(quests), [quests]);
+	const hasIndex = !loadProgress;
 	const questDetailsModel = useMemo(
 		() =>
 			buildQuestDetailsModel({
 				quest,
 				questsById,
 				leadsToQuestIds: leadsToByQuestId.get(quest.id) ?? [],
-				maps,
+				// A one-quest sample cannot identify the full set of possible maps.
+				maps: hasIndex ? maps : [],
 				branchLines: branchLinesByQuestId.get(quest.id) ?? [],
 				multipleChoiceQuestIds: multipleChoiceGroups.get(quest.id) ?? [],
 			}),
-		[branchLinesByQuestId, leadsToByQuestId, maps, multipleChoiceGroups, quest, questsById],
+		[hasIndex, branchLinesByQuestId, leadsToByQuestId, maps, multipleChoiceGroups, quest, questsById],
 	);
 	const controller = useQuestDetailsController(quest.id, questDetailsModel.mapData);
 
@@ -104,6 +106,7 @@ export function QuestDetailsPane({ quest }: { quest: FullQuest }) {
 				className="min-h-0 min-w-0 flex-1 overflow-y-auto pt-[212px] [overflow-anchor:none] lg:pt-0"
 			>
 				<QuestDetailsHeader
+					loadProgress={loadProgress}
 					quest={quest}
 					status={status}
 					traderImage={traderImage}
@@ -136,6 +139,7 @@ export function QuestDetailsPane({ quest }: { quest: FullQuest }) {
 							<div className="mb-12 flex flex-wrap gap-x-10 gap-y-8">
 								{hasRequirements && (
 									<QuestRequirements
+										hasIndex={hasIndex}
 										statusByQuestId={statusByQuestId}
 										quest={quest}
 										quests={quests}
