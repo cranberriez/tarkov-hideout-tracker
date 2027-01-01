@@ -47,6 +47,52 @@ function traderOffer(overrides: Partial<NonNullable<ItemSummary["buyFromTrader"]
 	};
 }
 
+test("distinct input conditions survive aggregation and nested acquisition", () => {
+	const barter: BarterRecord = {
+		id: "b",
+		offeredItemId: "gun",
+		offeredCount: 1,
+		traderId: "t",
+		minTraderLevel: 1,
+		requiredItems: [
+			{ itemId: "tag", count: 1, minLevel: 8 },
+			{ itemId: "tag", count: 2, minLevel: 15 },
+		],
+	};
+	const craft: CraftRecord = {
+		id: "c",
+		productItemId: "parts",
+		productCount: 1,
+		stationId: "s",
+		level: 1,
+		duration: 60,
+		gameEditions: [],
+		requiredQuestItems: [],
+		requiredItems: [
+			{ itemId: "gun", count: 1, functional: true },
+			{ itemId: "gun", count: 1, functional: false },
+		],
+	};
+	const calculator = createRecipeCalculator({
+		itemsById: { gun: item("gun", 50000), tag: item("tag", 100), parts: item("parts", 500) },
+		crafts: [craft],
+		barters: [barter],
+	});
+	const inputs = calculator.evaluateCraft(craft).requiredItems;
+	assert.deepEqual(
+		inputs.map((part) => part.functional),
+		[true, false],
+	);
+	assert.deepEqual(
+		inputs[0].children.map((part) => part.minLevel),
+		[8, 15],
+	);
+	assert.deepEqual(
+		calculator.evaluateBarter(barter).requiredItems.map((part) => part.quantity),
+		[1, 2],
+	);
+});
+
 test("unstable flea estimates consistently price acquisition, sales, profit and profit/hour", () => {
 	const unstable: ItemSummary = {
 		...item("A", 925_926),

@@ -114,7 +114,9 @@ export function ItemDetailCrafting({
 									manualBuy={overrides[entry.item.id]?.buy}
 									plan={evaluation?.requiredItems.find(
 										(candidate) =>
-											candidate.itemId === entry.item.id && (candidate.isTool === true) === (entry.isTool === true),
+											candidate.itemId === entry.item.id &&
+											candidate.functional === entry.functional &&
+											(candidate.isTool === true) === (entry.isTool === true),
 									)}
 								/>
 							))}
@@ -206,7 +208,8 @@ function Ingredient({
 					/>
 				) : undefined
 			}
-			badges={<>{questItem && <span className="text-[9px] uppercase text-special">quest item</span>}</>}
+			input={entry}
+			badges={questItem && <span className="text-[9px] uppercase text-special">quest item</span>}
 		/>
 	);
 }

@@ -1,3 +1,4 @@
+import { RecipeInputCondition } from "@/components/entities/recipe-input-condition";
 import { ItemImage } from "@/components/entities/item-image";
 import { CornerDownRight, ExternalLink } from "lucide-react";
 import type { AcquisitionPlan } from "@/lib/price-calculation";
@@ -72,6 +73,7 @@ function RecipeChainNode({
 						<span className="shrink-0 font-mono text-[11px] text-muted-foreground">
 							×{formatQuantity(plan.quantity)}
 						</span>
+						<RecipeInputCondition input={plan} />
 						{plan.isTool && (
 							<span className="shrink-0 rounded bg-info px-1 py-0.5 text-[7px] font-black uppercase text-inverse">
 								tool

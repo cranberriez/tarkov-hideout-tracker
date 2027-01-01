@@ -27,10 +27,12 @@ function scopedItemViewQueryOptions<T>({
 	/** When set, the request includes current prices and this receives the payload to seed price caches. */
 	onPricedPayload?: (client: QueryClient, payload: T) => void;
 }) {
+	const inputVersion = domain === "relations" ? null : "2";
 	return queryOptions({
-		queryKey: gameDataKey(mode, `item-detail-${domain}`, itemId, "unpriced-v1"),
+		queryKey: gameDataKey(mode, `item-detail-${domain}`, itemId, inputVersion ? "unpriced-v2" : "unpriced-v1"),
 		queryFn: async ({ signal, client }) => {
 			const params = new URLSearchParams({ mode });
+			if (inputVersion) params.set("inputs", inputVersion);
 			if (!onPricedPayload) params.set("prices", "none");
 			const payload = await fetchJson<T>(`/api/items/${encodeURIComponent(itemId)}/${path}?${params}`, { signal });
 			requireComplete(payload, complete, partialMessage);

@@ -104,7 +104,13 @@ Recipe inputs also have normalized `craft_inputs` and `barter_inputs` rows
 Composite recipe foreign keys preserve mode isolation and cascade only when their
 owning catalog recipe is removed. Positions preserve duplicate input references;
 craft input kinds separate ordinary and quest requirements, and nullable `is_tool`
-preserves the source flag. Item IDs intentionally have no item-table FK because
+preserves the source flag. The [catalog writer](../db-scripts/lib/postgres-catalog.mjs) and
+[recipe reads](../src/server/db/recipe-selection.ts) preserve barter dogtag `minLevel` in
+`barter_inputs.min_level` (0012) and craft `functional` in `craft_inputs.functional` (0013).
+These apply to individual inputs. Keep explicit false distinct from an absent flag.
+Stored acquisition graphs can predate those columns, so hydrate conditions by mode,
+recipe, input kind and position before caching the graph. Verify item IDs before attaching them.
+Item IDs intentionally have no item-table FK because
 synthetic, quest and unresolved references must survive ingestion.
 The migration backfills existing JSON arrays. The catalog writer validates inputs,
 upserts both representations and prunes stale input positions in the same transaction.

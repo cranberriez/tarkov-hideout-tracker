@@ -1,4 +1,4 @@
-import type { BarterRecord, CraftRecord } from "@/types/recipes";
+import type { BarterRecord, CraftRecord, RecipeInputAttributes } from "@/types/recipes";
 import type { ItemSummary, TraderPurchaseOffer } from "@/types/items";
 
 export interface ManualPriceOverride {
@@ -48,12 +48,11 @@ export interface LockedAcquisitionAlternative {
 	children?: AcquisitionPlan[];
 }
 
-export interface AcquisitionPlan {
+export interface AcquisitionPlan extends RecipeInputAttributes {
 	lockedAlternatives?: LockedAcquisitionAlternative[];
 	lockReasons?: LockReason[];
 	itemId: string;
 	quantity: number;
-	isTool?: boolean;
 	method: AcquisitionMethod;
 	sourceId?: string;
 	traderOffer?: TraderPurchaseOffer;

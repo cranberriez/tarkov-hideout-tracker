@@ -1,4 +1,5 @@
 "use client";
+import { RecipeInputCondition } from "@/components/entities/recipe-input-condition";
 import { ItemLink } from "@/components/entities/item-link";
 import {
 	getItemSellComparison,
@@ -80,7 +81,7 @@ export function StationCraftDetails({
 	function chain(parts: AcquisitionPlan[], depth = 0): React.ReactNode {
 		return parts.map((part) => (
 			<div
-				key={`${part.itemId}:${part.sourceId}:${part.isTool}`}
+				key={`${part.itemId}:${part.sourceId}:${part.isTool}:${part.functional}:${part.minLevel}`}
 				className="py-1"
 				style={{ paddingLeft: Math.min(depth, 4) * 12 }}
 			>
@@ -89,7 +90,8 @@ export function StationCraftDetails({
 					className="inline-flex items-center gap-2 text-left text-xs hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
 				>
 					<CraftImage item={input.itemsById[part.itemId]} size={24} />
-					{formatQuantity(part.quantity)}× {input.itemsById[part.itemId]?.name ?? part.itemId}
+					{formatQuantity(part.quantity)}× {input.itemsById[part.itemId]?.name ?? part.itemId}{" "}
+					<RecipeInputCondition input={part} />
 				</ItemLink>
 				<span className="ml-2 text-[11px] text-muted-foreground">
 					{part.isTool

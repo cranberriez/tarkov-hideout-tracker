@@ -2,12 +2,16 @@ import type { ReactNode } from "react";
 import { ItemReference } from "@/components/entities/item-reference";
 import type { PreviewItem } from "@/components/entities/item-link";
 import { cn } from "@/lib/utils";
+import { RecipeInputCondition } from "@/components/entities/recipe-input-condition";
+import { inputCondition } from "@/lib/price-calculation/recipe-input";
+import type { RecipeInputAttributes } from "@/types/recipes";
 
 interface ItemDetailItemChipProps {
 	item: PreviewItem;
 	quantityLabel?: string;
 	quantityOverlay?: boolean;
 	tool?: boolean;
+	input?: RecipeInputAttributes;
 	badges?: ReactNode;
 	secondary?: ReactNode;
 	className?: string;
@@ -29,12 +33,21 @@ export function ItemDetailItemChip({
 	flat = false,
 	highlighted = false,
 	className,
+	input,
+	badges,
 	...props
 }: ItemDetailItemChipProps) {
 	return (
 		<ItemReference
 			variant="chip"
 			linked={linked}
+			condition={input && inputCondition(input)}
+			badges={
+				<>
+					<RecipeInputCondition input={input} />
+					{badges}
+				</>
+			}
 			className={cn(flat && "bg-transparent", highlighted && "bg-brand/10 hover:bg-brand/15", className)}
 			{...props}
 		/>

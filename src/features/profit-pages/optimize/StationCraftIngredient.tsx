@@ -1,4 +1,5 @@
 "use client";
+import { RecipeInputCondition } from "@/components/entities/recipe-input-condition";
 import { ItemLink } from "@/components/entities/item-link";
 import { ChevronDown } from "lucide-react";
 import {
@@ -90,7 +91,7 @@ export function StationCraftIngredient({
 						item={input.itemsById[part.itemId] ?? { id: part.itemId, name }}
 						className="text-left hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
 					>
-						{formatQuantity(part.quantity)}× {name}
+						{formatQuantity(part.quantity)}× {name} <RecipeInputCondition input={part} />
 					</ItemLink>
 					{!part.isTool && part.quantity !== 1 && (
 						<span className="font-mono text-[11px] text-muted-foreground" aria-label={`Total cost for ${name}`}>

@@ -252,6 +252,7 @@ export const craftInputs = pgTable(
 		itemId: text("item_id").notNull(),
 		count: numeric("count").notNull(),
 		isTool: boolean("is_tool"),
+		functional: boolean("functional"),
 	},
 	(table) => [
 		primaryKey({ columns: [table.craftId, table.mode, table.inputKind, table.position] }),
@@ -274,6 +275,7 @@ export const barterInputs = pgTable(
 		itemId: text("item_id").notNull(),
 		count: numeric("count").notNull(),
 		isTool: boolean("is_tool"),
+		minLevel: integer("min_level"),
 	},
 	(table) => [
 		primaryKey({ columns: [table.barterId, table.mode, table.position] }),

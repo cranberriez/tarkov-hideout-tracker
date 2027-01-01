@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { applyCatalogUpdate, prepareCatalogRows, readCatalogBaseline } from "./postgres-catalog.mjs";
 import { createDiscoveryExport } from "./discovery.mjs";
-import { postgresFixture } from "./test-postgres.mjs";
+import { ensureRecipeFixtureColumns, postgresFixture } from "./test-postgres.mjs";
 import { changeBuckets, compareRecords } from "./catalog-changes.mjs";
 
 function modeData(mode, suffix = "") {
@@ -642,11 +642,11 @@ test("malformed required catalog input is rejected before opening a write transa
 test("recipe input rows preserve duplicates, tools, quest references, order and mode", () => {
 	const data = modeData("pve");
 	data.crafts[0].requiredItems = [
-		{ itemId: "synthetic-dogtag", count: 2 },
-		{ itemId: "synthetic-dogtag", count: 1, isTool: true },
+		{ itemId: "synthetic-dogtag", count: 2, functional: false },
+		{ itemId: "synthetic-dogtag", count: 1, isTool: true, functional: true },
 	];
 	data.crafts[0].requiredQuestItems = [{ itemId: "quest-item", count: 1, isTool: false }];
-	data.barters[0].requiredItems = [{ itemId: "missing-item", count: 0.5 }];
+	data.barters[0].requiredItems = [{ itemId: "missing-item", count: 0.5, minLevel: 15 }];
 	const rows = prepareCatalogRows("pve", data);
 	assert.deepEqual(rows.craft_inputs, [
 		{
@@ -657,6 +657,7 @@ test("recipe input rows preserve duplicates, tools, quest references, order and 
 			item_id: "synthetic-dogtag",
 			count: 2,
 			is_tool: null,
+			functional: false,
 		},
 		{
 			craft_id: "craft-stable",
@@ -666,6 +667,7 @@ test("recipe input rows preserve duplicates, tools, quest references, order and 
 			item_id: "synthetic-dogtag",
 			count: 1,
 			is_tool: true,
+			functional: true,
 		},
 		{
 			craft_id: "craft-stable",
@@ -675,12 +677,22 @@ test("recipe input rows preserve duplicates, tools, quest references, order and 
 			item_id: "quest-item",
 			count: 1,
 			is_tool: false,
+			functional: null,
 		},
 	]);
 	assert.deepEqual(rows.barter_inputs, [
-		{ barter_id: "barter-stable", mode: "pve", position: 0, item_id: "missing-item", count: 0.5, is_tool: null },
+		{
+			barter_id: "barter-stable",
+			mode: "pve",
+			position: 0,
+			item_id: "missing-item",
+			count: 0.5,
+			is_tool: null,
+			min_level: 15,
+		},
 	]);
 	assert.deepEqual(rows.crafts[0].required_items, data.crafts[0].requiredItems);
+	assert.deepEqual(rows.barters[0].required_items, data.barters[0].requiredItems);
 });
 
 test("malformed recipe inputs abort before acquiring a writer connection", async () => {
@@ -727,6 +739,7 @@ test(
 			await fixture.pool.query(
 				await readFile(new URL("../migrations/0005_recipe_inputs.sql", import.meta.url), "utf8"),
 			);
+			await ensureRecipeFixtureColumns(fixture.pool);
 			assert.deepEqual(
 				(await fixture.pool.query("SELECT * FROM craft_inputs ORDER BY mode, input_kind, position")).rows,
 				before,

@@ -167,7 +167,10 @@ function Breakdown({
 			<ItemDetailSection title="Ingredients">
 				<div className="@container/ingredients space-y-1.5">
 					{evaluation.requiredItems.map((plan, index) => (
-						<div key={`${plan.itemId}:${plan.isTool === true}`} className="rounded-lg bg-highlight/[0.035] px-2 py-1.5">
+						<div
+							key={`${plan.itemId}:${plan.isTool === true}:${index}`}
+							className="rounded-lg bg-highlight/[0.035] px-2 py-1.5"
+						>
 							<RecipeItem
 								item={routeContext.itemById[plan.itemId]}
 								count={plan.quantity}

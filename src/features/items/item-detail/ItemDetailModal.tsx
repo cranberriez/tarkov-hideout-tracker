@@ -3,6 +3,7 @@
 import { DialogTitle } from "@/components/ui/dialog";
 import { Bug, X } from "lucide-react";
 import type { ItemSummary } from "@/types/items";
+import styles from "./ItemDetailHeader.module.css";
 import { ItemDetailHeader } from "./ItemDetailHeader";
 import { ItemDetailSidebar } from "./ItemDetailSidebar";
 import { ItemDetailUsageTabs } from "./ItemDetailUsageTabs";
@@ -33,8 +34,8 @@ export function ItemDetailModalContent(props: ItemDetailModalProps) {
 	const columns = !inventoryInHeader
 		? ""
 		: vm.showMarket
-			? "lg:grid-cols-[minmax(0,1fr)_36rem] xl:grid-cols-[minmax(0,1fr)_40rem]"
-			: "lg:grid-cols-[minmax(0,1fr)_22rem]";
+			? "lg:[--sidebar-width:36rem] xl:[--sidebar-width:40rem]"
+			: "lg:[--sidebar-width:22rem]";
 	const rows = layout === "full" ? "lg:min-h-0 lg:flex-1 lg:grid-rows-[fit-content(45%)_minmax(0,1fr)]" : "";
 	const width = compact
 		? vm.showMarket
@@ -79,47 +80,50 @@ export function ItemDetailModalContent(props: ItemDetailModalProps) {
 								</pre>
 							</section>
 						) : (
-							<div className={`relative grid min-w-0 grid-cols-1 ${columns} ${rows}`}>
-								<header
-									className={
-										inventoryInHeader
-											? "lg:min-h-0 lg:overflow-y-auto lg:self-center lg:max-h-full"
-											: "lg:col-span-full"
-									}
-								>
-									<ItemDetailHeader
-										compact
-										item={selectedItem}
-										demand={vm.demandSummary}
-										needsBreakdown={vm.needsBreakdown}
-									/>
-									<button
-										type="button"
-										onClick={vm.close}
-										className="absolute right-3 top-3 z-10 flex size-9 items-center justify-center rounded-full bg-highlight/5 text-muted-foreground transition-colors hover:bg-highlight/10 hover:text-foreground sm:right-4 sm:top-4"
-										aria-label="Close item details"
+							<div className={`relative grid min-w-0 grid-cols-1 ${rows}`}>
+								<div className={inventoryInHeader ? `${styles.summary} ${columns}` : undefined}>
+									<header
+										className={
+											inventoryInHeader
+												? "lg:min-h-0 lg:overflow-y-auto lg:self-center lg:max-h-full"
+												: "lg:col-span-full"
+										}
 									>
-										<X size={18} />
-									</button>
-								</header>
+										<ItemDetailHeader
+											compact
+											inlineInventory={inventoryInHeader}
+											item={selectedItem}
+											demand={vm.demandSummary}
+										/>
+										<button
+											type="button"
+											onClick={vm.close}
+											className="absolute right-3 top-3 z-10 flex size-9 items-center justify-center rounded-full bg-highlight/5 text-muted-foreground transition-colors hover:bg-highlight/10 hover:text-foreground sm:right-4 sm:top-4"
+											aria-label="Close item details"
+										>
+											<X size={18} />
+										</button>
+									</header>
 
-								{vm.showSidebar && (
-									<ItemDetailSidebar
-										inHeader={inventoryInHeader}
-										compact={compact}
-										key={vm.selectedItemId}
-										itemId={vm.selectedItemId}
-										owned={vm.owned}
-										marketPrice={vm.marketPrice}
-										priceLoadState={selectedItem.priceLoadState}
-										relativeUpdatedAt={vm.relativeUpdatedAt}
-										isFiat={vm.isFiat}
-										showMarket={vm.showMarket}
-										minLevelForFlea={selectedItem.minLevelForFlea}
-										playerLevel={vm.playerLevel}
-										onAddItemCounts={vm.addItemCounts}
-									/>
-								)}
+									{vm.showSidebar && (
+										<ItemDetailSidebar
+											inHeader={inventoryInHeader}
+											compact={compact}
+											key={vm.selectedItemId}
+											itemId={vm.selectedItemId}
+											owned={vm.owned}
+											marketPrice={vm.marketPrice}
+											priceLoadState={selectedItem.priceLoadState}
+											relativeUpdatedAt={vm.relativeUpdatedAt}
+											isFiat={vm.isFiat}
+											showMarket={vm.showMarket}
+											minLevelForFlea={selectedItem.minLevelForFlea}
+											playerLevel={vm.playerLevel}
+											needs={vm.needsBreakdown}
+											profileReady={vm.profileReady}
+										/>
+									)}
+								</div>
 								<ItemDetailUsageTabs
 									className="lg:col-span-full"
 									presentation={vm.presentation}

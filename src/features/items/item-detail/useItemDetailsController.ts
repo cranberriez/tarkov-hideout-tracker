@@ -33,7 +33,6 @@ const EMPTY_OWNED = { have: 0, haveFir: 0 };
 /** Profile values the item details read; subscribing to the whole store re-renders on any change. */
 function selectItemDetailState(state: ReturnType<typeof useUserStore.getState>) {
 	return {
-		addItemCounts: state.addItemCounts,
 		extraTaskCounts: state.extraTaskCounts,
 		completedQuests: state.completedQuests,
 		completedRequirements: state.completedRequirements,
@@ -82,9 +81,7 @@ export function useItemDetailsController({
 	// Rows always render from item data; profile-dependent values use the initial profile
 	// until the saved one loads, so server HTML and the hydration render agree.
 	const profileReady = useUserStoreHydrated();
-	const store = profileReady
-		? liveStore
-		: { ...selectItemDetailState(useUserStore.getInitialState()), addItemCounts: liveStore.addItemCounts };
+	const store = profileReady ? liveStore : selectItemDetailState(useUserStore.getInitialState());
 	const { overrides } = useManualPriceOverrides(store.gameMode);
 	const { craftingSkillLevel, hideoutManagementSkillLevel, ignorePlayerLevel } = useProfitOptions(store.gameMode);
 	const tarkovMode = mode ?? toTarkovJsonGameMode(store.gameMode);
@@ -302,6 +299,7 @@ export function useItemDetailsController({
 					},
 					count: entry.count,
 					isTool: entry.isTool,
+					minLevel: entry.minLevel,
 				})),
 				offeredCount: barter.offeredCount,
 				buyLimit: barter.buyLimit,
@@ -351,6 +349,7 @@ export function useItemDetailsController({
 				},
 				count: entry.count,
 				isTool: entry.isTool,
+				functional: entry.functional,
 			});
 			return {
 				id: craft.id,
@@ -488,7 +487,6 @@ export function useItemDetailsController({
 		playerLevel: store.playerLevel,
 		gameEdition: store.gameEdition,
 		tarkovMode,
-		addItemCounts: store.addItemCounts,
 		relationsLoading: requests.relationsLoading,
 		relationErrors: requests.relationErrors,
 		retryRelations: requests.retryRelations,

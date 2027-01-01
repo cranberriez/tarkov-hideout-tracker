@@ -1,5 +1,6 @@
 "use client";
 
+import { RecipeInputCondition } from "@/components/entities/recipe-input-condition";
 import { useUIStore } from "@/lib/stores/useUIStore";
 import Image from "next/image";
 import { useId, useState } from "react";
@@ -108,7 +109,6 @@ export function RecipeItem({
 		if (recipeMethod && plan?.sourceId) onGoToRecipe?.(recipeMethod, plan.sourceId);
 	}
 	function updateHoverPosition(event: React.MouseEvent<HTMLSpanElement>) {
-		hover.cancelClose();
 		if ((event.target as HTMLElement).closest("[data-isolated-hover='true']")) {
 			hover.close();
 			return;
@@ -139,7 +139,7 @@ export function RecipeItem({
 		};
 		hover.show({
 			key: hoverKey,
-			content: <RecipeItemHoverCard {...data} onClose={hover.close} onKeepOpen={hover.cancelClose} />,
+			content: <RecipeItemHoverCard {...data} />,
 			clientX,
 			clientY,
 			width: resolvedRecipePreview ? 660 : 320,
@@ -172,7 +172,7 @@ export function RecipeItem({
 			hover.close();
 		},
 		onFocus: showHoverForFocus,
-		onBlur: hover.scheduleClose,
+		onBlur: hover.close,
 		onKeyDown: (event: React.KeyboardEvent) => {
 			if (event.key === "Escape") hover.close();
 		},
@@ -183,7 +183,7 @@ export function RecipeItem({
 				className={`group/item relative flex shrink-0 items-center ${compactLine ? "h-10 w-full gap-2 pr-1 hover:bg-highlight/[0.025] max-lg:h-12" : "w-full gap-2.5"}`}
 				onMouseEnter={updateHoverPosition}
 				onMouseMove={updateHoverPosition}
-				onMouseLeave={hover.scheduleClose}
+				onMouseLeave={hover.close}
 			>
 				{compactLine ? (
 					<>
@@ -232,6 +232,7 @@ export function RecipeItem({
 										<span className="min-w-0 truncate text-[13px] font-medium text-foreground" title={item?.name}>
 											{item?.shortName ?? item?.name ?? "Unknown item"}
 										</span>
+										<RecipeInputCondition input={plan} />
 										{plan?.isTool && (
 											<span className="shrink-0 rounded-[3px] bg-info px-1 py-0.5 text-[7px] font-black uppercase text-inverse">
 												tool
@@ -350,7 +351,8 @@ export function RecipeItem({
 								}
 								title={item?.name}
 							>
-								{(featured ? item?.name : (item?.shortName ?? item?.name)) ?? "Unknown item"}
+								{(featured ? item?.name : (item?.shortName ?? item?.name)) ?? "Unknown item"}{" "}
+								<RecipeInputCondition input={plan} />
 							</span>
 							{!plan?.isTool && (
 								<>

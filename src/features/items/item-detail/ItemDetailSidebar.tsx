@@ -1,6 +1,8 @@
 "use client";
 
-import { memo, useState } from "react";
+import { memo } from "react";
+import type { NeedBreakdown } from "@/lib/utils/item-needs";
+import { useInventoryEdit } from "./InventoryEditSession";
 import type { CurrentPrice } from "@/types/prices";
 import { ItemDetailInventory } from "./ItemDetailInventory";
 import { ItemDetailMarket } from "./ItemDetailMarket";
@@ -17,7 +19,8 @@ interface ItemDetailSidebarProps {
 	showMarket: boolean;
 	minLevelForFlea?: number | null;
 	playerLevel: number;
-	onAddItemCounts: (itemId: string, haveDelta: number, haveFirDelta: number) => void;
+	needs: NeedBreakdown | null;
+	profileReady: boolean;
 }
 
 export const ItemDetailSidebar = memo(function ItemDetailSidebar({
@@ -32,21 +35,10 @@ export const ItemDetailSidebar = memo(function ItemDetailSidebar({
 	showMarket,
 	minLevelForFlea,
 	playerLevel,
-	onAddItemCounts,
+	needs,
+	profileReady,
 }: ItemDetailSidebarProps) {
-	const [draftNonFir, setDraftNonFir] = useState(owned.have);
-	const [draftFir, setDraftFir] = useState(owned.haveFir);
-	const hasChanges = draftNonFir !== owned.have || draftFir !== owned.haveFir;
-
-	const resetInventory = () => {
-		setDraftNonFir(owned.have);
-		setDraftFir(owned.haveFir);
-	};
-
-	const saveInventory = () => {
-		if (!hasChanges) return;
-		onAddItemCounts(itemId, draftNonFir - owned.have, draftFir - owned.haveFir);
-	};
+	const { save, reset } = useInventoryEdit(itemId, owned);
 
 	return (
 		<aside
@@ -56,15 +48,7 @@ export const ItemDetailSidebar = memo(function ItemDetailSidebar({
 					: `min-w-0 p-5 lg:min-h-0 lg:overflow-y-auto lg:p-6 ${compact && showMarket ? "grid gap-7 sm:grid-cols-2" : "space-y-7"}`
 			}
 		>
-			<ItemDetailInventory
-				draftNonFir={draftNonFir}
-				draftFir={draftFir}
-				setDraftNonFir={setDraftNonFir}
-				setDraftFir={setDraftFir}
-				hasChanges={hasChanges}
-				onReset={resetInventory}
-				onSave={saveInventory}
-			/>
+			<ItemDetailInventory owned={owned} needs={needs} onSave={save} onReset={reset} disabled={!profileReady} />
 			{priceLoadState && priceLoadState !== "ready" && (
 				<p role="status" className="px-4 py-3 text-xs text-muted-foreground">
 					{priceLoadState === "pending"
@@ -76,7 +60,7 @@ export const ItemDetailSidebar = memo(function ItemDetailSidebar({
 				<ItemDetailMarket
 					marketPrice={marketPrice}
 					relativeUpdatedAt={relativeUpdatedAt}
-					valuationCount={draftNonFir + draftFir}
+					valuationCount={owned.have + owned.haveFir}
 					isFiat={isFiat}
 					minLevelForFlea={minLevelForFlea}
 					playerLevel={playerLevel}

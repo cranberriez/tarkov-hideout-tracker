@@ -15,6 +15,7 @@ export function ItemReference({
 	quantityLabel,
 	quantityOverlay = false,
 	tool = false,
+	condition,
 	badges,
 	secondary,
 	previewDetails,
@@ -30,6 +31,7 @@ export function ItemReference({
 	/** Chip only: draw the quantity over the thumbnail. */
 	quantityOverlay?: boolean;
 	tool?: boolean;
+	condition?: string | null;
 	badges?: ReactNode;
 	secondary?: ReactNode;
 	previewDetails?: ReactNode;
@@ -95,8 +97,13 @@ export function ItemReference({
 	return (
 		<ItemLink
 			item={item}
-			previewDetails={previewDetails}
-			aria-label={[item.name, quantityLabel, tool && "reusable tool"].filter(Boolean).join(", ")}
+			previewDetails={
+				<>
+					{condition && <p className="text-xs text-warning">{condition}</p>}
+					{previewDetails}
+				</>
+			}
+			aria-label={[item.name, quantityLabel, tool && "reusable tool", condition].filter(Boolean).join(", ")}
 			className={cn(
 				classes,
 				"transition-colors focus-visible:outline-2 focus-visible:outline-brand",

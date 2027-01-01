@@ -7,7 +7,7 @@ import Image from "next/image";
 import { itemRelationsQueryOptions } from "@/features/items/item-detail/item-detail-queries";
 import { getBestTraderOffer } from "@/lib/price-calculation/prices";
 import { Badge } from "@/components/ui/badge";
-import { preloadHoverImage, useHoverDataIntent } from "@/components/ui/hover-preview-provider";
+import { preloadHoverImage } from "@/components/ui/hover-preview-provider";
 import { toTarkovJsonGameMode } from "@/lib/game-mode";
 import { gameDataKey } from "@/lib/query/scope";
 import { useUIStore } from "@/lib/stores/useUIStore";
@@ -103,10 +103,9 @@ function ItemPreviewCard({ item, details }: { item: PreviewItem; details?: React
 	// Observe metadata loaded by the demand row; this observer starts no request.
 	const relations = useQuery({ ...itemRelationsQueryOptions(mode, item.id), enabled: false });
 	const fleaBanned = (item.onFleaMarket ?? relations.data?.item?.onFleaMarket) === false;
-	const intent = useHoverDataIntent();
 	const traderPriceIds = useMemo(
-		() => (intent && fleaBanned && !item.marketPrice ? [item.id] : []),
-		[intent, fleaBanned, item.id, item.marketPrice],
+		() => (fleaBanned && !item.marketPrice ? [item.id] : []),
+		[fleaBanned, item.id, item.marketPrice],
 	);
 	const traderPrices = useItemPrices(mode, traderPriceIds);
 	const cachedPrice =
@@ -119,7 +118,8 @@ function ItemPreviewCard({ item, details }: { item: PreviewItem; details?: React
 		item.normalizedName === "roubles" || item.normalizedName === "dollars" || item.normalizedName === "euros";
 	const marketTiming =
 		!isCurrency && !fleaBanned && priceState.kind === "price" ? describeMarketTiming(cachedPrice) : null;
-	const category = item.category && item.category.normalizedName !== "item" ? item.category.name : null;
+	const categoryInfo = item.category ?? relations.data?.item?.category;
+	const category = categoryInfo?.normalizedName !== "item" ? categoryInfo?.name : null;
 
 	return (
 		<div>
@@ -130,7 +130,7 @@ function ItemPreviewCard({ item, details }: { item: PreviewItem; details?: React
 					<p className="text-[13px] font-semibold leading-snug text-foreground">{item.name}</p>
 				</div>
 			</div>
-			<div className="mt-2 space-y-1">
+			<div className="mt-2 space-y-1 empty:hidden">
 				{!isCurrency && inventoryCount !== 0 && (
 					<PreviewFact label="In inventory">
 						<span className="font-mono">{inventoryCount}</span>
@@ -174,13 +174,15 @@ function ItemPreviewCard({ item, details }: { item: PreviewItem; details?: React
 							<span className="block text-[11px] text-muted-foreground">{traderInfo(bestTrader.traderId).name}</span>
 						</PreviewFact>
 					)}
-				{!isCurrency && fleaBanned && !bestTrader && cachedPrice?.traderCurrency !== "EUR" && (
-					<PreviewFact label="Trader sell">
-						<span className="text-muted-foreground">
-							{traderPrices.states[item.id] === "pending" ? "Loading…" : "Unavailable"}
-						</span>
-					</PreviewFact>
-				)}
+				{!isCurrency &&
+					fleaBanned &&
+					!bestTrader &&
+					(cachedPrice || traderPrices.states[item.id] === "error") &&
+					cachedPrice?.traderCurrency !== "EUR" && (
+						<PreviewFact label="Trader sell">
+							<span className="text-muted-foreground">Unavailable</span>
+						</PreviewFact>
+					)}
 				{!fleaBanned && priceState.kind === "price" && priceState.unstable && (
 					<PreviewFact label="Price status">
 						<span className="text-warning">Unstable</span>

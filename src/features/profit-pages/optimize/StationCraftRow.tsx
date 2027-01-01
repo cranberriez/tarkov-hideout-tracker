@@ -1,4 +1,5 @@
 "use client";
+import { RecipeInputCondition } from "@/components/entities/recipe-input-condition";
 import { ItemLink } from "@/components/entities/item-link";
 import type { ReactNode } from "react";
 import { Pin, SlidersHorizontal } from "lucide-react";
@@ -47,16 +48,16 @@ export function StationCraftRow({
 				<div className="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1 lg:col-span-1">
 					{row.requiredItems.map((part) => (
 						<ItemLink
-							key={`${part.itemId}:${part.isTool}`}
+							key={`${part.itemId}:${part.isTool}:${part.functional}`}
 							item={itemsById[part.itemId] ?? { id: part.itemId, name: part.itemId }}
-							aria-label={`${formatQuantity(part.quantity)} × ${itemsById[part.itemId]?.name ?? part.itemId}${part.isTool ? ", reusable tool" : ""}`}
+							aria-label={`${formatQuantity(part.quantity)} × ${itemsById[part.itemId]?.name ?? part.itemId}${part.isTool ? ", reusable tool" : ""}${part.functional ? ", functional" : ""}`}
 							className={`inline-flex items-center gap-1 text-xs hover:text-foreground ${part.isTool ? "text-muted-foreground/70" : "text-muted-foreground"}`}
 						>
 							<CraftImage item={itemsById[part.itemId]} size={22} />
 							<span>
 								{formatQuantity(part.quantity)}×{" "}
 								{itemsById[part.itemId]?.shortName ?? itemsById[part.itemId]?.name ?? part.itemId}
-								{part.isTool ? " · tool" : ""}
+								{part.isTool ? " · tool" : ""} <RecipeInputCondition input={part} />
 							</span>
 						</ItemLink>
 					))}

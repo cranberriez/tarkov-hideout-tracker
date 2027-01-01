@@ -1,7 +1,12 @@
-export interface ItemAmountRef {
+export interface RecipeInputAttributes {
+	isTool?: boolean;
+	minLevel?: number;
+	functional?: boolean;
+}
+
+export interface ItemAmountRef extends RecipeInputAttributes {
 	itemId: string;
 	count: number;
-	isTool?: boolean;
 }
 
 export interface BarterRecord {

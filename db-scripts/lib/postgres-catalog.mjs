@@ -180,6 +180,7 @@ function rowsFor(table, mode, data) {
 				item_id: input.itemId,
 				count: input.count,
 				is_tool: input.isTool ?? null,
+				functional: input.functional ?? null,
 			})),
 		),
 	);
@@ -191,6 +192,7 @@ function rowsFor(table, mode, data) {
 			item_id: input.itemId,
 			count: input.count,
 			is_tool: input.isTool ?? null,
+			min_level: input.minLevel ?? null,
 		})),
 	);
 
@@ -263,7 +265,8 @@ function validateModeData(mode, data) {
 		throw new Error(`${mode} item detail projections are incomplete`);
 	}
 	for (const recipe of [...data.crafts, ...data.barters]) {
-		const groups = [recipe.requiredItems, ...(data.crafts.includes(recipe) ? [recipe.requiredQuestItems] : [])];
+		const craft = data.crafts.includes(recipe);
+		const groups = [recipe.requiredItems, ...(craft ? [recipe.requiredQuestItems] : [])];
 		for (const inputs of groups) {
 			if (
 				!Array.isArray(inputs) ||
@@ -275,6 +278,9 @@ function validateModeData(mode, data) {
 						typeof input.count !== "number" ||
 						!Number.isFinite(input.count) ||
 						input.count <= 0 ||
+						(input.functional !== undefined && (!craft || typeof input.functional !== "boolean")) ||
+						(input.minLevel !== undefined &&
+							(craft || !Number.isInteger(input.minLevel) || input.minLevel < 1 || input.minLevel > 2147483647)) ||
 						(input.isTool !== undefined && typeof input.isTool !== "boolean"),
 				)
 			)

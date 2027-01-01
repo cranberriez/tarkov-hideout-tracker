@@ -1,7 +1,7 @@
+import { RecipeInputCondition } from "@/components/entities/recipe-input-condition";
 import type { useProfitPricingContext } from "./ProfitPricingContext";
 import { ItemImage } from "@/components/entities/item-image";
-import { LockKeyhole, X } from "lucide-react";
-import { QuestLink } from "@/components/entities/quest-link";
+import { LockKeyhole } from "lucide-react";
 import { getItemSellComparison, type AcquisitionPlan, type ManualPriceOverride } from "@/lib/price-calculation";
 import type { ItemSummary } from "@/types/items";
 import type { RecipePreviewData, RouteContext, RouteMethod } from "../types";
@@ -86,12 +86,7 @@ export function RecipeItemHoverCard({
 	recipePreview,
 	showRouteIcon,
 	recipeCost,
-	onClose,
-	onKeepOpen,
-}: RecipeItemHoverData & {
-	onClose: () => void;
-	onKeepOpen: () => void;
-}) {
+}: RecipeItemHoverData) {
 	const unitRoutePrice = totalPrice === null || count <= 0 ? null : totalPrice / count;
 	const manualPrice = Boolean(method !== "empty" && item && overrides[item.id]?.[priceKind] !== undefined);
 	const sale = priceKind === "sell" ? getItemSellComparison(item, overrides, pricingContext, count) : null;
@@ -107,30 +102,15 @@ export function RecipeItemHoverCard({
 	const summary = priceKind === "sell" ? routeDetail : sourceSummary(plan, method, routeContext);
 	const questName = (questId: string) => pricingContext.taskUnlocksById?.[questId]?.name || "Quest details unavailable";
 	return (
-		<span className="pointer-events-auto relative flex min-w-0 flex-1 overflow-hidden rounded-md border border-highlight/15 bg-[var(--background)] text-xs shadow-[0_18px_55px_color-mix(in_oklab,_var(--shadow)_80%,_transparent)]">
-			<button
-				type="button"
-				aria-label="Close item details"
-				title="Close"
-				onMouseEnter={onKeepOpen}
-				onMouseLeave={onClose}
-				onClick={(event) => {
-					event.preventDefault();
-					event.stopPropagation();
-					onClose();
-				}}
-				className="pointer-events-auto absolute right-1.5 top-1.5 z-10 flex size-5 items-center justify-center rounded text-foreground/25 transition hover:bg-highlight/[0.06] hover:text-foreground/65 focus:outline-none focus:ring-1 focus:ring-highlight/30"
-			>
-				<X className="size-3" />
-			</button>
+		<span className="pointer-events-none relative flex min-w-0 flex-1 overflow-hidden rounded-md border border-highlight/15 bg-[var(--background)] text-xs shadow-[0_18px_55px_color-mix(in_oklab,_var(--shadow)_80%,_transparent)]">
 			<span className="relative block w-80 max-w-full shrink-0 p-3">
-				<span className={`flex items-center gap-3 ${recipePreview ? "" : "pr-5"}`}>
+				<span className="flex items-center gap-3">
 					<span className="relative flex size-12 shrink-0 items-center justify-center bg-highlight/[0.035]">
 						{item && <ItemImage item={item} size={48} className="size-12 object-contain" />}
 					</span>
 					<span className="min-w-0">
 						<span className="block text-sm font-semibold leading-tight text-foreground">
-							{item?.name ?? "Unknown item"}
+							{item?.name ?? "Unknown item"} <RecipeInputCondition input={plan} />
 						</span>
 						<span className="mt-1 flex min-w-0 items-center gap-1.5">
 							{priceKind === "buy" && (
@@ -212,18 +192,7 @@ export function RecipeItemHoverCard({
 										aria-hidden
 										className={`size-3 shrink-0 ${reason.tone === "problem" ? "text-danger" : "text-warning"}`}
 									/>
-									{reason.questId ? (
-										<span>
-											Complete{" "}
-											<QuestLink
-												className="underline decoration-dotted hover:text-brand"
-												questId={reason.questId}
-												name={questName(reason.questId)}
-											/>
-										</span>
-									) : (
-										reason.text
-									)}
+									{reason.questId ? <span>Complete {questName(reason.questId)}</span> : reason.text}
 								</span>
 							))}
 						</span>

@@ -8,7 +8,7 @@ import { isTrackedCraft } from "../../lib/price-calculation/craft-rules";
 interface JsonContainedItem {
 	item?: unknown;
 	count?: unknown;
-	attributes?: { tool?: unknown };
+	attributes?: { tool?: unknown; minLevel?: unknown; functional?: unknown };
 }
 interface JsonBarter {
 	id?: unknown;
@@ -34,15 +34,26 @@ function positiveNumber(value: unknown, fallback: number) {
 	return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : fallback;
 }
 
-function mapItemRefs(value: unknown): ItemAmountRef[] {
+function mapItemRefs(value: unknown, kind: "barter" | "craft"): ItemAmountRef[] {
 	if (!Array.isArray(value)) return [];
 	return value.flatMap((entry: JsonContainedItem) => {
 		if (!entry || typeof entry.item !== "string" || !entry.item) return [];
+		const { minLevel, functional } = entry.attributes ?? {};
+		if (
+			kind === "barter" &&
+			minLevel != null &&
+			(typeof minLevel !== "number" || !Number.isInteger(minLevel) || minLevel < 1 || minLevel > 2147483647)
+		)
+			throw new Error(`Invalid barter minLevel for ${entry.item}`);
+		if (kind === "craft" && functional != null && typeof functional !== "boolean")
+			throw new Error(`Invalid craft functional flag for ${entry.item}`);
 		return [
 			{
 				itemId: entry.item,
 				count: positiveNumber(entry.count, 1),
 				...(entry.attributes?.tool === true ? { isTool: true } : {}),
+				...(kind === "barter" && typeof minLevel === "number" ? { minLevel } : {}),
+				...(kind === "craft" && typeof functional === "boolean" ? { functional } : {}),
 			},
 		];
 	});
@@ -65,7 +76,7 @@ function mapBarter(value: JsonBarter): BarterRecord | null {
 		traderId: value.trader,
 		minTraderLevel: positiveNumber(value.minTraderLevel, 1),
 		...(typeof value.taskUnlock === "string" && value.taskUnlock ? { taskUnlockId: value.taskUnlock } : {}),
-		requiredItems: mapItemRefs(value.requiredItems),
+		requiredItems: mapItemRefs(value.requiredItems, "barter"),
 		buyLimit:
 			value.buyLimit === null
 				? null
@@ -93,8 +104,8 @@ function mapCraft(value: JsonCraft): CraftRecord | null {
 		level: positiveNumber(value.level, 1),
 		duration: positiveNumber(value.duration, 0),
 		...(typeof value.taskUnlock === "string" && value.taskUnlock ? { taskUnlockId: value.taskUnlock } : {}),
-		requiredItems: mapItemRefs(value.requiredItems),
-		requiredQuestItems: mapItemRefs(value.requiredQuestItems),
+		requiredItems: mapItemRefs(value.requiredItems, "craft"),
+		requiredQuestItems: mapItemRefs(value.requiredQuestItems, "craft"),
 		gameEditions: Array.isArray(value.gameEditions)
 			? value.gameEditions.filter((edition): edition is string => typeof edition === "string")
 			: [],

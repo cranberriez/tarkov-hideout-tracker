@@ -12,10 +12,10 @@ interface HoverPreview {
 
 interface HoverRequest extends HoverPreview {
 	key: string;
-	ready: boolean;
-	minimumElapsed: boolean;
-	loadTimer: ReturnType<typeof setTimeout> | null;
-	showTimer: ReturnType<typeof setTimeout> | null;
+	clientX: number;
+	clientY: number;
+	phase: "waiting" | "ring" | "card";
+	timer?: ReturnType<typeof setTimeout>;
 }
 
 interface ShowHoverPreview {
@@ -30,28 +30,12 @@ interface ShowHoverPreview {
 interface HoverPreviewController {
 	show: (options: ShowHoverPreview) => void;
 	close: () => void;
-	cancelClose: () => void;
-	scheduleClose: () => void;
 }
 
 const HoverPreviewContext = createContext<HoverPreviewController | null>(null);
 
-/** Cards show static details quickly; anything that reaches the API waits for sustained hover intent. */
-export const HOVER_SHOW_DELAY_MS = 50;
-export const HOVER_DATA_DELAY_MS = 300;
-
-/**
- * True once the pointer has rested on the trigger for HOVER_DATA_DELAY_MS. Call inside preview
- * content, which mounts when the card shows; sweeping across links never reaches the API.
- */
-export function useHoverDataIntent(): boolean {
-	const [ready, setReady] = useState(false);
-	useEffect(() => {
-		const timer = setTimeout(() => setReady(true), HOVER_DATA_DELAY_MS - HOVER_SHOW_DELAY_MS);
-		return () => clearTimeout(timer);
-	}, []);
-	return ready;
-}
+const RING_DELAY_MS = 100;
+const RING_DURATION_MS = 500;
 
 function positionPreview(
 	clientX: number,
@@ -85,85 +69,46 @@ export function preloadHoverImage(src?: string | null): Promise<void> {
 }
 
 export function HoverPreviewProvider({ children }: { children: ReactNode }) {
-	const [activePreview, setActivePreview] = useState<HoverPreview | null>(null);
+	const [activePreview, setActivePreview] = useState<HoverRequest | null>(null);
 	const request = useRef<HoverRequest | null>(null);
-	const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const touchInput = useRef(false);
 	const hoverCards = useAppPreferencesStore((state) => state.hoverCards);
-	const cancelClose = useCallback(() => {
-		if (closeTimer.current) clearTimeout(closeTimer.current);
-		closeTimer.current = null;
-	}, []);
 	const close = useCallback(() => {
-		cancelClose();
-		if (request.current?.loadTimer) clearTimeout(request.current.loadTimer);
-		if (request.current?.showTimer) clearTimeout(request.current.showTimer);
+		clearTimeout(request.current?.timer);
 		request.current = null;
 		setActivePreview(null);
-	}, [cancelClose]);
-	const scheduleClose = useCallback(() => {
-		cancelClose();
-		if (request.current && !(request.current.ready && request.current.minimumElapsed)) {
-			if (request.current.loadTimer) clearTimeout(request.current.loadTimer);
-			if (request.current.showTimer) clearTimeout(request.current.showTimer);
-			request.current = null;
-			return;
-		}
-		closeTimer.current = setTimeout(() => {
-			if (request.current?.loadTimer) clearTimeout(request.current.loadTimer);
-			if (request.current?.showTimer) clearTimeout(request.current.showTimer);
-			request.current = null;
-			setActivePreview(null);
-		}, 120);
-	}, [cancelClose]);
+	}, []);
 	const show = useCallback(
 		({ key, content, clientX, clientY, width = 320, prepare }: ShowHoverPreview) => {
 			if (touchInput.current || !hoverCards) return;
-			cancelClose();
-			const placement = positionPreview(clientX, clientY, width);
-			if (request.current?.key === key) {
-				Object.assign(request.current, { ...placement, content });
-				if (request.current.ready && request.current.minimumElapsed) setActivePreview({ ...placement, content });
+			const placement = { ...positionPreview(clientX, clientY, width), content, clientX, clientY };
+			const current = request.current;
+			if (current?.key === key) {
+				Object.assign(current, placement);
+				if (current.phase !== "waiting") setActivePreview({ ...current });
 				return;
 			}
-			if (request.current?.loadTimer) clearTimeout(request.current.loadTimer);
-			if (request.current?.showTimer) clearTimeout(request.current.showTimer);
-			setActivePreview(null);
-			const next: HoverRequest = {
-				key,
-				content,
-				...placement,
-				ready: !prepare,
-				minimumElapsed: false,
-				loadTimer: null,
-				showTimer: null,
-			};
+			close();
+			const next: HoverRequest = { key, ...placement, phase: "waiting" };
 			request.current = next;
-			const publish = () => {
-				if (request.current === next && next.ready && next.minimumElapsed) {
-					setActivePreview({ content: next.content, position: next.position, width: next.width });
-				}
-			};
-			if (prepare) {
-				next.loadTimer = setTimeout(() => {
-					Promise.resolve()
+			next.timer = setTimeout(() => {
+				next.phase = "ring";
+				setActivePreview({ ...next });
+				// Warm images opportunistically. The card never waits for the network.
+				if (prepare)
+					void Promise.resolve()
 						.then(prepare)
-						.catch(() => undefined)
-						.finally(() => {
-							next.ready = true;
-							publish();
-						});
-				}, HOVER_SHOW_DELAY_MS);
-			}
-			next.showTimer = setTimeout(() => {
-				next.minimumElapsed = true;
-				publish();
-			}, HOVER_SHOW_DELAY_MS);
+						.catch(() => undefined);
+				next.timer = setTimeout(() => {
+					next.phase = "card";
+					setActivePreview({ ...next });
+				}, RING_DURATION_MS);
+			}, RING_DELAY_MS);
 		},
-		[cancelClose, hoverCards],
+		[close, hoverCards],
 	);
 
-	useEffect(() => close, [close]);
+	useEffect(() => close, [close, hoverCards]);
 	useEffect(() => {
 		const onPointer = (event: PointerEvent) => {
 			touchInput.current = event.pointerType === "touch";
@@ -182,7 +127,6 @@ export function HoverPreviewProvider({ children }: { children: ReactNode }) {
 		};
 	}, [close]);
 	useEffect(() => {
-		if (!activePreview) return;
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key === "Escape") close();
 		};
@@ -193,32 +137,65 @@ export function HoverPreviewProvider({ children }: { children: ReactNode }) {
 			document.removeEventListener("keydown", onKeyDown);
 			window.removeEventListener("scroll", onScroll, { capture: true });
 		};
-	}, [close, activePreview]);
+	}, [close]);
 
-	const controller = useMemo(
-		() => ({ show, close, scheduleClose, cancelClose }),
-		[show, close, scheduleClose, cancelClose],
-	);
+	const controller = useMemo(() => ({ show, close }), [show, close]);
 	return (
 		<HoverPreviewContext.Provider value={controller}>
 			{children}
 			{activePreview &&
 				hoverCards &&
 				createPortal(
-					<div
-						className="pointer-events-none fixed z-[120] flex max-w-[calc(100vw-16px)] items-stretch gap-2 text-left"
-						style={{
-							left: activePreview.position.left,
-							width: activePreview.width,
-							...(activePreview.position.placeAbove
-								? { bottom: activePreview.position.verticalOffset }
-								: { top: activePreview.position.verticalOffset }),
-						}}
-						onMouseEnter={cancelClose}
-						onMouseLeave={scheduleClose}
-					>
-						{activePreview.content}
-					</div>,
+					activePreview.phase === "ring" ? (
+						<svg
+							aria-hidden="true"
+							width="14"
+							height="14"
+							viewBox="0 0 14 14"
+							fill="none"
+							className="pointer-events-none fixed z-[120] -rotate-90"
+							style={{
+								left: Math.min(activePreview.clientX + 12, window.innerWidth - 16),
+								top: Math.min(activePreview.clientY + 16, window.innerHeight - 16),
+							}}
+						>
+							<circle cx="7" cy="7" r="5" stroke="black" strokeWidth="4" />
+							<circle cx="7" cy="7" r="5" stroke="gray" strokeWidth="2" />
+							<circle
+								cx="7"
+								cy="7"
+								r="5"
+								stroke="white"
+								strokeWidth="2"
+								pathLength="1"
+								strokeDasharray="1"
+								strokeDashoffset="1"
+							>
+								<animate
+									attributeName="stroke-dashoffset"
+									from="1"
+									to="0"
+									dur={`${RING_DURATION_MS}ms`}
+									fill="freeze"
+								/>
+							</circle>
+						</svg>
+					) : (
+						<div
+							key={activePreview.key}
+							inert
+							className="pointer-events-none [&_*]:pointer-events-none! motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150 fixed z-[120] flex max-w-[calc(100vw-16px)] items-stretch gap-2 text-left"
+							style={{
+								left: activePreview.position.left,
+								width: activePreview.width,
+								...(activePreview.position.placeAbove
+									? { bottom: activePreview.position.verticalOffset }
+									: { top: activePreview.position.verticalOffset }),
+							}}
+						>
+							{activePreview.content}
+						</div>
+					),
 					document.body,
 				)}
 		</HoverPreviewContext.Provider>

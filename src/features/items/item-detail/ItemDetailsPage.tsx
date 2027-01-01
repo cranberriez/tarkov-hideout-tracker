@@ -44,12 +44,7 @@ export function ItemDetailsPage({
 
 			<div className="overflow-hidden rounded-lg border border-border-color bg-background">
 				<header className="border-b border-border-color bg-gradient-to-br from-card via-card to-background p-4 sm:p-5">
-					<ItemDetailHeader
-						item={selectedItem}
-						headingLevel="h1"
-						demand={vm.demandSummary}
-						needsBreakdown={vm.needsBreakdown}
-					/>
+					<ItemDetailHeader item={selectedItem} headingLevel="h1" demand={vm.demandSummary} />
 				</header>
 
 				<div className={`grid grid-cols-1 ${vm.showSidebar ? "lg:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]" : ""}`}>
@@ -65,7 +60,8 @@ export function ItemDetailsPage({
 							showMarket={vm.showMarket}
 							minLevelForFlea={selectedItem.minLevelForFlea}
 							playerLevel={vm.playerLevel}
-							onAddItemCounts={vm.addItemCounts}
+							needs={vm.needsBreakdown}
+							profileReady={vm.profileReady}
 						/>
 					)}
 					<ItemDetailUsageTabs

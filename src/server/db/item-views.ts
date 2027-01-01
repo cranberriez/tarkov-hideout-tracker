@@ -22,6 +22,7 @@ import {
 } from "./catalog-cache";
 
 import { readItemRecipeUsage } from "./item-recipe-usage";
+import { hydrateInputConditions } from "./recipe-selection";
 
 interface ItemViewPayloads {
 	relations: ItemRelationsPayload;
@@ -53,7 +54,7 @@ export async function getItemView<ViewType extends ItemViewType>(
 	// Catalog views are versioned; usage is derived from indexed recipes, other views remain stored.
 	// Mutable offers, prices and source labels are layered on below.
 	const payload = await boundedReadCache(
-		["item-view-inputs-v1", viewType, mode, expectedVersion, itemId],
+		["item-view-conditions-v2", viewType, mode, expectedVersion, itemId],
 		async () =>
 			(
 				await withStableCatalogRead(
@@ -88,7 +89,9 @@ export async function getItemView<ViewType extends ItemViewType>(
 							(dto as ItemRelationsPayload).errors ??= { items: null, prices: null, stations: null, quests: null };
 						}
 						if (viewType === "acquisition") {
-							(dto as ItemAcquisitionTreeData).errors ??= { items: null, prices: null, barters: null, crafts: null };
+							const tree = dto as ItemAcquisitionTreeData;
+							tree.errors ??= { items: null, prices: null, barters: null, crafts: null };
+							await hydrateInputConditions(db, mode, tree);
 						}
 						return dto;
 					},

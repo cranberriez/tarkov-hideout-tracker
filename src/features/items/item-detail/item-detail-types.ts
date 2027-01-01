@@ -1,9 +1,9 @@
 import type { ItemSummary } from "@/types/items";
+import type { RecipeInputAttributes } from "@/types/recipes";
 
-export interface ItemAmount {
+export interface ItemAmount extends RecipeInputAttributes {
 	item: ItemSummary;
 	count: number;
-	isTool?: boolean;
 }
 
 export interface ItemUnlockQuest {

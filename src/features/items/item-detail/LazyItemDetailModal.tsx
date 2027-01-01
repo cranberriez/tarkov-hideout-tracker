@@ -2,6 +2,7 @@
 
 import { lazy, Suspense } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { InventoryEditSession } from "./InventoryEditSession";
 import { ItemDetailLoading, ITEM_DETAIL_LOADING_CLASS } from "./ItemDetailLoading";
 import type { ItemDetailEntry } from "./item-detail-navigation";
 
@@ -35,32 +36,34 @@ export function ItemDetailModal({ entry, previousEntry, onBack, onClose }: ItemD
 				aria-describedby={undefined}
 				className="pointer-events-none w-full overflow-visible border-0 bg-transparent p-0 shadow-none outline-none max-lg:pointer-events-auto max-lg:top-0 max-lg:left-0 max-lg:h-dvh max-lg:max-w-none max-lg:translate-x-0 max-lg:translate-y-0 max-lg:overflow-x-hidden max-lg:overflow-y-auto max-lg:rounded-none max-lg:bg-background lg:max-w-[min(94vw,80rem)]"
 			>
-				<Suspense
-					fallback={
-						<div className={ITEM_DETAIL_LOADING_CLASS} aria-busy="true">
-							<DialogTitle className="sr-only">{placeholderItem.name}</DialogTitle>
-							<ItemDetailLoading item={placeholderItem} onClose={onClose} />
-						</div>
-					}
-				>
-					{entry.kind === "item" ? (
-						<LoadedItemDetailModal
-							item={entry.item}
-							isOpen
-							previousEntry={previousEntry}
-							onBack={onBack}
-							onClose={onClose}
-						/>
-					) : (
-						<LoadedRecipeBreakdown
-							key={`${entry.recipe.kind}:${entry.recipe.recipeId}`}
-							recipe={entry.recipe}
-							previousEntry={previousEntry}
-							onBack={onBack}
-							onClose={onClose}
-						/>
-					)}
-				</Suspense>
+				<InventoryEditSession>
+					<Suspense
+						fallback={
+							<div className={ITEM_DETAIL_LOADING_CLASS} aria-busy="true">
+								<DialogTitle className="sr-only">{placeholderItem.name}</DialogTitle>
+								<ItemDetailLoading item={placeholderItem} onClose={onClose} />
+							</div>
+						}
+					>
+						{entry.kind === "item" ? (
+							<LoadedItemDetailModal
+								item={entry.item}
+								isOpen
+								previousEntry={previousEntry}
+								onBack={onBack}
+								onClose={onClose}
+							/>
+						) : (
+							<LoadedRecipeBreakdown
+								key={`${entry.recipe.kind}:${entry.recipe.recipeId}`}
+								recipe={entry.recipe}
+								previousEntry={previousEntry}
+								onBack={onBack}
+								onClose={onClose}
+							/>
+						)}
+					</Suspense>
+				</InventoryEditSession>
 			</DialogContent>
 		</Dialog>
 	);

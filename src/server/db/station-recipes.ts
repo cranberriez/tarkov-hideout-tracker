@@ -75,7 +75,7 @@ export function getStationRecipeGraph(
 ): Promise<{ crafts: DataResult<CraftRecord[]>; barters: DataResult<BarterRecord[]> }> {
 	const extraIds = canonicalIds(extraItemIds);
 	return boundedReadCache(
-		["station-recipe-graph-inputs-v1", mode, version, stationId, JSON.stringify(extraIds)],
+		["station-recipe-graph-inputs-v2", mode, version, stationId, JSON.stringify(extraIds)],
 		async () => {
 			const result = await withStableCatalogRead(
 				mode,

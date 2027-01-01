@@ -128,6 +128,10 @@ UI only when opened.
   the dialog without cancelling navigation; mode changes close it and invalidate its in-memory
   summaries. [item-detail-navigation](../src/features/items/item-detail/item-detail-navigation.ts)
   is the tested model.
+- **Inventory:** [InventoryEditSession](../src/features/items/item-detail/InventoryEditSession.tsx)
+  applies edits immediately through the active profile's inventory action. Reset points belong
+  to one item and profile for the open dialog, including Back navigation. A later write to the
+  same stack invalidates its reset point so it cannot overwrite newer counts.
 - **Recipe breakdowns:** recipe rows call `openRecipeBreakdown`. The
   [breakdown](../src/features/items/item-detail/RecipeBreakdownModal.tsx) is its own history
   entry that swaps the dialog content (dialogs never stack) and evaluates the recipe with the
@@ -153,7 +157,10 @@ UI only when opened.
 
 ## Entity hover previews
 
-Card content for [EntityPreview](../src/components/entities/entity-preview.tsx):
+[Entity previews](../src/components/entities/entity-preview.tsx) are informational and pass
+pointer input through to the page. The [provider](../src/components/ui/hover-preview-provider.tsx)
+waits for sustained hover before mounting data observers. Image or data requests must never
+block rendering supplied identity information.
 
 - **Items** use supplied data, saved progress and already-cached prices, then load the item's
   unpriced relations through the dialog's relations cache (never recipes or price history).
@@ -163,7 +170,7 @@ Card content for [EntityPreview](../src/components/entities/entity-preview.tsx):
   trader. The [market timing banner](../src/components/entities/market-timing-banner.tsx) flags
   unusual prices. Items checklist rows do not open item cards.
 - **Quests** use the manifest for the trader portrait, then after sustained hover fetch the full
-  quest through the shared per-quest cache, with loading, missing-data and retry states.
+  quest through the shared per-quest cache. Keep interactive recovery in the quest details.
 - **Stations** show the immediate next upgrade's missing requirements, reusing the station
   detail shortage calculation with FiR reserved only within that upgrade, so later levels and
   checklist filters can't inflate it. Negative balances count as zero owned. Currency and skills

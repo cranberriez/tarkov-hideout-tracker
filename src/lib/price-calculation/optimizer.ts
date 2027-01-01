@@ -1,3 +1,4 @@
+import { inputAttributes } from "./recipe-input";
 import { craftingDuration } from "./crafting-skill";
 import { emptyIngredientPlan, getEmptySale } from "./empty-value";
 import { craftRequiredItems, isTrackedCraft } from "./craft-rules";
@@ -42,12 +43,12 @@ function uniqueLockReasons(reasons: LockReason[]): LockReason[] {
 function aggregateRequirements(requirements: ItemAmountRef[], multiplier: number) {
 	const totals = new Map<string, ItemAmountRef>();
 	for (const requirement of requirements) {
-		const key = `${requirement.itemId}:${requirement.isTool === true ? "tool" : "item"}`;
+		const key = `${requirement.itemId}:${requirement.isTool === true ? "tool" : "item"}:${requirement.minLevel ?? ""}:${requirement.functional ?? ""}`;
 		const current = totals.get(key);
 		totals.set(key, {
 			itemId: requirement.itemId,
 			count: (current?.count ?? 0) + requirement.count * multiplier,
-			...(requirement.isTool ? { isTool: true } : {}),
+			...inputAttributes(requirement),
 		});
 	}
 	return [...totals.values()];
@@ -316,7 +317,7 @@ export function createAcquisitionOptimizer(context: PriceCalculationContext) {
 				estimateLockedRecipes,
 				!requirement.isTool,
 			),
-			...(requirement.isTool ? { isTool: true } : {}),
+			...inputAttributes(requirement),
 		}));
 		const durationSeconds =
 			(kind === "craft"
@@ -618,7 +619,7 @@ function evaluateTopLevelRecipe(
 	const aggregatedRequirements = aggregateRequirements(recipeRequirements, 1);
 	const requiredItems = aggregatedRequirements.map((requirement) => ({
 		...optimizer.optimize(requirement.itemId, requirement.count, blocked, 0, true, !requirement.isTool),
-		...(requirement.isTool ? { isTool: true } : {}),
+		...inputAttributes(requirement),
 	}));
 	const lockReasons = getRecipeLockReasons(recipe, context);
 	const hasNoInputs = recipe.requiredItems.length === 0;

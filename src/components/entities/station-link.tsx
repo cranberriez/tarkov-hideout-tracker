@@ -11,7 +11,8 @@ import { preloadHoverImage } from "@/components/ui/hover-preview-provider";
 import { stationHref } from "@/lib/entity-routes";
 import { useModeRoute } from "@/lib/useModeRoute";
 import { toTarkovJsonGameMode } from "@/lib/game-mode";
-import { hideoutPageQueryOptions } from "@/lib/query/page-data";
+import { useGameDataEnabled } from "@/lib/query/game-data";
+import { hideoutPageQueryOptions, pageDataFromQuery, stationDetailQueryOptions } from "@/lib/query/page-data";
 import { useUserStore } from "@/lib/stores/useUserStore";
 import type { HideoutPageData } from "@/types/contracts";
 import type { Station } from "@/types/hideout";
@@ -23,7 +24,7 @@ type LinkProps = Omit<ComponentProps<typeof Link>, "href" | "children">;
 
 /**
  * Link to `/hideout/stations/[stationId]` with a hover/focus preview built from the
- * supplied station or the cached Hideout payload, plus the saved station level.
+ * supplied station or cached hideout data, then the selected station when missing.
  */
 export function StationLink({
 	station,
@@ -77,9 +78,16 @@ function StationPreviewCard({ station: supplied }: { station: Pick<Station, "id"
 		})),
 	);
 	const currentLevel = state.stationLevels[supplied.id] ?? 0;
-	const cachedPage = useQuery({ ...hideoutPageQueryOptions(mode), enabled: false }).data;
+	const hideout = useQuery({ ...hideoutPageQueryOptions(mode), enabled: false }).data;
+	const enabled = useGameDataEnabled(mode);
+	const needsDetail = !hideout?.stations?.some((entry) => entry.id === supplied.id && entry.levels.length);
+	const detail = useQuery({
+		...stationDetailQueryOptions(mode, supplied.id),
+		enabled: enabled && needsDetail,
+	});
+	const cachedPage = needsDetail ? pageDataFromQuery(detail.data, detail.error, null) : hideout;
 	const cached = cachedPage?.stations?.find((entry) => entry.id === supplied.id);
-	const station = { ...cached, ...supplied, levels: supplied.levels ?? cached?.levels };
+	const station = { ...cached, ...supplied, levels: supplied.levels?.length ? supplied.levels : cached?.levels };
 	const maxLevel = station.levels?.length ? Math.max(...station.levels.map((level) => level.level)) : null;
 	const manifest = client.getQueryData(searchManifestOptions(mode).queryKey);
 	const stations =
@@ -123,12 +131,12 @@ function StationPreviewCard({ station: supplied }: { station: Pick<Station, "id"
 					</p>
 				</div>
 			</div>
-			{upgrade.status === "maxed" ? (
+			{needsDetail && detail.isPending && upgrade.status !== "maxed" ? null : upgrade.status === "maxed" ? (
 				<p className="mt-2 text-xs text-success">Fully upgraded</p>
 			) : upgrade.status === "unavailable" ? (
 				<p className="mt-2 text-xs text-muted-foreground">Upgrade requirements unavailable</p>
 			) : (
-				<div className="mt-2 border-t border-highlight/10 pt-2">
+				<div className="mt-2 border-t border-highlight/10 pt-2 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
 					<p className="mb-1 text-[11px] font-semibold text-foreground/75">
 						{upgrade.rows.length ? "Needed" : "Requirements covered"} for level {upgrade.level}
 					</p>

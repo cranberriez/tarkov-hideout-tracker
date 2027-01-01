@@ -1,55 +1,69 @@
 "use client";
 
-import type { Dispatch, SetStateAction } from "react";
-import { Check, Minus, Plus, RotateCcw } from "lucide-react";
+import { useState } from "react";
+import { Minus, Plus, RotateCcw } from "lucide-react";
+import type { NeedBreakdown } from "@/lib/utils/item-needs";
 import { ItemDetailSection } from "./ItemDetailSection";
 
 interface ItemDetailInventoryProps {
-	draftNonFir: number;
-	draftFir: number;
-	setDraftNonFir: Dispatch<SetStateAction<number>>;
-	setDraftFir: Dispatch<SetStateAction<number>>;
-	hasChanges: boolean;
-	onReset: () => void;
-	onSave: () => void;
+	owned: { have: number; haveFir: number };
+	needs: NeedBreakdown | null;
+	disabled: boolean;
+	onSave: (counts: ItemDetailInventoryProps["owned"]) => void;
+	onReset?: () => void;
 }
 
-export function ItemDetailInventory({
-	draftNonFir,
-	draftFir,
-	setDraftNonFir,
-	setDraftFir,
-	hasChanges,
-	onReset,
-	onSave,
-}: ItemDetailInventoryProps) {
-	return (
-		<ItemDetailSection title="Inventory">
-			<div className="space-y-2">
-				<CountControl label="Standard" value={draftNonFir} onChange={setDraftNonFir} />
-				<CountControl label="Found in raid" value={draftFir} onChange={setDraftFir} fir />
-			</div>
+function remainingLabel(needs: NeedBreakdown | null) {
+	if (!needs || needs.effectiveHave <= 0) return null;
+	if (needs.isSatisfied) return "Covered";
+	if (!needs.neededFir) return `${needs.neededTotal} left`;
+	if (!needs.neededNonFir) return `${needs.neededFir} FiR left`;
+	return `${needs.neededTotal} left · ${needs.neededFir} FiR`;
+}
 
-			{hasChanges && (
-				<div className="mt-2 flex items-center justify-end gap-2">
-					<button
-						type="button"
-						onClick={onReset}
-						className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground transition-colors hover:bg-highlight/5 hover:text-foreground"
+export function ItemDetailInventory({ owned, needs, disabled, onSave, onReset }: ItemDetailInventoryProps) {
+	const remaining = remainingLabel(needs);
+	return (
+		<ItemDetailSection
+			title="Inventory"
+			aside={
+				<div className="flex h-4 min-w-0 items-center gap-2 text-xs">
+					<span
+						role="status"
+						title={remaining ?? undefined}
+						className={`truncate tabular-nums ${needs?.isSatisfied ? "text-brand" : "text-muted-foreground"}`}
 					>
-						<RotateCcw size={13} />
-						Reset
-					</button>
-					<button
-						type="button"
-						onClick={onSave}
-						className="inline-flex h-8 items-center gap-1.5 rounded-md border border-brand/35 bg-brand/10 px-3 text-xs font-medium text-brand transition-colors hover:bg-brand/20"
-					>
-						<Check size={14} />
-						Save inventory
-					</button>
+						{remaining}
+					</span>
+					{onReset && (
+						<button
+							type="button"
+							onClick={onReset}
+							title="Restore both counts to their values before your edits"
+							aria-label="Reset inventory changes for this item"
+							className="flex h-6 shrink-0 items-center gap-1 rounded px-1 text-muted-foreground hover:bg-highlight/5 hover:text-foreground focus-visible:outline-brand"
+						>
+							<RotateCcw size={12} /> Reset
+						</button>
+					)}
 				</div>
-			)}
+			}
+		>
+			<div className="space-y-2">
+				<CountControl
+					label="Standard"
+					value={owned.have}
+					disabled={disabled}
+					onChange={(have) => onSave({ ...owned, have })}
+				/>
+				<CountControl
+					label="Found in raid"
+					value={owned.haveFir}
+					disabled={disabled}
+					onChange={(haveFir) => onSave({ ...owned, haveFir })}
+					fir
+				/>
+			</div>
 		</ItemDetailSection>
 	);
 }
@@ -58,16 +72,16 @@ function CountControl({
 	label,
 	value,
 	onChange,
+	disabled,
 	fir = false,
 }: {
 	label: string;
 	value: number;
-	onChange: Dispatch<SetStateAction<number>>;
+	onChange: (value: number) => void;
+	disabled: boolean;
 	fir?: boolean;
 }) {
-	const updateFromInput = (rawValue: string) => {
-		onChange(Math.max(0, Number.parseInt(rawValue || "0", 10)));
-	};
+	const [empty, setEmpty] = useState(false);
 
 	return (
 		<div className="flex items-center justify-between gap-3 px-1 py-1">
@@ -78,7 +92,8 @@ function CountControl({
 			<div className="flex items-center overflow-hidden rounded-lg bg-highlight/5">
 				<button
 					type="button"
-					onClick={() => onChange(Math.max(0, value - 1))}
+					disabled={disabled || value <= 0}
+					onClick={() => onChange(value - 1)}
 					className="flex h-8 w-8 items-center justify-center text-muted-foreground transition-colors hover:bg-highlight/5 hover:text-foreground"
 					aria-label={`Remove one ${label.toLowerCase()} item`}
 				>
@@ -87,13 +102,23 @@ function CountControl({
 				<input
 					type="number"
 					min={0}
-					value={value}
-					onChange={(event) => updateFromInput(event.target.value)}
+					disabled={disabled}
+					value={empty && value === 0 ? "" : value}
+					onBlur={() => setEmpty(false)}
+					onChange={({ currentTarget }) => {
+						if (currentTarget.validity.badInput) return;
+						const blank = currentTarget.value === "";
+						const next = blank ? 0 : currentTarget.valueAsNumber;
+						if (!Number.isSafeInteger(next) || next < 0) return;
+						setEmpty(blank);
+						onChange(next);
+					}}
 					className="h-8 w-12 bg-transparent text-center font-mono text-sm font-semibold text-foreground outline-none focus:bg-highlight/5"
 					aria-label={`${label} item count`}
 				/>
 				<button
 					type="button"
+					disabled={disabled || value >= Number.MAX_SAFE_INTEGER}
 					onClick={() => onChange(value + 1)}
 					className="flex h-8 w-8 items-center justify-center text-muted-foreground transition-colors hover:bg-highlight/5 hover:text-foreground"
 					aria-label={`Add one ${label.toLowerCase()} item`}

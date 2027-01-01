@@ -1,3 +1,4 @@
+import { inputAttributes } from "../../../lib/price-calculation/recipe-input";
 import type {
 	LockReason,
 	AcquisitionAlternative,
@@ -332,14 +333,14 @@ function estimatedRecipeRequirements(
 		const quantity = requirement.count * batches;
 		const empty =
 			!requirement.isTool && emptyIngredientPlan(context.itemById[requirement.itemId], quantity, overrides, estimate);
-		if (empty) return empty;
+		if (empty) return { ...empty, ...inputAttributes(requirement) };
 		const unitPrice = getItemBuyPrice(context.itemById[requirement.itemId], overrides);
 		const totalCost = unitPrice === null ? null : unitPrice * quantity;
 		const method = unitPrice === null ? "unavailable" : "flea";
 		return {
 			itemId: requirement.itemId,
 			quantity,
-			...(requirement.isTool ? { isTool: true } : {}),
+			...inputAttributes(requirement),
 			method,
 			batches: 1,
 			totalCost,

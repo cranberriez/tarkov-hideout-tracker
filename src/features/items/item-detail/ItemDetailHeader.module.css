@@ -23,3 +23,55 @@
 	background-size: 10px 10px;
 	mask-image: radial-gradient(ellipse, black 25%, transparent 72%);
 }
+
+@media (width < 64rem) {
+	.wideTitle .identity {
+		grid-column: 1 / -1;
+		grid-row: 1;
+	}
+
+	.wideTitle .preview {
+		grid-row: 2;
+	}
+}
+
+@media (min-width: 64rem) {
+	.summary {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
+		min-height: 0;
+		overflow-y: auto;
+	}
+
+	.summary.wideTitle {
+		grid-template-columns: 7rem minmax(0, 1fr) var(--sidebar-width);
+		align-items: center;
+		padding: 1.25rem 0 1rem 1.5rem;
+		row-gap: 1rem;
+		background: radial-gradient(
+			ellipse at top left,
+			color-mix(in oklab, var(--brand) 11%, transparent),
+			transparent 48%
+		);
+	}
+
+	.wideTitle > header,
+	.wideTitle .hero {
+		display: contents;
+	}
+
+	.wideTitle .identity {
+		grid-column: 2 / -1;
+		padding: 0 4rem 0 1.5rem;
+	}
+
+	.wideTitle .metadata {
+		align-self: start;
+		padding: 0 1rem 0 1.5rem;
+	}
+
+	.wideTitle > aside {
+		padding-block: 0;
+		align-self: start;
+	}
+}

@@ -173,7 +173,7 @@ export function ProfitRow({
 				</div>
 				<div className={`@container/ingredients ${styles.ingredients}`}>
 					{evaluation.requiredItems.map((plan, index) => (
-						<div key={`${plan.itemId}:${plan.isTool === true}`}>
+						<div key={`${plan.itemId}:${plan.isTool === true}:${index}`}>
 							<RecipeItem
 								item={itemById[plan.itemId]}
 								count={plan.quantity}

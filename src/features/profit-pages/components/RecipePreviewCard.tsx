@@ -1,3 +1,4 @@
+import { RecipeInputCondition } from "@/components/entities/recipe-input-condition";
 import Image from "next/image";
 import { Clock3 } from "lucide-react";
 import { ItemImage } from "@/components/entities/item-image";
@@ -67,6 +68,7 @@ export function RecipePreviewCard({
 								<span className="min-w-0 flex-1 truncate text-xs text-foreground" title={item?.name}>
 									{item?.shortName ?? item?.name ?? "Unknown item"}
 								</span>
+								<RecipeInputCondition input={requirement} />
 								<span className="font-mono text-[11px] text-muted-foreground">
 									×{formatQuantity(requirement.quantity)}
 								</span>

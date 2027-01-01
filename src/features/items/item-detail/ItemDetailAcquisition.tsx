@@ -119,16 +119,18 @@ export function ItemDetailAcquisition({
 									) : undefined
 								}
 							>
-								{offer.requiredItems.map((entry) => (
+								{offer.requiredItems.map((entry, index) => (
 									<CostItem
-										key={entry.item.id}
+										key={`${entry.item.id}-${index}`}
 										entry={entry}
 										hideName={usedIn}
 										highlighted={usedIn && entry.item.id === outputItem.id}
 										manualBuy={overrides[entry.item.id]?.buy}
 										plan={evaluation?.requiredItems.find(
 											(candidate) =>
-												candidate.itemId === entry.item.id && (candidate.isTool === true) === (entry.isTool === true),
+												candidate.itemId === entry.item.id &&
+												candidate.minLevel === entry.minLevel &&
+												(candidate.isTool === true) === (entry.isTool === true),
 										)}
 									/>
 								))}
@@ -177,6 +179,7 @@ function CostItem({
 		<ItemDetailItemChip
 			item={entry.item}
 			tool={entry.isTool}
+			input={entry}
 			highlighted={highlighted}
 			hideName={hideName}
 			preferShortName

@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { preloadHoverImage, useHoverDataIntent } from "@/components/ui/hover-preview-provider";
+import { preloadHoverImage } from "@/components/ui/hover-preview-provider";
 import { questHref } from "@/lib/entity-routes";
 import { useModeRoute } from "@/lib/useModeRoute";
 import { toTarkovJsonGameMode } from "@/lib/game-mode";
@@ -48,7 +48,8 @@ export function QuestLink({
 		const cachedQuest = quest ?? expandQuestSummaries(workspace?.quests ?? []).find((entry) => entry.id === questId);
 		const suppliedImage = cachedQuest?.trader.image4xLink ?? cachedQuest?.trader.imageLink;
 		if (suppliedImage) return preloadHoverImage(suppliedImage);
-		const manifest = await client.ensureQueryData({ ...searchManifestOptions(mode), revalidateIfStale: true });
+		const manifest = client.getQueryData(searchManifestOptions(mode).queryKey);
+		if (!manifest) return;
 		const traderId = cachedQuest?.trader.id ?? manifest.quests.find((entry) => entry.id === questId)?.traderId;
 		return preloadHoverImage(traderId ? manifest.traders[traderId]?.iconLink : null);
 	};
@@ -112,13 +113,15 @@ function QuestPreviewCard({
 	name?: string;
 }) {
 	const cachedQuest = useCachedQuest(questId, suppliedQuest);
-	const intent = useHoverDataIntent();
-	const details = useQuestDetails([questId], intent);
+	const details = useQuestDetails([questId]);
 	const quest = details.quests[0] ?? cachedQuest;
-	const client = useQueryClient();
 	const mode = toTarkovJsonGameMode(useUserStore((state) => state.gameMode));
-	const manifest = client.getQueryData(searchManifestOptions(mode).queryKey);
-	const traderId = quest?.trader.id ?? manifest?.quests.find((entry) => entry.id === questId)?.traderId;
+	const manifest = useQuery({
+		...searchManifestOptions(mode),
+		enabled: !quest?.trader.imageLink && !quest?.trader.image4xLink,
+	}).data;
+	const identity = manifest?.quests.find((entry) => entry.id === questId);
+	const traderId = quest?.trader.id ?? identity?.traderId;
 	const trader = traderId ? manifest?.traders[traderId] : undefined;
 	const itemNames = new Map(details.items.map((item) => [item.id, item.name]));
 	const completed = useUserStore((state) => !!state.completedQuests[questId]);
@@ -140,19 +143,7 @@ function QuestPreviewCard({
 
 	return (
 		<div>
-			{intent && details.pending && (
-				<p role="status" className="text-xs text-muted-foreground">
-					Loading objectives…
-				</p>
-			)}
-			{details.error && (
-				<p role="alert" className="text-xs text-danger">
-					{details.error}{" "}
-					<button onClick={details.retry} className="underline">
-						Retry
-					</button>
-				</p>
-			)}
+			{details.error && <p className="text-xs text-danger">{details.error}</p>}
 			{details.missingQuestIds.length > 0 && (
 				<p className="text-xs text-muted-foreground">Quest details are unavailable in this mode.</p>
 			)}
@@ -165,14 +156,16 @@ function QuestPreviewCard({
 					<img
 						src={traderImage}
 						alt=""
-						className="size-8 shrink-0 rounded-full border border-highlight/10 object-cover"
+						className="motion-safe:animate-in motion-safe:fade-in size-8 shrink-0 rounded-full border border-highlight/10 object-cover"
 					/>
 				)}
 				<div className="min-w-0">
 					{traderName && (
 						<p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-subtle-foreground">{traderName}</p>
 					)}
-					<p className="text-xs font-semibold leading-snug text-foreground">{quest?.name ?? name ?? "Quest"}</p>
+					<p className="text-xs font-semibold leading-snug text-foreground">
+						{quest?.name ?? name ?? identity?.name ?? "Quest"}
+					</p>
 				</div>
 			</div>
 			<div className="mt-2 flex flex-wrap gap-1">
@@ -228,7 +221,7 @@ function QuestPreviewCard({
 				</div>
 			)}
 			{itemLines.length > 0 && (
-				<div className="mt-2 text-[11px] text-muted-foreground">
+				<div className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200 mt-2 text-[11px] text-muted-foreground">
 					<p className="mb-1 font-semibold text-subtle-foreground">Required items</p>
 					<ul className="space-y-1">
 						{itemLines.slice(0, 3).map((line, index) => (
@@ -241,7 +234,7 @@ function QuestPreviewCard({
 				</div>
 			)}
 			{objectives.length > 0 && (
-				<ul className="mt-2 space-y-1 text-[11px] text-muted-foreground">
+				<ul className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200 mt-2 space-y-1 text-[11px] text-muted-foreground">
 					{objectives.slice(0, 3).map((objective) => (
 						<li key={objective.id} className="line-clamp-2">
 							{objective.description}

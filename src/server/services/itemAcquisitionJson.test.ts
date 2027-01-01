@@ -2,7 +2,35 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { BarterRecord, CraftRecord } from "@/types/recipes";
 import { buildItemAcquisitionTree } from "../../lib/price-calculation/acquisition-tree";
-import { getBarterIndex } from "./itemAcquisitionJson";
+import { getBarterIndex, getCraftIndex } from "./itemAcquisitionJson";
+
+test("recipe attributes survive ingestion on the correct input positions", async (context) => {
+	const tag = { item: "dogtag", count: 3, attributes: { minLevel: 20 } };
+	const barter = { id: "b", trader: "t", offeredItem: { item: "out" }, requiredItems: [tag] };
+	const craft = {
+		id: "c",
+		station: "s",
+		productItem: { item: "out" },
+		requiredItems: [{ item: "gun", attributes: { functional: true, tool: true } }, { item: "part" }],
+		requiredQuestItems: [{ item: "q", attributes: { functional: false } }],
+	};
+	let data: unknown[] = [barter];
+	context.mock.method(globalThis, "fetch", async () => Response.json({ data }));
+	assert.deepEqual((await getBarterIndex()).data.bartersByItemId.out[0].requiredItems, [
+		{ itemId: "dogtag", count: 3, minLevel: 20 },
+	]);
+	tag.attributes.minLevel = -1;
+	await assert.rejects(getBarterIndex(), /minLevel/);
+	data = [craft];
+	const recipe = (await getCraftIndex()).data.craftsByItemId.out[0];
+	assert.deepEqual(recipe.requiredItems, [
+		{ itemId: "gun", count: 1, functional: true, isTool: true },
+		{ itemId: "part", count: 1 },
+	]);
+	assert.deepEqual(recipe.requiredQuestItems, [{ itemId: "q", count: 1, functional: false }]);
+	data = [{ ...craft, requiredItems: [{ item: "gun", attributes: { functional: "false" } }] }];
+	await assert.rejects(getCraftIndex(), /functional/);
+});
 
 test("seasonal barters with a zero input are skipped whole and return on the next valid fetch", async (context) => {
 	const offer = { trader: "t", offeredItem: { item: "A", count: 1 } };

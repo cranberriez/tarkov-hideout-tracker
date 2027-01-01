@@ -1,7 +1,7 @@
 "use client";
 
+import { useLayoutEffect, useRef } from "react";
 import type { ItemSummary } from "@/types/items";
-import type { NeedBreakdown } from "@/lib/utils/item-needs";
 import { ExternalLink, PackageOpen } from "lucide-react";
 import { itemImageUrl, itemTarkovDevUrl } from "@/lib/utils/item-images";
 
@@ -10,19 +10,41 @@ import styles from "./ItemDetailHeader.module.css";
 
 interface ItemDetailHeaderProps {
 	compact?: boolean;
+	inlineInventory?: boolean;
 	item: ItemSummary;
 	headingLevel?: "h1" | "h2";
 	demand: ItemDetailDemandSummary;
-	needsBreakdown: NeedBreakdown | null;
 }
 
 export function ItemDetailHeader({
 	compact,
+	inlineInventory,
 	item,
 	headingLevel: Heading = "h2",
 	demand,
-	needsBreakdown,
 }: ItemDetailHeaderProps) {
+	const title = useRef<HTMLHeadingElement>(null);
+	useLayoutEffect(() => {
+		const heading = title.current;
+		const summary = heading?.closest(`.${styles.summary}`);
+		if (!inlineInventory || !heading || !summary) return;
+		// Measure at the normal column width, independently of the expanded layout.
+		const measure = () => {
+			summary.classList.remove(styles.wideTitle);
+			const lineHeight = parseFloat(getComputedStyle(heading).lineHeight);
+			summary.classList.toggle(styles.wideTitle, heading.offsetHeight > 2 * lineHeight + 1);
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(summary, { box: "border-box" });
+		document.fonts.addEventListener("loadingdone", measure);
+		return () => {
+			observer.disconnect();
+			document.fonts.removeEventListener("loadingdone", measure);
+			summary.classList.remove(styles.wideTitle);
+		};
+	}, [inlineInventory, item.name]);
+
 	const imageLink = itemImageUrl(item, "512");
 	const categoryLabel = item.category?.normalizedName !== "item" ? item.category?.name.replace(/\s+item$/i, "") : null;
 
@@ -31,7 +53,7 @@ export function ItemDetailHeader({
 			className={`${styles.hero} grid min-w-0 grid-cols-[5rem_minmax(0,1fr)] items-center gap-3 p-5 lg:gap-x-6 lg:p-6 ${compact ? "lg:grid-cols-[7rem_minmax(0,1fr)]" : "lg:grid-cols-[18.5rem_minmax(0,1fr)]"}`}
 		>
 			<div className="contents">
-				<div className={`${styles.preview} flex items-center justify-center lg:row-span-2 lg:h-full`}>
+				<div className={`${styles.preview} row-span-2 flex items-center justify-center lg:h-full`}>
 					{imageLink ? (
 						<img
 							src={imageLink}
@@ -42,7 +64,7 @@ export function ItemDetailHeader({
 						<PackageOpen className="h-7 w-7 text-muted-foreground" />
 					)}
 				</div>
-				<div className="min-w-0 pr-10 lg:pr-14">
+				<div className={`${styles.identity} min-w-0 pr-10 ${inlineInventory ? "lg:pr-0" : "lg:pr-14"}`}>
 					{categoryLabel && (
 						<div className="mb-1.5 flex flex-wrap gap-1.5">
 							<span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-hover">
@@ -50,10 +72,15 @@ export function ItemDetailHeader({
 							</span>
 						</div>
 					)}
-					<Heading className="text-base wrap-anywhere font-semibold leading-tight sm:text-2xl text-foreground">
+					<Heading
+						ref={title}
+						className="text-balance text-base wrap-anywhere font-semibold leading-tight sm:text-2xl text-foreground"
+					>
 						{item.name}
 					</Heading>
-					<div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+				</div>
+				<div className={`${styles.metadata} min-w-0 max-lg:col-start-2`}>
+					<div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
 						{item.wikiLink && (
 							<a
 								href={item.wikiLink}
@@ -73,24 +100,14 @@ export function ItemDetailHeader({
 							Tarkov.dev <ExternalLink size={10} />
 						</a>
 					</div>
+					{demand.totalRequiredCount > 0 && (
+						<dl className="mt-3 grid w-fit max-w-full grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 text-xs">
+							<DemandRow label="Hideout" total={demand.hideoutRequiredCount} fir={demand.hideoutRequiredFirCount} />
+							<DemandRow label="Quests" total={demand.questRequiredCount} fir={demand.questRequiredFirCount} />
+						</dl>
+					)}
 				</div>
 			</div>
-			{demand.totalRequiredCount > 0 && (
-				<dl className="col-span-full grid w-fit max-w-full grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 text-xs lg:col-start-2 lg:col-end-3">
-					<DemandRow label="Hideout" total={demand.hideoutRequiredCount} fir={demand.hideoutRequiredFirCount} />
-					<DemandRow label="Quests" total={demand.questRequiredCount} fir={demand.questRequiredFirCount} />
-					{needsBreakdown &&
-						needsBreakdown.effectiveHave > 0 &&
-						(needsBreakdown.isSatisfied ? (
-							<div className="col-span-2 text-brand">
-								<dt className="sr-only">Status</dt>
-								<dd>Covered by inventory</dd>
-							</div>
-						) : (
-							<DemandRow label="Still needed" total={needsBreakdown.neededTotal} fir={needsBreakdown.neededFir} />
-						))}
-				</dl>
-			)}
 		</div>
 	);
 }
