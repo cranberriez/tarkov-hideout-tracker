@@ -8,6 +8,7 @@ export type QuestSummaryPayload = Omit<QuestSummary, "trader" | "traderRequireme
 };
 
 export interface QuestWorkspaceIndexData {
+	catalogVersion?: string;
 	retryable?: boolean;
 	quests: QuestSummaryPayload[] | null;
 	updatedAt: number | null;
@@ -22,6 +23,7 @@ export interface QuestPreviewItems {
 }
 
 export interface QuestDetailsData {
+	catalogVersion?: string;
 	quests: FullQuest[] | null;
 	items: ItemSummary[] | null;
 	requestedQuestIds: string[];
@@ -29,4 +31,28 @@ export interface QuestDetailsData {
 	unresolvedItemIds: string[];
 	errors: { quests: string | null; items: string | null };
 	freshness: { questsUpdatedAt: number | null; itemsUpdatedAt: number | null };
+}
+
+export type QuestProgressRow = Pick<
+	QuestSummaryPayload,
+	| "id"
+	| "name"
+	| "normalizedName"
+	| "traderId"
+	| "taskRequirements"
+	| "failConditions"
+	| "traderRequirements"
+	| "otherRequirements"
+	| "minPlayerLevel"
+	| "requiredPrestige"
+	| "factionName"
+	| "removed"
+	| "map"
+>;
+export interface QuestProgressData {
+	catalogVersion?: string;
+	rootId: string;
+	rows: QuestProgressRow[] | null;
+	error: string | null;
+	retryable?: boolean;
 }

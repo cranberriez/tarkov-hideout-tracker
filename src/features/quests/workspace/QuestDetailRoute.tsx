@@ -52,10 +52,12 @@ export function QuestDetailResult({
 	details,
 	questId,
 	loadProgress,
+	scoped,
 }: {
 	details: ReturnType<typeof useQuestDetails>;
 	questId: string;
 	loadProgress?: ReactNode;
+	scoped?: boolean;
 }) {
 	const quest = details.quests[0];
 	if (details.missingQuestIds.includes(questId)) {
@@ -90,7 +92,7 @@ export function QuestDetailResult({
 					retry={details.retry}
 				/>
 			)}
-			<QuestDetailsPane key={quest.id} quest={quest} loadProgress={loadProgress} />
+			<QuestDetailsPane key={quest.id} quest={quest} loadProgress={loadProgress} scoped={scoped} />
 		</QuestItemsProvider>
 	);
 }

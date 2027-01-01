@@ -25,7 +25,15 @@ import { QuestMobileMenuSpacer } from "./QuestMobileMenu";
 import { QuestEndingBanner, QuestEndingFailureBanner } from "./QuestEndingMarkers";
 
 /** Workspace adapter: store/action wiring around the reusable quest detail sections. */
-export function QuestDetailsPane({ quest, loadProgress }: { quest: FullQuest; loadProgress?: ReactNode }) {
+export function QuestDetailsPane({
+	quest,
+	loadProgress,
+	scoped = false,
+}: {
+	quest: FullQuest;
+	loadProgress?: ReactNode;
+	scoped?: boolean;
+}) {
 	const { quests, statusByQuestId, questsById, maps, branchLinesByQuestId, retainQuestAfterCompletion } =
 		useQuestWorkspace();
 	const { itemById, leadsToByQuestId, requestToggleQuestCompletion, requestFailQuest, requestResetQuestStatus } =
@@ -61,11 +69,11 @@ export function QuestDetailsPane({ quest, loadProgress }: { quest: FullQuest; lo
 				questsById,
 				leadsToQuestIds: leadsToByQuestId.get(quest.id) ?? [],
 				// A one-quest sample cannot identify the full set of possible maps.
-				maps: hasIndex ? maps : [],
+				maps: scoped ? [] : maps,
 				branchLines: branchLinesByQuestId.get(quest.id) ?? [],
 				multipleChoiceQuestIds: multipleChoiceGroups.get(quest.id) ?? [],
 			}),
-		[hasIndex, branchLinesByQuestId, leadsToByQuestId, maps, multipleChoiceGroups, quest, questsById],
+		[scoped, branchLinesByQuestId, leadsToByQuestId, maps, multipleChoiceGroups, quest, questsById],
 	);
 	const controller = useQuestDetailsController(quest.id, questDetailsModel.mapData);
 

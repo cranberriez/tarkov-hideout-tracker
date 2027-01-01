@@ -246,9 +246,9 @@ underlying data-cache lifetimes able to trigger earlier revalidation. Explicit u
 IDs stay in successful payloads and visible warnings; domain errors produce usable
 partial payloads that remain retryable rather than reusable complete cache entries.
 
-The quest workspace loads `/api/page-data/quests?mode=...&format=index-v7` in the
+The quest workspace loads `/api/page-data/quests?mode=...&format=index-v8` in the
 browser instead of repeating its index in every detail page's HTML/RSC.
-The endpoint delivers only the quest index (unversioned requests also return the index). Summaries
+The endpoint returns the quest index by default. With a rootId, [the quest route](../src/app/api/page-data/quests/route.ts) returns only progression metadata relevant to that quest. [Query keys](../src/lib/query/page-data.ts) separate scoped responses by root, mode, fixture and detail catalog version so a partial graph never populates the workspace index. Index, detail and progress responses carry the version pinned by the [page repository](../src/server/queries/currentPageRepository.ts). Development fixtures bypass persistent caching. Summaries
 carry trader IDs only (`traderId`, and `traderId` on trader requirements); readers expand
 them through [quest-summary-payload](../src/lib/quests/quest-summary-payload.ts) against the
 bundled [trader list](../src/lib/data/traders.ts), never by reading the raw cache entry.

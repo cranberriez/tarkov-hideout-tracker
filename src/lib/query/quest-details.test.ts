@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createQueryClient } from "./client";
+import { questProgressQueryOptions } from "./quest-progress";
 import { questDetailQueryOptions } from "./quest-details";
 import { PartialDataError } from "./request";
 import type { FullQuest } from "../../types/quests";
@@ -27,6 +28,7 @@ test("detail batches fill independent per-quest caches and reuse overlapping sel
 			const ids = params.get("ids")!.split(",");
 			calls.push({ mode: params.get("mode"), ids });
 			return Response.json({
+				catalogVersion: "7",
 				quests: ids.map(quest),
 				items: [],
 				requestedQuestIds: ids,
@@ -43,6 +45,7 @@ test("detail batches fill independent per-quest caches and reuse overlapping sel
 		await client.fetchQuery(questDetailQueryOptions("pve", "a"));
 		assert.deepEqual(calls[2], { mode: "pve", ids: ["a"] });
 		assert.equal(client.getQueryData(questDetailQueryOptions("regular", "a").queryKey)?.quest?.id, "a");
+		assert.equal(client.getQueryData(questDetailQueryOptions("regular", "a").queryKey)?.catalogVersion, "7");
 		assert.equal(client.getQueryCache().getAll().length, 4, "no combination cache entry is stored");
 	} finally {
 		globalThis.fetch = original;
@@ -75,5 +78,28 @@ test("failed item reads retain quest details for retry without marking the cache
 	} finally {
 		globalThis.fetch = original;
 		client.clear();
+	}
+});
+
+test("without browser storage, drawer reads stay scoped to mode, catalog and root", async () => {
+	const client = createQueryClient({ gcTime: Infinity });
+	const requests: string[] = [];
+	const original = globalThis.fetch;
+	try {
+		globalThis.fetch = async (input) => {
+			const params = new URL(String(input), "http://localhost").searchParams;
+			requests.push([params.get("mode"), params.get("version"), params.get("rootId")].join("/"));
+			return Response.json({ rootId: "a", catalogVersion: params.get("version"), rows: [{ id: "a" }], error: null });
+		};
+		for (const mode of ["regular", "pve"] as const) {
+			for (const version of ["12", "12", "13"]) {
+				await client.fetchQuery(questProgressQueryOptions(mode, "a", null, version));
+			}
+		}
+		assert.deepEqual(requests, ["regular/12/a", "regular/13/a", "pve/12/a", "pve/13/a"]);
+		await assert.rejects(client.fetchQuery(questProgressQueryOptions("pve", "b", null, "13")), PartialDataError);
+	} finally {
+		client.clear();
+		globalThis.fetch = original;
 	}
 });

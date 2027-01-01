@@ -100,7 +100,7 @@ export function itemChecklistPageQueryOptions(mode: TarkovJsonGameMode) {
 
 // A closing catalog-version check can invalidate the cached version. A new request
 // acquires a fresh repository for the same mode, including for the parallel preview read.
-function retryMissingIndex(failures: number, error: Error) {
+export function retryMissingIndex(failures: number, error: Error) {
 	if (failures || !(error instanceof PartialDataError)) return false;
 	return error.payload?.retryable === true;
 }

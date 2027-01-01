@@ -1,6 +1,6 @@
 import { traderImageUrl, traderInfo } from "../data/traders";
 import type { QuestSummary } from "../../types/quests";
-import type { QuestSummaryPayload } from "../../types/quest-workspace";
+import type { QuestProgressRow, QuestSummaryPayload } from "../../types/quest-workspace";
 
 /*
  * The quest index sends trader identities as IDs; names and images come from the bundled trader
@@ -39,4 +39,20 @@ export function expandQuestSummaries(quests: readonly QuestSummaryPayload[]): Qu
 	}));
 	expanded.set(quests, result);
 	return result;
+}
+
+/** Related quests supply graph and gate metadata only. Keep the full selected quest for presentation. */
+export function expandQuestProgress(rows: readonly QuestProgressRow[], root?: QuestSummary) {
+	return expandQuestSummaries(
+		rows.map((row) => ({
+			...row,
+			experience: 0,
+			objectiveTypes: [],
+			objectiveCount: 0,
+			objectiveSearchText: "",
+			objectiveMaps: [],
+			hasRequiredKeys: false,
+			keyedObjectiveTypes: [],
+		})),
+	).map((q) => (root && q.id === root.id ? root : q));
 }

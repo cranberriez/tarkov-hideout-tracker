@@ -125,21 +125,23 @@ export function QuestDetailsHeader({
 						)}
 					</div>
 					<div className={cn("flex flex-wrap gap-1.5", isCondensed ? "mt-0" : "mt-4")}>
+						{(!loadProgress || status.terminal) && (
+							<Badge
+								size="md"
+								tone={
+									status.status === "locked" || status.status === "failed"
+										? "danger"
+										: status.status === "completed"
+											? "success"
+											: "info"
+								}
+								className={cn("h-8", isCondensed && "hidden")}
+							>
+								{status.label}
+							</Badge>
+						)}
 						{loadProgress ?? (
 							<>
-								<Badge
-									size="md"
-									tone={
-										status.status === "locked" || status.status === "failed"
-											? "danger"
-											: status.status === "completed"
-												? "success"
-												: "info"
-									}
-									className={cn("h-8", isCondensed && "hidden")}
-								>
-									{status.label}
-								</Badge>
 								<Button
 									tone={status.status === "completed" ? "success" : "brand"}
 									selected={status.status === "completed"}

@@ -8,6 +8,7 @@ import { fetchJson, PartialDataError } from "./request";
 import { gameDataKey } from "./scope";
 
 export interface QuestDetailData {
+	catalogVersion?: string;
 	quest: FullQuest | null;
 	items: ItemSummary[] | null;
 	unresolvedItemIds: string[];
@@ -19,6 +20,7 @@ export function selectQuestDetailData(data: QuestDetailsData, id: string): Quest
 	const quest = data.quests?.find((entry) => entry.id === id) ?? null;
 	const ids = new Set(quest ? getQuestWorkspaceItemIds([quest]) : []);
 	return {
+		catalogVersion: data.catalogVersion,
 		quest,
 		items: data.items?.filter((item) => ids.has(item.id)) ?? null,
 		unresolvedItemIds: data.unresolvedItemIds.filter((itemId) => ids.has(itemId)),

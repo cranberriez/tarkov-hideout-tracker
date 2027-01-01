@@ -14,6 +14,7 @@ function combineDetails(results: UseQueryResult<QuestDetailData, Error>[]) {
 		!result.data && result.error instanceof PartialDataError ? (result.error.payload as QuestDetailData) : result.data,
 	);
 	return {
+		catalogVersion: data.length === 1 ? data[0]?.catalogVersion : undefined,
 		quests: data.flatMap((entry) => entry?.quest ?? []),
 		items: [...new Map(data.flatMap((entry) => entry?.items ?? []).map((item) => [item.id, item])).values()],
 		unresolvedItemIds: [...new Set(data.flatMap((entry) => entry?.unresolvedItemIds ?? []))],

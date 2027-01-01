@@ -3,6 +3,7 @@ import { SHOW_REMOVED_QUESTS } from "@/features/quests/quest-feature-flags";
 import { DEV_QUEST_FIXTURES, DEV_QUEST_QUERY } from "@/features/quests/dev-quest-fixture";
 import { isDev } from "@/lib/is-dev";
 import { getQuestDetailsData } from "@/server/queries/getQuestDetailsData";
+import { getVersionedPageRepository } from "@/app/api/_lib/page-data-params";
 import { cacheHeaders } from "@/app/api/_lib/cache-policy";
 import { readModeParam } from "@/app/api/_lib/mode-params";
 
@@ -26,7 +27,8 @@ export async function GET(request: NextRequest) {
 	const showDevQuest = isDev && request.nextUrl.searchParams.get("q") === DEV_QUEST_QUERY;
 
 	try {
-		const data = await getQuestDetailsData(modeParam.mode, ids, undefined, {
+		const { repository, catalogVersion } = await getVersionedPageRepository(modeParam.mode);
+		const data = await getQuestDetailsData(modeParam.mode, ids, repository, {
 			showRemovedQuests: SHOW_REMOVED_QUESTS,
 			displayQuestAdditions: showDevQuest ? DEV_QUEST_FIXTURES : [],
 		});
@@ -36,7 +38,7 @@ export async function GET(request: NextRequest) {
 			data.unresolvedQuestIds.length === 0 &&
 			data.unresolvedItemIds.length === 0;
 		const outcome = !complete ? "partial" : ids.length === 1 ? "complete" : "bulk";
-		return NextResponse.json(data, { headers: cacheHeaders("quests/details", outcome) });
+		return NextResponse.json({ ...data, catalogVersion }, { headers: cacheHeaders("quests/details", outcome) });
 	} catch (error) {
 		console.error("Quest details could not be loaded", error);
 		return NextResponse.json(

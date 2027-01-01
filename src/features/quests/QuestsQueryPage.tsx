@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { cacheQuestIndex } from "@/lib/query/quest-progress-cache";
+import { useEffect, type ReactNode } from "react";
 import { QuestDataAlert } from "./QuestDataAlert";
 import { RouteLoader } from "@/components/core/RouteLoader";
 import type { TarkovJsonGameMode } from "@/lib/game-mode";
@@ -25,6 +26,9 @@ export function QuestsQueryPage({ mode, children }: { mode: TarkovJsonGameMode; 
 		...questWorkspacePageQueryOptions(mode, devQuery),
 		enabled,
 	});
+	useEffect(() => {
+		if (enabled && !devQuery && query.data && !query.isPlaceholderData) void cacheQuestIndex(mode, query.data);
+	}, [enabled, devQuery, mode, query.data, query.isPlaceholderData]);
 	if (hydrated && !enabled)
 		return (
 			<>
