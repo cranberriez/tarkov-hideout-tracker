@@ -1,5 +1,6 @@
 "use client";
 
+import { toolsFirst } from "@/lib/price-calculation/recipe-input";
 import { Clock3, Hammer } from "lucide-react";
 import type { ItemAmount, ItemCraftRecipe } from "@/features/items/item-detail/item-detail-types";
 import type { ItemSummary } from "@/types/items";
@@ -105,7 +106,7 @@ export function ItemDetailCrafting({
 							outputIsViewedItem={!recipe.outputItem}
 							outputCount={recipe.productCount}
 						>
-							{recipe.requiredItems.map((entry, index) => (
+							{toolsFirst(recipe.requiredItems).map(({ plan: entry, index }) => (
 								<Ingredient
 									key={`${entry.item.id}-${index}`}
 									entry={entry}

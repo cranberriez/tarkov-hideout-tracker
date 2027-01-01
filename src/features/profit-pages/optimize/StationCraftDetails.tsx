@@ -1,4 +1,5 @@
 "use client";
+import { toolsFirst } from "@/lib/price-calculation/recipe-input";
 import { RecipeInputCondition } from "@/components/entities/recipe-input-condition";
 import { ItemLink } from "@/components/entities/item-link";
 import {
@@ -79,7 +80,7 @@ export function StationCraftDetails({
 		return part.method === "sell" ? "Owned item value" : "Unavailable";
 	}
 	function chain(parts: AcquisitionPlan[], depth = 0): React.ReactNode {
-		return parts.map((part) => (
+		return toolsFirst(parts).map(({ plan: part }) => (
 			<div
 				key={`${part.itemId}:${part.sourceId}:${part.isTool}:${part.functional}:${part.minLevel}`}
 				className="py-1"
@@ -136,7 +137,7 @@ export function StationCraftDetails({
 			<div className="grid gap-x-10 gap-y-6 md:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)]">
 				<div className="min-w-0 space-y-5">
 					<h3 className="text-xs font-medium">Ingredients</h3>
-					{row.requiredItems.map((part, index) => (
+					{toolsFirst(row.requiredItems).map(({ plan: part, index }) => (
 						<StationCraftIngredient
 							key={requirementKey(part)}
 							part={part}

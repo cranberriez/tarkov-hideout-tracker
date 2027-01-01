@@ -112,7 +112,7 @@ export function ItemsControls({ searchQuery, onSearchQueryChange, sort, onSortSe
 					useCategorization={useCategorization}
 					onUseCategorizationChange={setUseCategorization}
 				/>
-				<FilterDrawer contentClassName="py-1">
+				<FilterDrawer>
 					<ActiveFilters filters={filters} />
 				</FilterDrawer>
 			</div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { toolsFirst } from "@/lib/price-calculation/recipe-input";
 import { ShoppingCart } from "lucide-react";
 import type { ItemAmount, ItemTraderOffer } from "@/features/items/item-detail/item-detail-types";
 import type { ItemSummary } from "@/types/items";
@@ -119,7 +120,7 @@ export function ItemDetailAcquisition({
 									) : undefined
 								}
 							>
-								{offer.requiredItems.map((entry, index) => (
+								{toolsFirst(offer.requiredItems).map(({ plan: entry, index }) => (
 									<CostItem
 										key={`${entry.item.id}-${index}`}
 										entry={entry}

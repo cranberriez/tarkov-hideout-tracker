@@ -9,6 +9,7 @@ import type { ProfitStationSource } from "../types";
 import type { Trader } from "@/types/traders";
 import type { GoToRecipeHandler, PriceChangeHandler, RouteContext } from "../types";
 import { formatDuration, formatRoundedRoubles, formatSignedRoubles } from "../utils/formatters";
+import { toolsFirst } from "@/lib/price-calculation/recipe-input";
 import { acquisitionRouteKey, hasRecipeRoute, withRequiredItemRoute } from "../utils/recipes";
 import { ingredientLockReasons, unpricedIngredientIds } from "../utils/lock-summary";
 import styles from "./ProfitTable.module.css";
@@ -81,6 +82,7 @@ export function ProfitRow({
 		tradersById,
 		stationsById,
 	};
+	const inputs = toolsFirst(evaluation.requiredItems);
 	const hasNestedRecipe = evaluation.requiredItems.some(hasRecipeRoute);
 	const unpricedNames = unpricedIngredientIds(evaluation).map(
 		(itemId) => itemById[itemId]?.shortName ?? itemById[itemId]?.name ?? itemId,
@@ -172,7 +174,7 @@ export function ProfitRow({
 					<RecipeRequirements evaluation={evaluation} source={source} itemById={itemById} />
 				</div>
 				<div className={`@container/ingredients ${styles.ingredients}`}>
-					{evaluation.requiredItems.map((plan, index) => (
+					{inputs.map(({ plan, index }) => (
 						<div key={`${plan.itemId}:${plan.isTool === true}:${index}`}>
 							<RecipeItem
 								item={itemById[plan.itemId]}
@@ -186,6 +188,7 @@ export function ProfitRow({
 								onPriceChange={onPriceChange}
 								routeContext={routeContext}
 								compactLine
+								rowClassName="lg:pl-2.5"
 								onGoToRecipe={onGoToRecipe}
 								onRouteChange={(routeKey) => onRouteChange(index, routeKey)}
 								baseRouteKey={acquisitionRouteKey(baseEvaluation.requiredItems[index])}

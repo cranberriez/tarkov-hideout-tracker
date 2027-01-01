@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ComponentProps, type ReactNode } from "react";
-import { Check, CircleDot, Eye, EyeOff, Search, X } from "lucide-react";
+import { Check, CircleDot, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const FILTER_MENU_GAP = 12;
@@ -18,55 +18,11 @@ export function FilterBar({ className, ...props }: ComponentProps<"div">) {
 	);
 }
 
-/** Optionally collapsible strip tucked under the preceding `FilterBar`, which must stack above it (e.g. `relative z-40`). */
-export function FilterDrawer({
-	open = true,
-	onOpenChange,
-	label,
-	className,
-	contentClassName,
-	children,
-}: {
-	className?: string;
-	contentClassName?: string;
-	children: ReactNode;
-} & (
-	| { open: boolean; onOpenChange: (open: boolean) => void; label: string }
-	| { open?: never; onOpenChange?: never; label?: never }
-)) {
-	const contentId = useId();
+/** Status strip under a FilterBar stacked above it. */
+export function FilterDrawer({ children }: { children: ReactNode }) {
 	return (
-		<div
-			className={cn(
-				open
-					? "-mt-[10px] flex w-full rounded-b-md border border-t-0 border-highlight/10 bg-shadow/40 pt-[10px]"
-					: "relative z-50 h-0",
-				className,
-			)}
-		>
-			{open && (
-				<div id={contentId} className={cn("min-w-0 flex-1 py-2 pl-3", contentClassName)}>
-					{children}
-				</div>
-			)}
-			{onOpenChange && (
-				<button
-					type="button"
-					aria-expanded={open}
-					aria-controls={open ? contentId : undefined}
-					aria-label={open ? `Hide ${label}` : `Show ${label}`}
-					title={open ? `Hide ${label}` : `Show ${label}`}
-					onClick={() => onOpenChange(!open)}
-					className={cn(
-						"flex shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand",
-						open
-							? "w-8 rounded-br-md hover:bg-highlight/5"
-							: "absolute -top-3 -right-3 size-7 rounded-full border border-highlight/15 bg-muted shadow-sm hover:bg-accent",
-					)}
-				>
-					{open ? <EyeOff size={14} /> : <Eye size={14} />}
-				</button>
-			)}
+		<div className="-mt-[10px] w-full rounded-b-md border border-t-0 border-highlight/10 bg-shadow/40 pt-[10px]">
+			<div className="min-w-0 px-3 py-1">{children}</div>
 		</div>
 	);
 }

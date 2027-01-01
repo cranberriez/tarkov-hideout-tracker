@@ -1,4 +1,5 @@
 "use client";
+import { toolsFirst } from "@/lib/price-calculation/recipe-input";
 import { RecipeInputCondition } from "@/components/entities/recipe-input-condition";
 import { ItemLink } from "@/components/entities/item-link";
 import type { ReactNode } from "react";
@@ -46,7 +47,7 @@ export function StationCraftRow({
 				</ItemLink>
 				<span className="text-xs text-muted-foreground lg:block">{formatDuration(row.durationSeconds)}</span>
 				<div className="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1 lg:col-span-1">
-					{row.requiredItems.map((part) => (
+					{toolsFirst(row.requiredItems).map(({ plan: part }) => (
 						<ItemLink
 							key={`${part.itemId}:${part.isTool}:${part.functional}`}
 							item={itemsById[part.itemId] ?? { id: part.itemId, name: part.itemId }}

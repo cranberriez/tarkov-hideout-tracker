@@ -1,3 +1,4 @@
+import { toolsFirst } from "@/lib/price-calculation/recipe-input";
 import { RecipeInputCondition } from "@/components/entities/recipe-input-condition";
 import { ItemImage } from "@/components/entities/item-image";
 import { CornerDownRight, ExternalLink } from "lucide-react";
@@ -20,7 +21,7 @@ export function RecipeChainBranch({
 	if (!plan.children.length) return null;
 	return (
 		<div className="mb-1 rounded-sm bg-shadow/20 py-0.5">
-			{plan.children.map((child, index) => (
+			{toolsFirst(plan.children).map(({ plan: child, index }) => (
 				<RecipeChainNode
 					key={`${child.itemId}:${child.isTool === true}:${index}`}
 					plan={child}
@@ -112,7 +113,7 @@ function RecipeChainNode({
 					<span className="hidden size-6 shrink-0 lg:block" />
 				)}
 			</div>
-			{plan.children.map((child, index) => (
+			{toolsFirst(plan.children).map(({ plan: child, index }) => (
 				<RecipeChainNode
 					key={`${child.itemId}:${child.isTool === true}:${index}`}
 					plan={child}

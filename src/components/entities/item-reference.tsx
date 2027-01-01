@@ -70,7 +70,7 @@ export function ItemReference({
 							{!hideName && (
 								<span
 									className="min-w-0 flex-1 truncate text-foreground/80"
-									title={chipLabel === item.name ? undefined : item.name}
+									title={!linked && chipLabel !== item.name ? item.name : undefined}
 								>
 									{chipLabel}
 								</span>

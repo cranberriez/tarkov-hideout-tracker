@@ -1,5 +1,6 @@
 "use client";
 
+import { toolsFirst } from "@/lib/price-calculation/recipe-input";
 import Link from "next/link";
 import { ArrowUpRight, RefreshCw, Wrench, X } from "lucide-react";
 import { DialogTitle } from "@/components/ui/dialog";
@@ -166,7 +167,7 @@ function Breakdown({
 
 			<ItemDetailSection title="Ingredients">
 				<div className="@container/ingredients space-y-1.5">
-					{evaluation.requiredItems.map((plan, index) => (
+					{toolsFirst(evaluation.requiredItems).map(({ plan, index }) => (
 						<div
 							key={`${plan.itemId}:${plan.isTool === true}:${index}`}
 							className="rounded-lg bg-highlight/[0.035] px-2 py-1.5"

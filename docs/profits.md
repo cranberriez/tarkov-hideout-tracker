@@ -208,7 +208,7 @@ route menu. Lock reasons carry optional `sourceId` and `requiredLevel` for this
 presentation.
 
 While the **Hide locked recipes** filter is off, a banner in a collapsible
-`FilterDrawer` under the filter bar lists profile-wide gaps once: player level below
+With no active filters, [ProfitPageClient](../src/features/profit-pages/ProfitPageClient.tsx) lists profile-wide gaps once: player level below
 the flea unlock, unset hideout levels (crafts), and all traders at LL1. Each gap has
 its own action: **Set PMC level** opens the navbar character panel
 (`openCharacterPanel`), **Set hideout levels** links to the hideout page, and

@@ -1,3 +1,4 @@
+import { toolsFirst } from "../../../lib/price-calculation/recipe-input";
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { AcquisitionPlan, RecipeEvaluation } from "@/lib/price-calculation";
@@ -15,6 +16,17 @@ import {
 	hasCheaperLockedRoute,
 	withRequiredItemRoute,
 } from "./recipes";
+
+test("tools display first without renumbering routes or rearranging recipe data", () => {
+	const parts = [{ isTool: false }, { isTool: true }, {}, { isTool: true }];
+	const ordered = toolsFirst(parts);
+	assert.deepEqual(
+		ordered.map(({ index }) => index),
+		[1, 3, 0, 2],
+	);
+	for (const { plan, index } of ordered) assert.equal(plan, parts[index]);
+	assert.equal(parts[0].isTool, false);
+});
 
 test("fallback indicator requires a cheaper priced locked route, with practical recipe savings", () => {
 	const plan: AcquisitionPlan = {

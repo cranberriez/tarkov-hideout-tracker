@@ -9,6 +9,13 @@ export function inputAttributes({ isTool, minLevel, functional }: RecipeInputAtt
 	};
 }
 
+// Route choices are keyed by the original requirement index, including duplicate items.
+export function toolsFirst<T extends { isTool?: boolean }>(items: readonly T[]) {
+	return items
+		.map((plan, index) => ({ plan, index }))
+		.sort((a, b) => Number(Boolean(b.plan.isTool)) - Number(Boolean(a.plan.isTool)));
+}
+
 export function inputCondition({ minLevel, functional }: RecipeInputAttributes) {
 	if (minLevel !== undefined) return `Level ${minLevel}+`;
 	return functional ? "Functional" : null;

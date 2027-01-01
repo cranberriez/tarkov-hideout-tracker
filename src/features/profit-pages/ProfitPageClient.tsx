@@ -37,7 +37,6 @@ import {
 import { useManualPriceOverrides } from "./useManualPriceOverrides";
 import { usePinnedCrafts } from "./usePinnedCrafts";
 import { useProfitOptions } from "./useProfitOptions";
-import { useStoredProfitValue } from "./useStoredProfitValue";
 import { useProfileStorageScope } from "@/lib/seasons/useProfileStorageScope";
 import { recipeFocusHref } from "./recipe-focus";
 
@@ -100,7 +99,7 @@ export function ProfitPageClient({ kind, data }: ProfitPageClientProps) {
 	const [showPinnedOnly, setShowPinnedOnly] = useState(false);
 	const [traderLevelsOpen, setTraderLevelsOpen] = useState(false);
 	const kindConfig = PROFIT_KINDS[kind];
-	const [drawerState, setDrawerState] = useStoredProfitValue(kindConfig.drawerStorageKey);
+
 	const [ingredientRouteSelections, setIngredientRouteSelections] = useState<Record<string, Record<number, string>>>(
 		{},
 	);
@@ -326,7 +325,7 @@ export function ProfitPageClient({ kind, data }: ProfitPageClientProps) {
 	if (targetRecipeId)
 		activeFilters.push({
 			id: "focus",
-			label: "Recipe Focussed",
+			label: "Linked recipe",
 			icon: Focus,
 			removeLabel: "Clear recipe focus",
 			description:
@@ -375,7 +374,9 @@ export function ProfitPageClient({ kind, data }: ProfitPageClientProps) {
 				taskUnlocksById: data.taskUnlocksById,
 				lockChipNames,
 				coveredFleaLevel:
-					!availableOnly && profileLockGaps.some((gap) => gap.key === "player") ? FLEA_UNLOCK_LEVEL : undefined,
+					activeFilters.length === 0 && !availableOnly && profileLockGaps.some((gap) => gap.key === "player")
+						? FLEA_UNLOCK_LEVEL
+						: undefined,
 			}}
 		>
 			<main className="container mx-auto px-4 py-8 sm:px-6">
@@ -426,25 +427,19 @@ export function ProfitPageClient({ kind, data }: ProfitPageClientProps) {
 						showPinnedOnly={showPinnedOnly}
 						onShowPinnedOnlyChange={setShowPinnedOnly}
 					/>
-					<FilterDrawer
-						label="active filters and profile details"
-						open={drawerState !== "hidden"}
-						onOpenChange={(open) => setDrawerState(() => (open ? "shown" : "hidden"))}
-					>
-						<ActiveFilters filters={activeFilters} />
-						{targetRecipeId && (
-							<p className="mt-1 pr-2 text-xs text-muted-foreground">
-								Viewing a linked recipe; most filters are bypassed until you clear focus.
-							</p>
-						)}
-						{!availableOnly && profileLockGaps.length > 0 && (
+					{activeFilters.length > 0 ? (
+						<FilterDrawer>
+							<ActiveFilters filters={activeFilters} />
+						</FilterDrawer>
+					) : !availableOnly && profileLockGaps.length > 0 ? (
+						<FilterDrawer>
 							<ProfitProfileBanner
 								gaps={profileLockGaps}
 								onHideLocked={() => setAvailableOnly(true)}
 								onSetTraders={() => setTraderLevelsOpen(true)}
 							/>
-						)}
-					</FilterDrawer>
+						</FilterDrawer>
+					) : null}
 				</div>
 				<TraderLevelsModal open={traderLevelsOpen} onOpenChange={setTraderLevelsOpen} traders={data.traders} />
 				<BackToTopChip />

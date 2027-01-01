@@ -1,3 +1,4 @@
+import { toolsFirst } from "@/lib/price-calculation/recipe-input";
 import { RecipeInputCondition } from "@/components/entities/recipe-input-condition";
 import Image from "next/image";
 import { Clock3 } from "lucide-react";
@@ -53,7 +54,7 @@ export function RecipePreviewCard({
 			</span>
 			<span className="block px-2.5 pt-2.5">
 				<span className="block">
-					{preview.requiredItems.map((requirement, index) => {
+					{toolsFirst(preview.requiredItems).map(({ plan: requirement, index }) => {
 						const item = routeContext.itemById[requirement.itemId];
 						return (
 							<span
@@ -65,7 +66,7 @@ export function RecipePreviewCard({
 								) : (
 									<span className="size-8 shrink-0" />
 								)}
-								<span className="min-w-0 flex-1 truncate text-xs text-foreground" title={item?.name}>
+								<span className="min-w-0 flex-1 truncate text-xs text-foreground">
 									{item?.shortName ?? item?.name ?? "Unknown item"}
 								</span>
 								<RecipeInputCondition input={requirement} />

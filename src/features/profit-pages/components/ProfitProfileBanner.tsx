@@ -18,10 +18,10 @@ export function ProfitProfileBanner({
 }) {
 	if (!gaps.length) return null;
 	return (
-		<div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-foreground/85">
+		<div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-foreground/85">
 			<Info className="size-4 shrink-0 text-warning" aria-hidden />
 			<span className="min-w-[12rem] flex-1">
-				Showing every recipe, including ones your profile can&apos;t use yet.{" "}
+				Includes locked recipes.{" "}
 				<span className="text-muted-foreground">
 					Your profile:{" "}
 					<strong className="font-semibold text-warning">{gaps.map((gap) => gap.label).join(" · ")}</strong>

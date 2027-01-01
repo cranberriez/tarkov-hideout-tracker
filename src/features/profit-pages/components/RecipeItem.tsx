@@ -42,6 +42,7 @@ export function RecipeItem({
 	showRouteIcon = true,
 	featured = false,
 	compactLine = false,
+	rowClassName,
 	onGoToRecipe,
 	recipePreview,
 	onRouteChange,
@@ -64,6 +65,7 @@ export function RecipeItem({
 	/** Full-name output at the top of a recipe breakdown. */
 	featured?: boolean;
 	compactLine?: boolean;
+	rowClassName?: string;
 	onGoToRecipe?: GoToRecipeHandler;
 	recipePreview?: RecipePreviewData;
 	onRouteChange?: (routeKey: string) => void;
@@ -180,7 +182,7 @@ export function RecipeItem({
 	return (
 		<span className="flex min-w-0 flex-col">
 			<span
-				className={`group/item relative flex shrink-0 items-center ${compactLine ? "h-10 w-full gap-2 pr-1 hover:bg-highlight/[0.025] max-lg:h-12" : "w-full gap-2.5"}`}
+				className={`group/item relative flex shrink-0 items-center ${compactLine ? "h-10 w-full gap-2 pr-1 hover:bg-highlight/[0.025] max-lg:h-12" : "w-full gap-2.5"} ${rowClassName ?? ""}`}
 				onMouseEnter={updateHoverPosition}
 				onMouseMove={updateHoverPosition}
 				onMouseLeave={hover.close}
@@ -229,7 +231,7 @@ export function RecipeItem({
 							<span className="flex min-w-0 flex-1 flex-col justify-center xl:contents">
 								<span className="contents lg:flex lg:min-w-0 lg:items-center lg:gap-2 xl:contents">
 									<span className="flex min-w-0 items-center gap-2 lg:contents">
-										<span className="min-w-0 truncate text-[13px] font-medium text-foreground" title={item?.name}>
+										<span className="min-w-0 truncate text-[13px] font-medium text-foreground">
 											{item?.shortName ?? item?.name ?? "Unknown item"}
 										</span>
 										<RecipeInputCondition input={plan} />
@@ -349,7 +351,6 @@ export function RecipeItem({
 										? "mb-1 wrap-anywhere text-lg font-semibold leading-tight text-foreground sm:text-2xl"
 										: "w-full truncate text-[13px] font-medium leading-tight text-foreground"
 								}
-								title={item?.name}
 							>
 								{(featured ? item?.name : (item?.shortName ?? item?.name)) ?? "Unknown item"}{" "}
 								<RecipeInputCondition input={plan} />

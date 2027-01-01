@@ -86,15 +86,13 @@ export function ItemRow({ item, count, firCount = 0, size, isHideout = false, is
 
 				<div className="flex-1 min-w-0">
 					{isIconOnly && (
-						<div className="truncate text-xs font-medium text-foreground leading-tight mb-0.5" title={item.name}>
+						<div className="truncate text-xs font-medium text-foreground leading-tight mb-0.5">
 							{item.shortName || item.name}
 						</div>
 					)}
 					<div className="flex items-baseline justify-between">
 						{!isIconOnly && (
-							<span className="flex-1 text-sm font-medium text-foreground text-wrap mr-2" title={item.name}>
-								{item.name}
-							</span>
+							<span className="flex-1 text-sm font-medium text-foreground text-wrap mr-2">{item.name}</span>
 						)}
 						<div className="flex whitespace-nowrap items-end line-clamp-1 gap-0.5 text-[12px] font-mono">
 							{isCurrency ? (
@@ -154,9 +152,7 @@ export function ItemRow({ item, count, firCount = 0, size, isHideout = false, is
 
 				<div className="min-w-0 flex-1">
 					<div className="flex items-start justify-between gap-1">
-						<h3 className="text-sm font-bold text-foreground leading-tight line-clamp-2" title={item.name}>
-							{item.name}
-						</h3>
+						<h3 className="text-sm font-bold text-foreground leading-tight line-clamp-2">{item.name}</h3>
 						<SourceBadges isHideout={isHideout} isQuest={isQuest} size={12} />
 					</div>
 					{/* <div className="flex items-center gap-2 mt-1 text-[10px] text-muted-foreground font-mono">

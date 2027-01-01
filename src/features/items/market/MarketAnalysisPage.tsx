@@ -109,7 +109,7 @@ function MoverCard({
 							<div className="min-w-0 flex-1">
 								<ItemLink
 									item={toPreviewItem(item)}
-									title={item.name}
+									aria-label={item.name}
 									className="block truncate text-left text-sm font-medium text-foreground hover:text-brand"
 								>
 									{item.shortName ?? item.name}
