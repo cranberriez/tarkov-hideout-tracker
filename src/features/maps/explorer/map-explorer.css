@@ -1278,6 +1278,14 @@ body.map-explorer-active [data-main-nav] {
 		0 0 0 1.5px color-mix(in srgb, var(--map-panel) 85%, transparent),
 		0 1px 3px color-mix(in srgb, var(--map-marker-ink) 70%, transparent);
 }
+.map-explorer .quest-glyph.objective-map-glyph {
+	width: 26px;
+	height: 26px;
+}
+.map-explorer .objective-map-glyph svg {
+	width: 15px;
+	height: 15px;
+}
 .map-explorer .layer-row .quest-glyph {
 	width: 18px;
 	height: 18px;

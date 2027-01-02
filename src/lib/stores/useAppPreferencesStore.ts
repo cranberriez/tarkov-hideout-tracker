@@ -9,6 +9,10 @@ export interface QuestListPreferences {
 	groupByTrader: boolean;
 	groupByLoyaltyLevel: boolean;
 	sidebarLabels: boolean;
+	raidLayout: "split" | "hidden" | "full";
+	/** Position between the narrowest (0) and widest (1) split pane, saved independently for each view. */
+	raidSize: number;
+	detailSize: number;
 }
 const defaults: QuestListPreferences = {
 	density: "standard",
@@ -17,6 +21,9 @@ const defaults: QuestListPreferences = {
 	groupByTrader: true,
 	groupByLoyaltyLevel: true,
 	sidebarLabels: false,
+	raidLayout: "split",
+	raidSize: 1,
+	detailSize: 1,
 };
 function readQuestList(saved?: QuestListPreferences): QuestListPreferences {
 	const result = { ...defaults };
@@ -24,6 +31,11 @@ function readQuestList(saved?: QuestListPreferences): QuestListPreferences {
 	if (saved?.essential === "only" || saved?.essential === "hide") result.essential = saved.essential;
 	for (const key of ["groupByMap", "groupByTrader", "groupByLoyaltyLevel", "sidebarLabels"] as const)
 		if (typeof saved?.[key] === "boolean") result[key] = saved[key];
+	if (saved?.raidLayout === "hidden" || saved?.raidLayout === "full") result.raidLayout = saved.raidLayout;
+	for (const key of ["raidSize", "detailSize"] as const) {
+		const size = saved?.[key];
+		if (typeof size === "number" && size >= 0 && size <= 1) result[key] = size;
+	}
 	return result;
 }
 

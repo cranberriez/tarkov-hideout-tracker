@@ -323,6 +323,7 @@ export function QuestWorkspaceProvider({
 				selectedTraderIds,
 				filterByTraderRequirements,
 				selectedMapKeys,
+				blockedMapKeys: mapAccess.blocked,
 				selectedStatuses,
 				lockedFilters: store.lockedFilters,
 				selectedObjectiveCategories,
@@ -340,6 +341,7 @@ export function QuestWorkspaceProvider({
 			questsById,
 			retainedCompletedQuestIds,
 			searchQuery,
+			mapAccess.blocked,
 			selectedMapKeys,
 			selectedObjectiveCategories,
 			selectedStatuses,
@@ -544,7 +546,7 @@ export function QuestWorkspaceProvider({
 				setGroupByTrader: (groupByTrader: boolean) => setQuestList({ groupByTrader }),
 				setShowPinnedOnly: (enabled) => {
 					store.setShowPinnedOnly(enabled);
-					setListMode("quests");
+					if (listMode !== "maps") setListMode("quests");
 					setOpenFilter(null);
 				},
 				setGroupByLoyaltyLevel: (groupByLoyaltyLevel: boolean) => setQuestList({ groupByLoyaltyLevel }),

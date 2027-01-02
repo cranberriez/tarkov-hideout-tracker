@@ -237,7 +237,9 @@ export function QuestListPane() {
 			</div>
 			<div className="min-h-0 flex-1 overflow-y-auto scroll-smooth bg-[var(--background)]">
 				<GroupedQuestRows
-					density={density === "expanded" ? "expanded" : selectedQuestId ? "compact" : "standard"}
+					density={
+						density === "expanded" ? "expanded" : selectedQuestId || listMode === "maps" ? "compact" : "standard"
+					}
 					groupedTrader={showTraderGroups}
 					groupedLoyalty={groupByLoyaltyLevel}
 					model={model}

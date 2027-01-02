@@ -1,14 +1,16 @@
 "use client";
 
-import { ChevronLeft, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useAppPreferencesStore } from "@/lib/stores/useAppPreferencesStore";
 import type { QuestWorkspaceQuest } from "@/types/quests";
 import { useQuestNavigation } from "../useQuestNavigation";
 import { cn } from "@/lib/utils";
 import { pushQuestUrl } from "../quest-routes";
+import { QuestPaneWidth } from "./QuestPaneWidth";
+import { QuestPaneDivider } from "./QuestPaneDivider";
 import { QuestDetailDrawer } from "./QuestDetailDrawer";
 import { QuestDetailRoute } from "./QuestDetailRoute";
 import { QuestSelectionPrompt } from "./QuestSelectionPrompt";
@@ -42,6 +44,8 @@ const QuestVisualizerPane = dynamic(
 	() => import("./QuestVisualizerPane").then((module) => module.QuestVisualizerPane),
 	{ ssr: false, loading: PaneLoading },
 );
+
+const RaidMaps = dynamic(() => import("./RaidMaps").then((m) => m.RaidMaps), { ssr: false, loading: PaneLoading });
 
 function useQuestTitle() {
 	const { selectedQuestId, questsById } = useQuestWorkspace();
@@ -117,15 +121,23 @@ export function QuestWorkspace({
 }) {
 	const {
 		listMode,
+		openFilter,
 		mode,
 		setMode,
 		selectedQuestId,
+		setSelectedQuestId,
 		origin,
 		indexHref,
 		markInternalSelection,
 		consumeInternalSelection,
 	} = useQuestWorkspace();
 
+	const raid = mode === "details" && listMode === "maps";
+	const raidLayout = useAppPreferencesStore((s) => s.questList.raidLayout);
+	const paneSize = useAppPreferencesStore((s) => (raid ? s.questList.raidSize : s.questList.detailSize));
+	const setQuestList = useAppPreferencesStore((s) => s.setQuestList);
+	const raidWide = raidLayout === "full";
+	const raidSplit = raid && raidLayout === "split";
 	const [overlayQuest, setOverlayQuest] = useState<string | null>(null);
 	const overlay = listMode === "history" || mode === "visualizer";
 	useQuestNavigation(overlay ? setOverlayQuest : null, true);
@@ -137,7 +149,47 @@ export function QuestWorkspace({
 		origin === "quests" ? selectedQuestId : null,
 	);
 	const drawer = origin !== "quests" && !!selectedQuestId;
+	const detailSplit = mode === "details" && origin === "quests" && !!displayId && split;
+	const [hiddenQuest, setHiddenQuest] = useState<string | null>(null);
+	// Native history updates the selected ID after the hide action renders.
+	const [lastSelection, setLastSelection] = useState(selectedQuestId);
+	if (lastSelection !== selectedQuestId) {
+		setLastSelection(selectedQuestId);
+		if (selectedQuestId) setHiddenQuest(null);
+	}
+	if (hiddenQuest && (listMode !== "quests" || mode !== "details")) setHiddenQuest(null);
+	useEffect(() => {
+		if (!selectedQuestId || drawer || mode !== "details" || openFilter) return;
+		function closeQuest(event: KeyboardEvent) {
+			if (
+				event.key !== "Escape" ||
+				event.defaultPrevented ||
+				event.repeat ||
+				event.isComposing ||
+				document.fullscreenElement
+			)
+				return;
+			if (event.target instanceof HTMLElement && event.target.closest("input,textarea,select,[contenteditable=true]"))
+				return;
+			const overlays = document.querySelectorAll(
+				'[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],:popover-open',
+			);
+			if (
+				Array.from(overlays).some((el) => el.getClientRects().length && getComputedStyle(el).visibility === "visible")
+			)
+				return;
+			setSelectedQuestId(null);
+		}
+		window.addEventListener("keydown", closeQuest);
+		return () => window.removeEventListener("keydown", closeQuest);
+	}, [selectedQuestId, drawer, mode, openFilter, setSelectedQuestId]);
 	const fullDetail = mode === "details" && !drawer && !!selectedQuestId && !split;
+	const hiddenPane = (raid && raidLayout === "hidden") || (!selectedQuestId && !!hiddenQuest);
+	function restorePane() {
+		if (raid) setQuestList({ raidLayout: "split" });
+		else if (hiddenQuest) setSelectedQuestId(hiddenQuest);
+		else setSplit(true);
+	}
 	useEffect(() => {
 		document.body.classList.add("quest-workspace-active");
 		return () => document.body.classList.remove("quest-workspace-active");
@@ -160,63 +212,87 @@ export function QuestWorkspace({
 			{notice}
 			<div
 				data-quest-workspace-grid
+				style={
+					raidSplit || detailSplit
+						? ({
+								"--pane-size": paneSize,
+								"--list-edge":
+									"calc(100% * 2 / 3 + (var(--quest-list-width) - 100% * 2 / 3) * var(--drag-size,var(--pane-size)))",
+							} as CSSProperties)
+						: undefined
+				}
 				className={cn(
 					"relative grid min-h-0 flex-1 grid-cols-1 grid-rows-1 overflow-clip bg-[var(--background)] [--quest-list-width:clamp(460px,39vw,680px)]",
-					(mode === "visualizer" || (mode === "details" && !drawer && selectedQuestId && split)) &&
-						"lg:grid-cols-[var(--quest-list-width)_minmax(0,1fr)]",
+					(raidSplit || (detailSplit && !closing)) && "lg:grid-cols-[var(--list-edge)_minmax(0,1fr)]",
+					mode === "visualizer" && "lg:grid-cols-[var(--quest-list-width)_minmax(0,1fr)]",
 				)}
 			>
 				<section
 					className={cn(
 						"min-h-0 min-w-0 flex-col border-highlight/10 lg:border-r",
-						mode === "details" && (!selectedQuestId || drawer) ? "flex" : "hidden",
-						mode !== "board" && !fullDetail && "lg:flex",
+						mode === "details" && !raid && (!selectedQuestId || drawer) ? "flex" : "hidden",
+						raid && openFilter && "max-lg:absolute max-lg:inset-0 max-lg:z-30 max-lg:flex max-lg:bg-background",
+
+						mode !== "board" && !fullDetail && !(raid && raidWide) && "lg:flex",
 					)}
 					data-quest-list-pane
 				>
 					<QuestListSurface />
 				</section>
+				{(raid || detailSplit || fullDetail || hiddenPane) && !closing && (
+					<QuestPaneDivider
+						key={raid ? "raid" : "details"}
+						layout={hiddenPane ? "hidden" : (raidWide && raid) || fullDetail ? "full" : "split"}
+						label={raid ? "Raid map" : "Quest details"}
+						size={paneSize}
+						onResize={(size) => setQuestList(raid ? { raidSize: size } : { detailSize: size })}
+						onSnap={(layout) => {
+							if (layout === "split") restorePane();
+							else if (raid) setQuestList({ raidLayout: layout });
+							else if (layout === "full") setSplit(false);
+							else {
+								setHiddenQuest(selectedQuestId);
+								setSelectedQuestId(null);
+							}
+						}}
+					/>
+				)}
+				{hiddenPane && (
+					<button
+						className="absolute right-7 top-1/2 z-10 hidden -translate-y-1/2 items-center gap-1 rounded-md border border-brand/30 bg-card px-2 py-3 text-xs font-semibold text-brand shadow-lg hover:bg-surface-raised lg:flex [writing-mode:vertical-rl]"
+						onClick={restorePane}
+					>
+						<ChevronLeft size={15} />
+						{hiddenQuest ? "Show quest details" : "Show raid maps"}
+					</button>
+				)}
 				<section
 					ref={pane}
 					inert={closing}
 					className={cn(
 						"min-h-0 min-w-0 flex-col bg-background",
-						mode !== "details" || displayId ? "flex" : "hidden",
+						raid || mode !== "details" || displayId ? "flex" : "hidden",
+						raid && raidLayout === "hidden" && "lg:hidden",
 						closing && "pointer-events-none absolute inset-0 z-30 motion-reduce:invisible",
-						closing && split && "lg:left-[var(--quest-list-width)]",
+						closing && split && "lg:left-[var(--list-edge)]",
 					)}
 				>
 					{mode === "details" && displayId && (
 						<div
 							data-quest-mobile-back-bar
-							className="flex h-10 shrink-0 items-stretch justify-between border-b border-highlight/10 bg-[var(--card-bg)] text-xs font-medium"
+							className="flex h-10 shrink-0 items-center gap-1 px-2 border-b border-highlight/10 bg-[var(--card-bg)] text-xs font-medium"
 						>
+							<QuestPaneWidth wide={!split} onToggle={() => setSplit(!split)} />{" "}
+							<span className="mx-1 hidden h-4 w-px bg-highlight/15 lg:block" />
 							<Link
 								href={indexHref}
 								prefetch={false}
 								scroll={false}
 								onClick={() => markInternalSelection(null)}
-								className="flex items-center gap-2 px-4 text-foreground transition-colors hover:text-brand"
+								className="flex h-7 items-center gap-1.5 rounded px-2 text-muted-foreground hover:bg-highlight/5 hover:text-brand"
 							>
-								<ChevronLeft size={16} /> Back to{" "}
-								{
-									{
-										quests: "quests",
-										maps: "raid maps",
-										lines: "questlines",
-										events: "events & seasons",
-										board: "trader board",
-									}[origin]
-								}
+								<X size={15} /> Close
 							</Link>
-							<button
-								type="button"
-								className="hidden items-center gap-2 px-4 text-muted-foreground hover:bg-highlight/5 hover:text-brand lg:flex"
-								onClick={() => setSplit(!split)}
-							>
-								{split ? <PanelLeftClose size={15} /> : <PanelLeftOpen size={15} />}
-								{split ? "Full width" : "Split view"}
-							</button>
 						</div>
 					)}
 					{origin === "board" && (
@@ -224,7 +300,9 @@ export function QuestWorkspace({
 							<QuestTraderBoardPane />
 						</div>
 					)}
-					{mode === "board" ? null : mode === "visualizer" ? (
+					{raid ? (
+						<RaidMaps wide={raidWide} onToggleWidth={() => setQuestList({ raidLayout: raidWide ? "split" : "full" })} />
+					) : mode === "board" ? null : mode === "visualizer" ? (
 						<QuestVisualizerPane />
 					) : drawer ? null : (
 						<QuestDetailOutlet routed={children} displayId={displayId} />

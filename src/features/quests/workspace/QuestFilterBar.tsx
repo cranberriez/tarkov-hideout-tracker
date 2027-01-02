@@ -455,20 +455,24 @@ export function QuestFilterSelectionPane({ section }: { section: Exclude<QuestFi
 				{section === "maps" && (
 					<>
 						<AnyRow active={selectedMapKeys.size === 0} onClick={clearMaps} count={quests.length} />
-						{orderedMaps
-							.filter((map) => !mapAccess.blocked.has(map.key) || selectedMapKeys.has(map.key))
-							.map((map) => (
-								<FilterOptionRow
-									key={map.key}
-									selected={selectedMapKeys.has(map.key)}
-									onClick={() => toggleMap(map.key)}
-									label={map.name}
-									count={
-										quests.filter((quest) => getQuestMapGroupsForQuest(quest).some((group) => group.key === map.key))
-											.length
-									}
-								/>
-							))}
+						{orderedMaps.map((map) => (
+							<FilterOptionRow
+								key={map.key}
+								selected={selectedMapKeys.has(map.key)}
+								onClick={() => toggleMap(map.key)}
+								disabled={mapAccess.blocked.has(map.key) && !selectedMapKeys.has(map.key)}
+								label={
+									<>
+										{map.name}{" "}
+										{mapAccess.blocked.has(map.key) && <span className="ml-1 text-xs text-danger">No access</span>}
+									</>
+								}
+								count={
+									quests.filter((quest) => getQuestMapGroupsForQuest(quest).some((group) => group.key === map.key))
+										.length
+								}
+							/>
+						))}
 					</>
 				)}
 				{section === "status" && (

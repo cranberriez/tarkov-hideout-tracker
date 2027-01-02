@@ -21,6 +21,7 @@ export interface QuestWorkspaceSelectionOptions {
 	selectedTraderIds: ReadonlySet<string>;
 	filterByTraderRequirements: boolean;
 	selectedMapKeys: ReadonlySet<string>;
+	blockedMapKeys?: ReadonlySet<string>;
 	selectedStatuses: ReadonlySet<QuestWorkspaceStatus>;
 	lockedFilters: QuestWorkspaceLockedFilterSettings;
 	selectedObjectiveCategories: ReadonlySet<QuestObjectiveCategory>;
@@ -74,8 +75,7 @@ export function selectWorkspaceQuests(
 			const showAllLocked = status?.status === "locked" && options.lockedFilters.showAll;
 			if (!showAllLocked && options.filterByTraderRequirements && !questMatchesTraderRequirementProfile(quest, profile))
 				return false;
-			if (options.selectedMapKeys.size > 0 && !questMatchesSelectedMapGroups(quest, options.selectedMapKeys))
-				return false;
+			if (!questMatchesSelectedMapGroups(quest, options.selectedMapKeys, options.blockedMapKeys)) return false;
 
 			if (
 				status &&

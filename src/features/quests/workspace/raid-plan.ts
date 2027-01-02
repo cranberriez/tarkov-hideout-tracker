@@ -1,15 +1,15 @@
-import type { QuestWorkspaceQuest, QuestItemNeed } from "@/types/quests";
+import type { QuestWorkspaceQuest } from "@/types/quests";
 import { raidObjectives } from "../../../lib/quests/quest-summary";
 import { getQuestMapGroupKey } from "../quest-map-groups";
 import { MAP_EXPLORER_MAPS } from "../../../lib/cfg/map-explorer";
 
-export type RaidSupply = QuestItemNeed & { quests: { id: string; name: string }[] };
 export type RaidTask = {
 	quest: QuestWorkspaceQuest;
 	id: string;
 	description: string;
 	count: number;
 	optional: boolean;
+	anyMap: boolean;
 };
 export type RaidSection = { label: string; tasks: RaidTask[] };
 export type RaidBucket = { questIds: Set<string>; sections: Map<string, RaidSection> };
@@ -66,29 +66,22 @@ export function buildRaidPlan(
 	activeOnly: boolean,
 ) {
 	const buckets = new Map<string, RaidBucket>();
-	const items = new Map<string, RaidSupply>();
+
 	for (const quest of quests) {
 		const current = active.has(quest.id);
 		if (activeOnly && !current) continue;
 		const objectives = "objectives" in quest ? raidObjectives(quest.objectives) : quest.raidObjectives;
 		const text =
 			"objectives" in quest ? quest.objectives.map((o) => o.description).join(" ") : quest.objectiveSearchText;
-		const stock = new Map<string, { find: number; give: number; findFir: number; giveFir: number }>();
+
 		for (const o of objectives ?? []) {
-			if (activeOnly && (o.optional || checked[quest.id]?.[o.id])) continue;
+			if (current && (o.optional || checked[quest.id]?.[o.id])) continue;
 			const description = text.slice(o.start, o.start + o.length);
 			const maps = new Set(o.maps?.map(getQuestMapGroupKey));
-			if (!maps.size && o.itemId && (o.type === "findItem" || o.type === "giveItem")) {
-				if (current && !checked[quest.id]?.[o.id]) {
-					const need = stock.get(o.itemId) ?? { find: 0, give: 0, findFir: 0, giveFir: 0 };
-					const key = o.type === "findItem" ? "find" : "give";
-					need[key] += o.count ?? 1;
-					if (o.fir) need[key === "find" ? "findFir" : "giveFir"] += o.count ?? 1;
-					stock.set(o.itemId, need);
-				}
-				if (activeOnly) continue;
-			}
+			if (!maps.size && o.itemId && o.type === "findItem") continue;
 			const label = section(o.type, description);
+			// A trader turn-in without a location is not an action on every raid map.
+			if (!maps.size && label === "Hand over") continue;
 			if (!maps.size && quest.map && label !== "Other" && label !== "Hand over" && o.type !== "findItem")
 				maps.add(getQuestMapGroupKey(quest.map.normalizedName));
 			if (!maps.size) maps.add("any");
@@ -104,18 +97,18 @@ export function buildRaidPlan(
 					group = { label, tasks: [] };
 					bucket.sections.set(label, group);
 				}
-				group.tasks.push({ quest, id: o.id, description, count: Math.max(1, o.count ?? 1), optional: !!o.optional });
+				group.tasks.push({
+					anyMap: key === "any",
+					quest,
+					id: o.id,
+					description,
+					count: Math.max(1, o.count ?? 1),
+					optional: !!o.optional,
+				});
 			}
 		}
-		for (const [itemId, n] of stock) {
-			const need: RaidSupply = items.get(itemId) ?? { itemId, count: 0, firCount: 0, quests: [] };
-			need.quests.push({ id: quest.id, name: quest.name });
-			need.count += Math.max(n.find, n.give);
-			need.firCount += Math.max(n.findFir, n.giveFir);
-			items.set(itemId, need);
-		}
 	}
-	return { buckets, items: [...items.values()] };
+	return { buckets };
 }
 
 /** Keep the same target and task positions when comparing different maps. */
@@ -177,4 +170,24 @@ export function raidSummary({ tasks, label }: RaidSection, mapName?: string) {
 			}),
 		),
 	];
+}
+
+export function raidDestination(buckets: Map<string, RaidBucket>, key: string) {
+	const local = buckets.get(key);
+	const any = buckets.get("any");
+	const sections = new Map<string, RaidSection>();
+	for (const bucket of [local, any]) {
+		for (const { label, tasks } of bucket?.sections.values() ?? []) {
+			sections.set(label, { label, tasks: [...(sections.get(label)?.tasks ?? []), ...tasks] });
+		}
+	}
+	const questIds = new Set([...(local?.questIds ?? []), ...(any?.questIds ?? [])]);
+	const counts = new Map<string, Set<string>>();
+	for (const { label, tasks } of sections.values()) {
+		const type = isCombat(label) ? "Kill" : label.endsWith("items") ? "Find" : label;
+		const ids = counts.get(type) ?? new Set<string>();
+		for (const task of tasks) ids.add(task.quest.id);
+		counts.set(type, ids);
+	}
+	return { questIds, sections, counts };
 }

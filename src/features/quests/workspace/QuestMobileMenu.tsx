@@ -130,7 +130,11 @@ export function QuestMobileMenu() {
 						label={filter.label}
 						current={filter === currentFilter}
 						modified={modifiedFilters[filter.section]}
-						onSelect={() => showListPane("quests", filter.section)}
+						onSelect={() =>
+							listMode === "maps" && mode === "details"
+								? setOpenFilter(filter.section)
+								: showListPane("quests", filter.section)
+						}
 					/>
 				))}
 			</DropdownMenuContent>

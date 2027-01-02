@@ -22,14 +22,14 @@ import {
 import { LayersIcon, MinusIcon, PlusIcon } from "../icons";
 import { MapMarkerCard } from "../MapMarkerCard";
 import { MapFloorPanel } from "../MapPanels";
-import { FIRST_QUEST_COLOR, QuestMarkerGlyph } from "./QuestMarkerGlyph";
+import { FIRST_QUEST_COLOR, questColors, QuestMarkerGlyph } from "./QuestMarkerGlyph";
 import { buildQuestMarkers, explorerPreset } from "./quest-map-markers";
 
 const filters = defaultFilters("unknown", explorerPreset);
 const noItems = () => undefined;
 
 /**
- * A condensed map for one quest: its objective markers on one map, with floors and zoom. Loads no map data of its
+ * A condensed map for one or more quests: their objective markers on one map, with floors and zoom. Loads no map data of its
  * own, only the art; markers come from the quest. Remount it per quest and map.
  */
 export function QuestObjectivesMap({
@@ -40,7 +40,7 @@ export function QuestObjectivesMap({
 	focusRequestKey,
 	onObjectiveSelect,
 }: {
-	quest: FullQuest;
+	quest: FullQuest | FullQuest[];
 	mapKey: string;
 	/** An objective hovered in the quest's list: the other objectives' markers fade. */
 	hoveredObjectiveId: string | null;
@@ -63,7 +63,10 @@ export function QuestObjectivesMap({
 		return () => element.removeEventListener("wheel", containWheel);
 	}, []);
 
-	const markers = useMemo(() => buildQuestMarkers([quest], mapKey, visited), [quest, mapKey, visited]);
+	const markers = useMemo(
+		() => buildQuestMarkers(Array.isArray(quest) ? quest : [quest], mapKey, visited),
+		[quest, mapKey, visited],
+	);
 	const fit = useMemo(() => markers.flatMap((marker) => [marker.position, ...(marker.outline ?? [])]), [markers]);
 	const markersById = useMemo(() => new Map(markers.map((marker) => [marker.id, marker])), [markers]);
 
@@ -72,10 +75,13 @@ export function QuestObjectivesMap({
 	useEffect(() => {
 		if (!pinned) return;
 		const onKey = (event: KeyboardEvent) => {
-			if (event.key === "Escape") setPinned(null);
+			if (event.key === "Escape" && !event.defaultPrevented) {
+				event.preventDefault();
+				setPinned(null);
+			}
 		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
+		document.addEventListener("keydown", onKey);
+		return () => document.removeEventListener("keydown", onKey);
 	}, [pinned]);
 
 	// Showing an objective pins its marker and centres on it; asking again moves on to its next location.
@@ -100,10 +106,20 @@ export function QuestObjectivesMap({
 				: undefined,
 		[markers, hoveredObjectiveId],
 	);
+	const colors = useMemo(
+		() => questColors([...new Set(markers.flatMap((m) => (m.quest ? [m.quest.questId] : [])))]),
+		[markers],
+	);
 	const markerGlyph = useCallback(
 		(marker: MapMarker) =>
-			marker.quest ? <QuestMarkerGlyph type={marker.quest.type} color={FIRST_QUEST_COLOR} /> : undefined,
-		[],
+			marker.quest ? (
+				<QuestMarkerGlyph
+					type={marker.quest.type}
+					color={colors.get(marker.quest.questId) ?? FIRST_QUEST_COLOR}
+					className="objective-map-glyph"
+				/>
+			) : undefined,
+		[colors],
 	);
 
 	// A pinned marker shows its own floor until unpinned; picking a floor takes over.

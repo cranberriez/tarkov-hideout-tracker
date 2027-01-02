@@ -195,3 +195,16 @@ test("The Lab and its dark variant have one filter, summary and marker group", (
 	assert.ok(questMatchesSelectedMapGroups(q, new Set(["the-lab-dark"])));
 	assert.ok(questMatchesSelectedMapGroups(q, new Set(["the-lab"])));
 });
+
+test("map access excludes blocked destinations while retaining accessible alternatives and any-map quests", () => {
+	const blocked = new Set(["customs"]);
+	const multi = makeQuest({
+		map: customs,
+		objectives: [{ id: "visit", type: "visit", description: "Visit", optional: false, maps: [woods] }],
+	});
+	assert.equal(questMatchesSelectedMapGroups(makeQuest({ map: customs }), new Set(), blocked), false);
+	assert.equal(questMatchesSelectedMapGroups(multi, new Set(), blocked), true);
+	assert.equal(questMatchesSelectedMapGroups(multi, new Set(["customs"]), blocked), false);
+	assert.equal(questMatchesSelectedMapGroups(multi, new Set(["woods"]), blocked), true);
+	assert.equal(questMatchesSelectedMapGroups(makeQuest({}), new Set(["woods"]), blocked), true);
+});

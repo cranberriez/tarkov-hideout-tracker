@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { FullQuest } from "@/types/quests";
 import { toQuestSummary } from "../../../lib/quests/quest-summary";
-import { buildRaidPlan, orderedSections, raidColumns, raidSummary } from "./raid-plan";
+import { buildRaidPlan, raidDestination, orderedSections, raidColumns, raidSummary } from "./raid-plan";
 
 function fixture(id: string, objectives: unknown[]) {
 	return toQuestSummary({ id, name: id, objectives } as FullQuest);
@@ -57,7 +57,7 @@ test("the active plan omits checked and optional objectives", () => {
 	assert.equal(buildRaidPlan([q], checked, new Set(["task"]), true).buckets.size, 0);
 	assert.equal(buildRaidPlan([q], checked, new Set(), false).buckets.get("any")!.sections.size, 2);
 });
-test("generic stock combines paired objectives once per active quest even in catalog view", () => {
+test("generic inventory requirements stay out of raid destinations in both scopes", () => {
 	const item = { description: "Find kit", type: "findItem", itemIds: ["kit"], count: 2, foundInRaid: true };
 	const first = fixture("first", [
 		{ ...item, id: "f" },
@@ -68,20 +68,8 @@ test("generic stock combines paired objectives once per active quest even in cat
 	const active = new Set(["first", "second"]);
 	for (const activeOnly of [true, false]) {
 		const plan = buildRaidPlan([first, second, other], {}, active, activeOnly);
-		assert.deepEqual(plan.items, [
-			{
-				itemId: "kit",
-				count: 3,
-				firCount: 2,
-				quests: [
-					{ id: "first", name: "first" },
-					{ id: "second", name: "second" },
-				],
-			},
-		]);
-		if (activeOnly) assert.equal(plan.buckets.size, 0);
+		assert.equal(plan.buckets.size, 0);
 	}
-	assert.deepEqual(buildRaidPlan([first], { first: { f: true, g: true } }, active, true).items, []);
 });
 
 test("combat targets stay together and quest pickups are separate from loot", () => {
@@ -112,4 +100,19 @@ test("combat targets stay together and quest pickups are separate from loot", ()
 		"e",
 		"f",
 	]);
+});
+
+test("shared objectives merge without inflating map or kill quest totals", () => {
+	const q = fixture("hunt", [
+		{ id: "one", type: "shoot", description: "Kill Scavs", maps: [map("woods")] },
+		{ id: "two", type: "shoot", description: "Kill PMCs" },
+		{ id: "three", type: "giveItem", description: "Hand over supplies" },
+	]);
+	const { buckets } = buildRaidPlan([q], {}, new Set(["hunt"]), true);
+	const woods = raidDestination(buckets, "woods");
+	assert.equal(woods.questIds.size, 1);
+	assert.equal(woods.counts.get("Kill")?.size, 1);
+	assert.equal(woods.sections.get("PMCs")?.tasks[0].anyMap, true);
+	assert.equal(woods.sections.has("Hand over"), false);
+	assert.equal(raidDestination(buckets, "customs").questIds.size, 1);
 });

@@ -35,7 +35,7 @@ export function QuestListSurface() {
 	const { selectedQuestId, listMode, origin, openFilter, setOpenFilter, mode } = useQuestWorkspace();
 	const labels = useAppPreferencesStore((s) => s.questList.sidebarLabels);
 	const setQuestList = useAppPreferencesStore((s) => s.setQuestList);
-	const expanded = labels && !selectedQuestId && mode === "details";
+	const expanded = labels && listMode !== "maps" && !selectedQuestId && mode === "details";
 	const initialQuestId = useRef(selectedQuestId);
 	useEffect(() => {
 		const questId = initialQuestId.current;
@@ -54,7 +54,7 @@ export function QuestListSurface() {
 				if (event.key === "Escape" && openFilter) setOpenFilter(null);
 			}}
 		>
-			{listMode === "quests" && (
+			{(listMode === "quests" || listMode === "maps") && (
 				<aside
 					className={`hidden shrink-0 flex-col border-r border-highlight/10 bg-[var(--card-bg)] lg:flex ${expanded ? "w-52" : "w-14"}`}
 				>
@@ -63,7 +63,7 @@ export function QuestListSurface() {
 						<div className="mx-3 h-px bg-highlight/10" />
 						<QuestTraderBar expanded={expanded} />
 					</div>
-					{!selectedQuestId && mode === "details" && (
+					{listMode !== "maps" && !selectedQuestId && mode === "details" && (
 						<Tooltip placement="right" content={expanded ? "Collapse sidebar" : "Expand sidebar"}>
 							{(props) => (
 								<button
@@ -89,12 +89,12 @@ export function QuestListSurface() {
 				</aside>
 			)}
 			<div inert={!!openFilter} onKeyDown={browseRows} className="@container flex min-w-0 flex-1 flex-col">
-				{(origin === "maps" || origin === "lines" || origin === "events") && (
+				{(origin === "lines" || origin === "events") && (
 					<div className={listMode === origin ? "contents" : "hidden"}>
 						<QuestHub key={origin} view={origin} />
 					</div>
 				)}
-				{(listMode === "quests" || listMode === "history") && <QuestListPane />}
+				{(listMode === "quests" || listMode === "maps" || listMode === "history") && <QuestListPane />}
 			</div>
 			{openFilter && (
 				<div className={expanded ? "absolute inset-0 z-20 flex lg:left-52" : "absolute inset-0 z-20 flex lg:left-14"}>

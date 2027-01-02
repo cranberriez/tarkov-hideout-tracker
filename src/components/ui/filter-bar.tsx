@@ -226,6 +226,7 @@ export function FilterGroupTitle({ children }: { children: ReactNode }) {
 /** Multi-select option row with optional image, description, and count. */
 export function FilterOptionRow({
 	selected,
+	disabled,
 	onClick,
 	image,
 	icon,
@@ -237,13 +238,15 @@ export function FilterOptionRow({
 	onClick: () => void;
 	image?: string | null;
 	icon?: ReactNode;
-	label: string;
+	label: ReactNode;
+	disabled?: boolean;
 	count?: number;
 	description?: string;
 }) {
 	return (
 		<button
 			type="button"
+			disabled={disabled}
 			aria-pressed={selected}
 			onClick={onClick}
 			className={cn(

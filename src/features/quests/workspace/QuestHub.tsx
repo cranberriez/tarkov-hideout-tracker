@@ -1,5 +1,5 @@
 import { QuestRowMap } from "./QuestRowMap";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Snowflake, Flag, Route } from "lucide-react";
 import { modeHref, questViewPath } from "@/lib/entity-routes";
@@ -9,7 +9,7 @@ import { GAME_MODE_CONFIG } from "@/lib/game-mode";
 import { useModeRoute } from "@/lib/useModeRoute";
 import { useUserStore } from "@/lib/stores/useUserStore";
 import { MAP_EXPLORER_MAPS, mapExplorerHref } from "@/lib/cfg/map-explorer";
-import { RaidMaps } from "./RaidMaps";
+
 import { QuestGuide } from "./QuestGuide";
 import { referenceLine } from "./quest-supplements";
 import { buildQuestHub } from "./quest-hub";
@@ -18,8 +18,8 @@ import { QuestListItem } from "./QuestListItem";
 import { QuestMobileMenuSpacer } from "./QuestMobileMenu";
 import { useQuestWorkspace } from "./QuestWorkspaceContext";
 
-export function QuestHub({ view }: { view: "maps" | "lines" | "events" }) {
-	const { quests, searchQuery, statusByQuestId, selectedQuestId, highlightedQuestId } = useQuestWorkspace();
+export function QuestHub({ view }: { view: "lines" | "events" }) {
+	const { quests, searchQuery, mapAccess, statusByQuestId, selectedQuestId, highlightedQuestId } = useQuestWorkspace();
 	const { mode } = useModeRoute();
 	const season = useUserStore((state) => (GAME_MODE_CONFIG[mode].seasonal ? state.selectedSeasonId : null));
 	const current = useCurrentSeason();
@@ -27,7 +27,7 @@ export function QuestHub({ view }: { view: "maps" | "lines" | "events" }) {
 	const ignored = useUserStore((state) => state.ignoredQuests);
 	const [preview, setPreview] = useState<string | null>(null);
 
-	const [filterActive, setActiveOnly] = useState(view === "maps");
+	const [filterActive, setActiveOnly] = useState(false);
 	const groups = useMemo(
 		() => buildQuestHub(view, quests, season, previewSeason?.id),
 		[view, quests, season, previewSeason],
@@ -35,11 +35,11 @@ export function QuestHub({ view }: { view: "maps" | "lines" | "events" }) {
 	const canFilter = view !== "events" || groups.some((group) => group.quests.length);
 	const activeOnly = canFilter && filterActive;
 	const query = searchQuery.trim().toLowerCase();
-	function toolbar(access?: ReactNode) {
+	function toolbar() {
 		return (
 			<div className="flex min-h-10 shrink-0 items-center gap-2 border-b border-highlight/10 bg-[var(--card-bg)] px-3 text-xs">
 				<strong className="mr-auto font-medium text-foreground">
-					{view === "maps" ? "Raid maps" : view === "events" ? "Events & seasons" : "Map questlines"}
+					{view === "events" ? "Events & seasons" : "Map questlines"}
 				</strong>
 				{canFilter &&
 					[true, false].map((active) => (
@@ -53,21 +53,9 @@ export function QuestHub({ view }: { view: "maps" | "lines" | "events" }) {
 							{active ? "Active" : "All quests"}
 						</button>
 					))}
-				{access}
 			</div>
 		);
 	}
-	if (view === "maps")
-		return (
-			<RaidMaps
-				key={[mode, season].join(":")}
-
-				groups={groups}
-				activeOnly={activeOnly}
-				query={query}
-				toolbar={toolbar}
-			/>
-		);
 	return (
 		<>
 			{toolbar()}
@@ -76,86 +64,92 @@ export function QuestHub({ view }: { view: "maps" | "lines" | "events" }) {
 					<p className="p-3 text-xs text-subtle-foreground">No events or seasons are currently listed.</p>
 				)}
 				<div className="grid gap-4">
-					{groups.map((group) => {
-						const reference = referenceLine(group.key, GAME_MODE_CONFIG[mode].seasonal);
-						const links = MAP_EXPLORER_MAPS.filter(
-							(m) => m.key === group.key || (group.key === "ground-zero" && m.key === "ground-zero-21"),
-						);
-						const matches = group.quests.filter(
-							(q) =>
-								(!activeOnly || (!ignored[q.id] && statusByQuestId.get(q.id)?.status === "active")) &&
-								(!query || group.name.toLowerCase().includes(query) || questMatchesSearch(q, query)),
-						);
-						const Icon = view === "lines" ? Route : group.key === "winter" ? Snowflake : Flag;
-						const completed = group.quests.filter((q) => statusByQuestId.get(q.id)?.status === "completed").length;
-						return (
-							<section
-								key={group.key}
-								className="min-w-0 overflow-hidden rounded border border-highlight/10 bg-[var(--card-bg)]"
-							>
-								<div className="flex flex-wrap items-center gap-2 border-b border-highlight/10 bg-highlight/[0.035] px-3 py-2.5">
-									<Icon size={15} className="text-muted-foreground" />
-									<h2 className="text-sm font-semibold text-foreground">{group.name}</h2>
-									<span className="mr-auto font-mono text-[11px] text-subtle-foreground">
-										{group.quests.length > 0 &&
-											(activeOnly ? matches.length + " active" : completed + " / " + group.quests.length + " done")}
-									</span>
-									{previewSeason?.id === group.key && (
-										<Link
-											prefetch={false}
-											className="flex items-center gap-1 text-xs font-medium text-info hover:underline"
-											href={modeHref("KORD", questViewPath("events"))}
-										>
-											Open {previewSeason.name} quests <ArrowUpRight size={14} />
-										</Link>
-									)}
-									{links.map((map, i) => (
-										<Link
-											key={map.key}
-											aria-label={"Open " + map.name + " map with quests"}
-											prefetch={false}
-											href={mapExplorerHref(mode, map.key) + "?quests=1"}
-											className="flex items-center gap-1 text-xs font-medium text-info hover:underline"
-										>
-											{i === 0 ? "Open map" : map.name}
-											<ArrowUpRight size={12} />
-										</Link>
-									))}
-									{view !== "events" &&
-										!links.length &&
-										(group.key === "end-of-the-line" ? (
-											<Link href={END_OF_THE_LINE_PATH} prefetch={false} className="text-xs text-info hover:underline">
-												Location preview ↗
+					{groups
+						.filter((group) => view !== "lines" || !mapAccess.blocked.has(group.key))
+						.map((group) => {
+							const reference = referenceLine(group.key, GAME_MODE_CONFIG[mode].seasonal);
+							const links = MAP_EXPLORER_MAPS.filter(
+								(m) => m.key === group.key || (group.key === "ground-zero" && m.key === "ground-zero-21"),
+							);
+							const matches = group.quests.filter(
+								(q) =>
+									(!activeOnly || (!ignored[q.id] && statusByQuestId.get(q.id)?.status === "active")) &&
+									(!query || group.name.toLowerCase().includes(query) || questMatchesSearch(q, query)),
+							);
+							const Icon = view === "lines" ? Route : group.key === "winter" ? Snowflake : Flag;
+							const completed = group.quests.filter((q) => statusByQuestId.get(q.id)?.status === "completed").length;
+							return (
+								<section
+									key={group.key}
+									className="min-w-0 overflow-hidden rounded border border-highlight/10 bg-[var(--card-bg)]"
+								>
+									<div className="flex flex-wrap items-center gap-2 border-b border-highlight/10 bg-highlight/[0.035] px-3 py-2.5">
+										<Icon size={15} className="text-muted-foreground" />
+										<h2 className="text-sm font-semibold text-foreground">{group.name}</h2>
+										<span className="mr-auto font-mono text-[11px] text-subtle-foreground">
+											{group.quests.length > 0 &&
+												(activeOnly ? matches.length + " active" : completed + " / " + group.quests.length + " done")}
+										</span>
+										{previewSeason?.id === group.key && (
+											<Link
+												prefetch={false}
+												className="flex items-center gap-1 text-xs font-medium text-info hover:underline"
+												href={modeHref("KORD", questViewPath("events"))}
+											>
+												Open {previewSeason.name} quests <ArrowUpRight size={14} />
 											</Link>
-										) : (
-											<span className="text-[11px] text-subtle-foreground">Map unavailable</span>
+										)}
+										{links.map((map, i) => (
+											<Link
+												key={map.key}
+												aria-label={"Open " + map.name + " map with quests"}
+												prefetch={false}
+												href={mapExplorerHref(mode, map.key) + "?quests=1"}
+												className="flex items-center gap-1 text-xs font-medium text-info hover:underline"
+											>
+												{i === 0 ? "Open map" : map.name}
+												<ArrowUpRight size={12} />
+											</Link>
 										))}
-								</div>
-								{!matches.length && (!reference || activeOnly) && (
-									<div className="px-3 py-4 text-xs text-subtle-foreground">
-										{!group.quests.length
-											? "No tracked quests in this catalog."
-											: query
-												? "No matching quests."
-												: "No active quests."}
+										{view !== "events" &&
+											!links.length &&
+											(group.key === "end-of-the-line" ? (
+												<Link
+													href={END_OF_THE_LINE_PATH}
+													prefetch={false}
+													className="text-xs text-info hover:underline"
+												>
+													Location preview ↗
+												</Link>
+											) : (
+												<span className="text-[11px] text-subtle-foreground">Map unavailable</span>
+											))}
 									</div>
-								)}
-								{reference && !activeOnly ? (
-									<QuestGuide
-										key={[mode, season, group.key].join(":")}
-										scope={previewSeason?.id === group.key ? null : [mode, season, group.key].join(":")}
-										line={reference}
-										quests={group.quests}
-										matches={matches}
-										query={group.name.toLowerCase().includes(query) ? "" : query}
-										renderRow={(q) => renderRow(q, group.key)}
-									/>
-								) : (
-									matches.map((q) => renderRow(q, group.key))
-								)}
-							</section>
-						);
-					})}
+									{!matches.length && (!reference || activeOnly) && (
+										<div className="px-3 py-4 text-xs text-subtle-foreground">
+											{!group.quests.length
+												? "No tracked quests in this catalog."
+												: query
+													? "No matching quests."
+													: "No active quests."}
+										</div>
+									)}
+									{reference && !activeOnly ? (
+										<QuestGuide
+											key={[mode, season, group.key].join(":")}
+											scope={previewSeason?.id === group.key ? null : [mode, season, group.key].join(":")}
+											line={reference}
+											quests={group.quests}
+											matches={matches}
+											query={group.name.toLowerCase().includes(query) ? "" : query}
+											renderRow={(q) => renderRow(q, group.key)}
+										/>
+									) : (
+										matches.map((q) => renderRow(q, group.key))
+									)}
+								</section>
+							);
+						})}
 				</div>
 				<QuestMobileMenuSpacer />
 			</div>

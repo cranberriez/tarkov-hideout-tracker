@@ -22,10 +22,13 @@ import { useUIStore } from "@/lib/stores/useUIStore";
 import { Tooltip } from "@/components/ui/floating-preview";
 import { Button } from "@/components/ui/button";
 import { QuestLogImportDialog } from "../import/QuestLogImportDialog";
+import { QuestMapAccess } from "./QuestMapAccess";
 import { useQuestWorkspace } from "./QuestWorkspaceContext";
 
 export function QuestActionBar({ quests, fullDetail }: { quests: QuestWorkspaceQuest[]; fullDetail: boolean }) {
 	const {
+		maps,
+		mapAccess,
 		searchQuery,
 		setSearchQuery,
 		mode,
@@ -114,6 +117,11 @@ export function QuestActionBar({ quests, fullDetail }: { quests: QuestWorkspaceQ
 							</Button>
 						)}
 					</div>
+					{mode === "details" && (listMode === "quests" || listMode === "maps") && (
+						<div className="mr-1 shrink-0">
+							<QuestMapAccess maps={maps} access={mapAccess} />
+						</div>
+					)}
 					<Tooltip content="Pinned quests" placement="bottom">
 						{(props) => (
 							<Button

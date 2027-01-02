@@ -116,14 +116,22 @@ export function formatQuestMapSummary(quest: QuestWorkspaceQuest, allMapGroups: 
 	return questGroups.map((group) => group.name).join(" · ");
 }
 
-export function questMatchesSelectedMapGroups(quest: QuestWorkspaceQuest, selectedMaps: ReadonlySet<string>) {
-	if (selectedMaps.size === 0) return true;
+export function questMatchesSelectedMapGroups(
+	quest: QuestWorkspaceQuest,
+	selectedMaps: ReadonlySet<string>,
+	blocked?: ReadonlySet<string>,
+) {
+	if (!selectedMaps.size && !blocked?.size) return true;
 
 	const groups = getQuestMapGroupsForQuest(quest);
 	if (groups.some((group) => group.key === NO_QUEST_MAP_GROUP_KEY)) return true;
 
 	return groups.some(
-		(group) => selectedMaps.has(group.key) || (group.key === "the-lab" && selectedMaps.has("the-lab-dark")),
+		(group) =>
+			!blocked?.has(group.key) &&
+			(!selectedMaps.size ||
+				selectedMaps.has(group.key) ||
+				(group.key === "the-lab" && selectedMaps.has("the-lab-dark"))),
 	);
 }
 

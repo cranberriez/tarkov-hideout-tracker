@@ -20,8 +20,22 @@ export function QuestObjectiveMap({
 	quest,
 	controller,
 }: {
-	quest: FullQuest;
-	controller: ReturnType<typeof useQuestDetailsController>;
+	quest: FullQuest | FullQuest[];
+	controller: Pick<
+		ReturnType<typeof useQuestDetailsController>,
+		| "mapExpanded"
+		| "expandMap"
+		| "collapseMap"
+		| "hoveredObjectiveId"
+		| "mapSectionRef"
+		| "detailMaps"
+		| "selectedDetailMapKey"
+		| "selectedDetailMap"
+		| "focusedObjectiveId"
+		| "focusRequestKey"
+		| "selectMarkerObjective"
+		| "selectDetailMap"
+	>;
 }) {
 	const {
 		mapExpanded,
@@ -41,7 +55,9 @@ export function QuestObjectiveMap({
 	useEffect(() => {
 		const sync = () => setFullscreen(document.fullscreenElement === mapSectionRef.current);
 		const escape = (e: KeyboardEvent) => {
-			if (e.key !== "Escape" || document.fullscreenElement) return;
+			if (e.key !== "Escape" || e.defaultPrevented || document.fullscreenElement) return;
+			if (!mapExpanded && !mapSectionRef.current?.matches(":popover-open")) return;
+			e.preventDefault();
 			if (mapSectionRef.current?.matches(":popover-open")) mapSectionRef.current.hidePopover();
 			else if (mapExpanded) collapseMap();
 		};
@@ -68,11 +84,17 @@ export function QuestObjectiveMap({
 			setFullscreen(true);
 		}
 	}
-	const panelLabel = mapExpanded ? "Return to quest details" : "Expand map to details panel";
+	const panelLabel = Array.isArray(quest)
+		? mapExpanded
+			? "Return to raid plan"
+			: "Expand map"
+		: mapExpanded
+			? "Return to quest details"
+			: "Expand map to details panel";
 	const screenLabel = fullscreen ? "Exit fullscreen" : "Fullscreen map";
 
 	return (
-		<div className="mb-7 h-[clamp(240px,32dvh,340px)]">
+		<div className={Array.isArray(quest) ? "min-h-64 flex-1" : "mb-7 h-[clamp(240px,32dvh,340px)]"}>
 			<section
 				ref={mapSectionRef}
 				aria-label="Objective locations"
@@ -130,7 +152,7 @@ export function QuestObjectiveMap({
 				</div>
 				<div className="relative min-h-0 flex-1 overflow-hidden bg-[var(--background)]">
 					<LazyQuestObjectivesMap
-						key={`${quest.id}:${selectedDetailMap.key}`}
+						key={`${Array.isArray(quest) ? "raid" : quest.id}:${selectedDetailMap.key}`}
 						quest={quest}
 						mapKey={selectedDetailMap.key}
 						hoveredObjectiveId={hoveredObjectiveId}

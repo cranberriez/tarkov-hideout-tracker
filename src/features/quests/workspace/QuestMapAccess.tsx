@@ -63,11 +63,14 @@ export function QuestMapAccess({
 			)}
 			<DropdownMenu>
 				<DropdownMenuTrigger
+					title={count ? "Map access · " + count + " hidden" : "Map access"}
 					aria-label={count ? "Map access · " + count + " hidden" : "Map access"}
 					className="flex items-center gap-1.5 rounded border border-highlight/10 px-2 py-1.5 text-muted-foreground hover:text-brand"
 				>
 					<Settings2 size={14} />
-					<span className="whitespace-nowrap">Map access{count > 0 ? " · " + count + " hidden" : ""}</span>
+					<span className="whitespace-nowrap @max-[540px]/raid:sr-only lg:max-xl:sr-only">
+						Map access{count > 0 ? " · " + count + " hidden" : ""}
+					</span>
 				</DropdownMenuTrigger>
 				<DropdownMenuContent
 					align="end"
@@ -75,8 +78,8 @@ export function QuestMapAccess({
 				>
 					<DropdownMenuLabel>Maps you can enter</DropdownMenuLabel>
 					<p className="px-2 pb-2 text-xs text-muted-foreground">
-						Include maps reachable by transit. Uncheck a map to hide it from raid plans and map choices. Selected
-						filters stay visible until cleared.
+						Include maps reachable by transit. Uncheck a map to hide it from raid plans and exclude quests limited to
+						inaccessible maps.
 					</p>
 					{availableMaps.map((m) => (
 						<DropdownMenuCheckboxItem
@@ -85,7 +88,7 @@ export function QuestMapAccess({
 							onCheckedChange={() => access.toggle(m.key)}
 							onSelect={(e) => e.preventDefault()}
 						>
-							{m.name}
+							{m.name} {access.blocked.has(m.key) && <span className="text-xs text-danger">No access</span>}
 						</DropdownMenuCheckboxItem>
 					))}
 				</DropdownMenuContent>

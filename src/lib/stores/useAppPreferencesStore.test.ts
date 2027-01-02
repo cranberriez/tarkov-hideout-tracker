@@ -36,6 +36,9 @@ test("older preferences default to split quests and retain both layout choices",
 	const settings = {
 		...questList,
 		density: "compact" as const,
+		raidSize: 0.45,
+		detailSize: 0.75,
+		raidLayout: "hidden" as const,
 		essential: "only" as const,
 		groupByTrader: false,
 		sidebarLabels: true,
@@ -46,9 +49,15 @@ test("older preferences default to split quests and retain both layout choices",
 	stored = saved;
 	await store.persist.rehydrate();
 	assert.deepEqual(store.getState().questList, settings);
+	store.getState().setQuestList({ detailSize: 0 });
+	await store.persist.rehydrate();
+	assert.deepEqual(store.getState().questList, { ...settings, detailSize: 0 });
 	stored = JSON.stringify({
 		version: 1,
-		state: { ...existing, questList: { essential: "bad", density: 3, groupByMap: "yes" } },
+		state: {
+			...existing,
+			questList: { essential: "bad", density: 3, raidSize: 2, detailSize: -1, raidLayout: "bad", groupByMap: "yes" },
+		},
 	});
 	await store.persist.rehydrate();
 	assert.deepEqual(store.getState().questList, questList);
