@@ -13,13 +13,19 @@ import {
 } from "../../../lib/quests/quest-trader-gates";
 import {
 	buildCompletedTraderTierQuestCounts,
-	compareTraderTierCompletionCount,
-	getCompletedTraderTierQuestCount,
-	getTraderTierCompletionGate,
+	completionMembers,
+	eligibleTraderTierQuests,
+	questCompletionProgress,
+	getQuestCompletionGates,
 } from "../../../lib/quests/quest-trader-completion-gates";
 import { hasDisplayQuestLevel } from "../../../lib/quests/quest-display";
 
-export type QuestUnlock = { label: string; met: boolean; detail?: string };
+export type QuestUnlock = {
+	label: string;
+	met: boolean;
+	detail?: string;
+	members?: ReturnType<typeof completionMembers>;
+};
 
 export function createQuestUnlockLookup(quests: QuestAvailabilityQuest[], profile: QuestAvailabilityProfile) {
 	const byId = buildQuestAvailabilityMap(quests);
@@ -51,18 +57,15 @@ export function createQuestUnlockLookup(quests: QuestAvailabilityQuest[], profil
 		}
 		const prestige = quest.requiredPrestige?.prestigeLevel;
 		if (prestige) result.push({ label: `Prestige ${prestige}`, met: profile.prestigeLevel >= prestige });
-		for (const requirement of quest.otherRequirements) {
-			const gate = getTraderTierCompletionGate(requirement);
-			if (!gate) continue;
-			const done = getCompletedTraderTierQuestCount(counts, gate);
-			const progress =
-				gate.compareMethod === ">="
-					? `${done}/${gate.requiredCount}`
-					: `${done} ${gate.compareMethod} ${gate.requiredCount}`;
-			const trader = gate.trader === quest.trader.name ? "" : gate.trader + " ";
+		for (const gate of getQuestCompletionGates(quest.otherRequirements)) {
+			const { progress, met } = questCompletionProgress(gate, counts, profile.completedQuests, byId);
+			const trader = !gate.trader || gate.trader === quest.trader.name ? "" : gate.trader + " ";
+			const tier = gate.tier ? "LL" + gate.tier + " " : "eligible ";
+			const ids = gate.questIds ?? eligibleTraderTierQuests(quests, gate).map((q) => q.id);
 			result.push({
-				label: `${progress} ${trader}LL${gate.tier} quests done`,
-				met: compareTraderTierCompletionCount(done, gate),
+				label: progress + " " + trader + tier + "quests done",
+				met,
+				members: completionMembers(ids, byId, profile.completedQuests),
 			});
 		}
 		if (factionAlternatives(quest)) result.push({ label: "Choose a faction", met: false });

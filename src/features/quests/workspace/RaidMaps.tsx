@@ -21,7 +21,7 @@ import { ItemLink } from "@/components/entities/item-link";
 import { useQuestActions } from "../QuestActionsContext";
 import { QuestMobileMenuSpacer } from "./QuestMobileMenu";
 import { useQuestWorkspace } from "./QuestWorkspaceContext";
-import { QuestMapAccess, useMapAccess } from "./QuestMapAccess";
+import { QuestMapAccess } from "./QuestMapAccess";
 import { questMatchesSearch } from "./quest-workspace-selector";
 import type { HubGroup } from "./quest-hub";
 import { buildRaidPlan, raidSummary, isCombat, raidColumns, type RaidSupply, type RaidBucket } from "./raid-plan";
@@ -240,20 +240,18 @@ function Destination({ map, bucket }: { map: { name: string; key: string }; buck
 export function RaidMaps({
 	groups,
 	activeOnly,
-	scope,
 	query,
 	toolbar,
 }: {
 	groups: HubGroup[];
 	activeOnly: boolean;
-	scope: string;
 	query: string;
 	toolbar: (access: ReactNode) => ReactNode;
 }) {
-	const { quests, statusByQuestId } = useQuestWorkspace();
+	const { quests, statusByQuestId, mapAccess: access } = useQuestWorkspace();
 	const ignored = useUserStore((s) => s.ignoredQuests);
 	const checked = useUserStore((s) => s.completedQuestObjectives);
-	const access = useMapAccess(scope);
+
 	const mapSearch = query && groups.some((m) => m.name.toLowerCase().includes(query));
 	const plan = useMemo(() => {
 		const active = new Set(
@@ -269,16 +267,14 @@ export function RaidMaps({
 			activeOnly,
 		);
 	}, [quests, ignored, statusByQuestId, checked, activeOnly, query, groups]);
-	const maps = groups
-		.filter(
-			(m) =>
-				!access.blocked.has(m.key) &&
-				(!query || (mapSearch ? m.name.toLowerCase().includes(query) : plan.buckets.has(m.key))),
-		)
-		.sort((a, b) => (plan.buckets.get(b.key)?.questIds.size ?? 0) - (plan.buckets.get(a.key)?.questIds.size ?? 0));
+	const maps = groups.filter(
+		(m) =>
+			!access.blocked.has(m.key) &&
+			(!query || (mapSearch ? m.name.toLowerCase().includes(query) : plan.buckets.has(m.key))),
+	);
 	const cards = [...maps];
 	if (!mapSearch && plan.buckets.has("any"))
-		cards.splice(maps.filter((m) => plan.buckets.has(m.key)).length, 0, {
+		cards.unshift({
 			key: "any",
 			name: "Any map & other tasks",
 			quests: [],

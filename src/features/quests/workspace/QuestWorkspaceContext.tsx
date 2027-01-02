@@ -14,6 +14,7 @@ import {
 import { modeHref, questViewPath } from "@/lib/entity-routes";
 import { useParams, usePathname } from "next/navigation";
 import { SearchParamListener } from "@/components/core/SearchParamListener";
+import { useMapAccess } from "./QuestMapAccess";
 import { useModeRoute } from "@/lib/useModeRoute";
 import { decodeRouteParam } from "@/lib/utils/route-param";
 import {
@@ -69,6 +70,7 @@ interface QuestWorkspaceContextValue {
 	filteredQuests: QuestWorkspaceQuest[];
 	traders: QuestWorkspaceQuest["trader"][];
 	maps: QuestDataIndex["maps"];
+	mapAccess: ReturnType<typeof useMapAccess>;
 	objectiveCategories: QuestObjectiveCategory[];
 	statusByQuestId: Map<string, QuestWorkspaceStatusInfo>;
 	branchLines: QuestBranchLine[];
@@ -189,6 +191,7 @@ export function QuestWorkspaceProvider({
 	const [viewParam, setViewParam] = useState<string | null>(null);
 	const { mode: routeMode } = useModeRoute();
 	const season = useUserStore((state) => (GAME_MODE_CONFIG[routeMode].seasonal ? state.selectedSeasonId : null));
+	const mapAccess = useMapAccess([routeMode, season].join(":"));
 	const quests = useMemo(
 		() => (season ? catalog.filter((q) => visibleForSeason(q, season)) : catalog),
 		[catalog, season],
@@ -465,6 +468,7 @@ export function QuestWorkspaceProvider({
 				filteredQuests,
 				traders,
 				maps,
+				mapAccess,
 				objectiveCategories,
 				statusByQuestId,
 				branchLines,

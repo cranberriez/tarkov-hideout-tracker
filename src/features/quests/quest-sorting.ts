@@ -1,6 +1,6 @@
 import type { QuestWorkspaceQuest } from "@/types/quests";
 import type { QuestSortMode } from "@/lib/stores/useUserStore";
-import { getTraderTierCompletionGate } from "../../lib/quests/quest-trader-completion-gates";
+import { getQuestCompletionGates } from "../../lib/quests/quest-trader-completion-gates";
 import { getQuestMapGroupsForQuest } from "./quest-map-groups";
 
 function compareByDefaultOrder(a: QuestWorkspaceQuest, b: QuestWorkspaceQuest, questOrderById: Map<string, number>) {
@@ -17,9 +17,8 @@ function compareQuestsByRootOrder(a: QuestWorkspaceQuest, b: QuestWorkspaceQuest
 function getQuestTaskCountUnlock(quest: QuestWorkspaceQuest) {
 	let requiredCount = 0;
 
-	for (const requirement of quest.otherRequirements) {
-		const gate = getTraderTierCompletionGate(requirement);
-		if (gate) requiredCount = Math.max(requiredCount, gate.requiredCount);
+	for (const gate of getQuestCompletionGates(quest.otherRequirements)) {
+		if (Number.isFinite(gate.requiredCount)) requiredCount = Math.max(requiredCount, gate.requiredCount);
 	}
 
 	return requiredCount;

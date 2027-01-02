@@ -95,3 +95,17 @@ test("a drawer only covers its requested root until the workspace refreshes the 
 	assert.equal(cachedRows(newer, "12", "d"), null);
 	assert.equal("objectiveSearchText" in index[0], false);
 });
+
+test("pool members are available for drawer progress without their prerequisite chains or unrelated tier peers", () => {
+	const root = row("root");
+	const variableId = "6a4e4ab3ecd1145894d00990";
+	root.otherRequirements = [
+		{ type: "globalVariable", variableId, value: 1 },
+		{ type: "questPool", variableId, quests: ["eligible"], value: 1 },
+	];
+	const scope = selectQuestProgress([root, row("eligible", ["parent"]), row("parent"), row("other")], "root");
+	assert.deepEqual(
+		scope?.map((q) => q.id),
+		["root", "eligible"],
+	);
+});

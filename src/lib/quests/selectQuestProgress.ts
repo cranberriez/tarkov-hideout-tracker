@@ -7,11 +7,7 @@ import {
 	statusIncludesActive,
 	statusRequiresCompletion,
 } from "./quest-failures";
-import {
-	getTraderTierCompletionGate,
-	questCompletionTierKey,
-	traderTierCountKey,
-} from "./quest-trader-completion-gates";
+import { getQuestCompletionGates, questCompletionTierKey, traderTierCountKey } from "./quest-trader-completion-gates";
 
 /** Public metadata only. Neither completed IDs nor the player's faction leave the browser. */
 export function selectQuestProgress(rows: QuestProgressRow[], id: string): QuestProgressRow[] | null {
@@ -58,9 +54,10 @@ export function selectQuestProgress(rows: QuestProgressRow[], id: string): Quest
 		const q = byId.get(current);
 		if (!q) continue;
 		included.add(current);
-		for (const requirement of q.otherRequirements) {
-			const gate = getTraderTierCompletionGate(requirement);
-			if (gate) requiredTiers.add(traderTierCountKey(gate));
+		for (const gate of getQuestCompletionGates(q.otherRequirements)) {
+			if (gate.questIds) {
+				for (const member of gate.questIds) included.add(member);
+			} else requiredTiers.add(traderTierCountKey(gate));
 		}
 		for (const edge of edges(q)) if (statusIncludesActive(edge.status)) active.add(edge.task.id);
 	}

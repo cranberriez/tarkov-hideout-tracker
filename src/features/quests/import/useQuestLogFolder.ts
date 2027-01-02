@@ -15,7 +15,10 @@ export function useQuestLogFolder(input: {
 	const [error, setError] = useState<string | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
 	const operation = useRef(0);
-	const supported = typeof window !== "undefined" && "showDirectoryPicker" in window && "indexedDB" in window;
+	const supported =
+		typeof window !== "undefined" &&
+		typeof (window as Window & { showDirectoryPicker?: unknown }).showDirectoryPicker === "function" &&
+		"indexedDB" in window;
 
 	useEffect(() => {
 		const id = ++operation.current;
@@ -41,12 +44,17 @@ export function useQuestLogFolder(input: {
 	}, [notice]);
 
 	async function changeRemember(enabled: boolean) {
+		if (busy) return;
+		++operation.current;
 		if (!enabled && folder) {
+			setBusy(true);
 			try {
 				await savedLogFolder(null);
 			} catch {
 				setError("Could not forget the folder. Check browser storage settings.");
 				return;
+			} finally {
+				setBusy(false);
 			}
 			setFolder(undefined);
 		}

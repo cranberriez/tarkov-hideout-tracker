@@ -353,3 +353,17 @@ test("prerequisite upcoming range counts the incomplete quest chain", () => {
 	assert.equal(prerequisiteReason?.requiredValue, 2);
 	assert.equal(questMatchesLockedFilters(status, DEFAULT_QUEST_WORKSPACE_LOCKED_FILTERS, new Map()), false);
 });
+
+test("quest pool lock reasons use listed progress even without a mapped counter", () => {
+	const root = makeSeriesQuest("root", "Target", "therapist");
+	root.otherRequirements = [{ type: "questPool", quests: ["a", "b"], value: 2 }];
+	const quests = new Map(
+		[root, makeSeriesQuest("a", "One", "therapist"), makeSeriesQuest("b", "Two", "therapist")].map((q) => [q.id, q]),
+	);
+	const profile = makeProfile(0);
+	profile.completedQuests.a = true;
+	const reason = getQuestWorkspaceStatus(root, profile, quests).reasons[0];
+	assert.deepEqual([reason.kind, reason.currentValue, reason.requiredValue], ["task-count", 1, 2]);
+	profile.completedQuests.b = true;
+	assert.equal(getQuestWorkspaceStatus(root, profile, quests).status, "active");
+});

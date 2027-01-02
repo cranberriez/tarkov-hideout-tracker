@@ -121,7 +121,11 @@ Selected detail queries use the server route's mode until profile hydration, the
 switch to the active profile's mode without reusing a different mode's fallback.
 Workspace status and item-demand derivations build trader-tier completion counts
 once per quest set/profile snapshot and reuse them for gates and active prerequisites.
-These counts are transient and never shared across profiles or modes.
+These counts are transient and never shared across profiles or modes. An explicit
+[quest pool](../src/lib/quests/quest-trader-completion-gates.ts) replaces the matching
+global counter. Count each listed, resolved quest once and exclude manual credit.
+[Drawer progress](../src/lib/quests/selectQuestProgress.ts) and [item relations](../src/server/queries/getItemRelationsData.ts)
+include those members for lookup without turning them into prerequisite edges.
 Standard items link
 open the [item-detail dialog](items.md#item-details); quest-only pickups are
 informational. Persistent filter additions must follow [user-state](user-state.md).
@@ -142,7 +146,7 @@ The parser pairs application session markers with push notifications by director
 session filename prefix and timestamp. Seasonal imports require a timestamp in
 the selected season. Unknown completions stay out of the quest graph. The
 [trader counters](../src/lib/quests/quest-trader-completion-gates.ts) accept
-manual credit by global variable ID because logs do not identify a loyalty tier.
+manual credit only for legacy global variables because logs do not identify a loyalty tier.
 
 The dialog is three steps for the active profile only: choose the logs folder,
 review the quests that would change against stored progress, then a result (or a

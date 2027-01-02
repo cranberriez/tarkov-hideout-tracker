@@ -24,7 +24,8 @@ import { FilterGroupTitle, FilterOptionRow, FilterSwitchRow } from "@/components
 import { useUserStore } from "@/lib/stores/useUserStore";
 import { GAME_MODE_CONFIG } from "@/lib/game-mode";
 import { hasLoyaltyControl, orderTraders, TraderLoyaltyControl } from "@/components/entities/trader-loyalty";
-import { getQuestMapGroupsForQuest } from "../quest-map-groups";
+import { QuestMapAccess } from "./QuestMapAccess";
+import { orderQuestMaps, getQuestMapGroupsForQuest } from "../quest-map-groups";
 import { useQuestWorkspace, type QuestFilterSection } from "./QuestWorkspaceContext";
 import { QuestMobileMenuSpacer } from "./QuestMobileMenu";
 import { getQuestObjectiveCategories, OBJECTIVE_CATEGORY_LABELS, STATUS_OPTIONS } from "./quest-workspace-utils";
@@ -375,6 +376,7 @@ export function QuestFilterSelectionPane({ section }: { section: Exclude<QuestFi
 		quests,
 		traders,
 		maps,
+		mapAccess,
 		objectiveCategories,
 		selectedTraderIds,
 		filterByTraderRequirements,
@@ -413,6 +415,7 @@ export function QuestFilterSelectionPane({ section }: { section: Exclude<QuestFi
 		sort: "Sort quests",
 	};
 	const orderedTraders = orderTraders(traders);
+	const orderedMaps = orderQuestMaps(maps);
 
 	return (
 		<div className="min-h-0 flex-1 overflow-y-auto bg-[var(--background)]">
@@ -420,6 +423,7 @@ export function QuestFilterSelectionPane({ section }: { section: Exclude<QuestFi
 				<span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-subtle-foreground">
 					{titles[section]}
 				</span>
+				{section === "maps" && <QuestMapAccess maps={orderedMaps} access={mapAccess} />}
 				<button
 					type="button"
 					onClick={() => setOpenFilter(null)}
@@ -451,18 +455,20 @@ export function QuestFilterSelectionPane({ section }: { section: Exclude<QuestFi
 				{section === "maps" && (
 					<>
 						<AnyRow active={selectedMapKeys.size === 0} onClick={clearMaps} count={quests.length} />
-						{maps.map((map) => (
-							<FilterOptionRow
-								key={map.key}
-								selected={selectedMapKeys.has(map.key)}
-								onClick={() => toggleMap(map.key)}
-								label={map.name}
-								count={
-									quests.filter((quest) => getQuestMapGroupsForQuest(quest).some((group) => group.key === map.key))
-										.length
-								}
-							/>
-						))}
+						{orderedMaps
+							.filter((map) => !mapAccess.blocked.has(map.key) || selectedMapKeys.has(map.key))
+							.map((map) => (
+								<FilterOptionRow
+									key={map.key}
+									selected={selectedMapKeys.has(map.key)}
+									onClick={() => toggleMap(map.key)}
+									label={map.name}
+									count={
+										quests.filter((quest) => getQuestMapGroupsForQuest(quest).some((group) => group.key === map.key))
+											.length
+									}
+								/>
+							))}
 					</>
 				)}
 				{section === "status" && (

@@ -8,6 +8,7 @@ import type {
 	QuestRewardLink,
 } from "@/lib/quests/quest-item-index";
 import { useState } from "react";
+import { QuestCompletionList } from "@/features/quests/QuestCompletionList";
 import { StandaloneQuestDrawer } from "@/features/quests/GlobalQuestDrawer";
 import { useQuestDetails } from "@/features/quests/useQuestDetails";
 import type { QuestUnlock } from "./quest-unlocks";
@@ -321,16 +322,17 @@ function QuestMetadata({
 			<span>{quest.traderName}</span>
 			{!unlocks.length && hasDisplayQuestLevel(quest.minPlayerLevel) && <span>LVL {quest.minPlayerLevel}</span>}
 			{ready &&
-				unlocks.map(({ label, met, detail }, index) => (
-					<span
-						key={index}
-						title={detail}
-						className={`inline-flex max-w-full items-center gap-1 wrap-anywhere ${met ? "text-success" : "text-warning"}`}
-					>
-						{met ? <CheckCircle size={12} className="shrink-0" /> : <Circle size={11} className="shrink-0" />}
-						<span className="sr-only">{met ? "Met: " : "Needed: "}</span>
-						{label}
-					</span>
+				unlocks.map(({ label, met, detail, members }, index) => (
+					<QuestCompletionList key={index} members={members ?? []}>
+						<span
+							title={detail}
+							className={`inline-flex max-w-full items-center gap-1 wrap-anywhere ${met ? "text-success" : "text-warning"}`}
+						>
+							{met ? <CheckCircle size={12} className="shrink-0" /> : <Circle size={11} className="shrink-0" />}
+							<span className="sr-only">{met ? "Met: " : "Needed: "}</span>
+							{label}
+						</span>
+					</QuestCompletionList>
 				))}
 		</div>
 	);

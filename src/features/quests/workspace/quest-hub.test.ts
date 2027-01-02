@@ -51,6 +51,14 @@ test("raid maps deduplicate variants and retain multi-map quests and maps withou
 		],
 	);
 	assert.ok(maps.some((g) => g.key === "woods"));
+	assert.deepEqual(
+		maps.slice(0, 3).map((g) => g.key),
+		["ground-zero", "streets-of-tarkov", "interchange"],
+	);
+	assert.deepEqual(
+		maps.slice(-4).map((g) => g.key),
+		["the-lab", "icebreaker", "the-labyrinth", "end-of-the-line"],
+	);
 });
 
 test("map lines include access quests and exclude unrelated all-map objectives", () => {

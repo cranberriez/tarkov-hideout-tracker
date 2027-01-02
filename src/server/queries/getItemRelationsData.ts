@@ -4,7 +4,7 @@ import { orderQuestsByPrerequisites } from "../../lib/quests/quest-ordering";
 import { prepareQuestDataForMode } from "../../lib/quests/quest-preparation";
 import { excludeRemovedQuests } from "../../lib/quests/removed-quests";
 import {
-	getTraderTierCompletionGate,
+	getQuestCompletionGates,
 	questCompletionTierKey,
 	traderTierCountKey,
 } from "../../lib/quests/quest-trader-completion-gates";
@@ -45,6 +45,7 @@ function getHideoutRequirements(
 function getAvailabilityClosure(quests: readonly FullQuest[], referencedQuestIds: readonly string[]): FullQuest[] {
 	const questsById = new Map(quests.map((quest) => [quest.id, quest]));
 	const includedIds = new Set<string>();
+	const poolMembers = new Set<string>();
 	const requiredTiers = new Set<string>();
 
 	function includeWithPrerequisites(questId: string) {
@@ -52,9 +53,10 @@ function getAvailabilityClosure(quests: readonly FullQuest[], referencedQuestIds
 		const quest = questsById.get(questId);
 		if (!quest) return;
 		includedIds.add(questId);
-		for (const requirement of quest.otherRequirements ?? []) {
-			const gate = getTraderTierCompletionGate(requirement);
-			if (gate) requiredTiers.add(traderTierCountKey(gate));
+		for (const gate of getQuestCompletionGates(quest.otherRequirements ?? [])) {
+			if (gate.questIds) {
+				for (const member of gate.questIds) poolMembers.add(member);
+			} else requiredTiers.add(traderTierCountKey(gate));
 		}
 		for (const requirement of quest.taskRequirements) {
 			includeWithPrerequisites(requirement.task.id);
@@ -65,7 +67,9 @@ function getAvailabilityClosure(quests: readonly FullQuest[], referencedQuestIds
 	// Tier gates count completions outside the direct prerequisite chain.
 	return quests.filter(
 		(quest) =>
-			includedIds.has(quest.id) || (requiredTiers.size > 0 && requiredTiers.has(questCompletionTierKey(quest))),
+			includedIds.has(quest.id) ||
+			poolMembers.has(quest.id) ||
+			(requiredTiers.size > 0 && requiredTiers.has(questCompletionTierKey(quest))),
 	);
 }
 

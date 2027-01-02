@@ -15,10 +15,9 @@ import {
 import { questTraderRequirementMatchesProfile } from "./quest-trader-gates";
 import { factionAlternatives, withFactionPrerequisite } from "./quest-faction-prerequisites";
 import {
-	compareTraderTierCompletionCount,
+	questCompletionProgress,
 	buildCompletedTraderTierQuestCounts,
-	getCompletedTraderTierQuestCount,
-	getTraderTierCompletionGate,
+	getQuestCompletionGates,
 	type CompletedTraderTierQuestCounts,
 } from "./quest-trader-completion-gates";
 
@@ -117,18 +116,6 @@ function traderRequirementsSatisfied(quest: QuestAvailabilityQuest, profile: Que
 	);
 }
 
-function traderTierCompletionRequirementsSatisfied(
-	quest: QuestAvailabilityQuest,
-	completedCounts: CompletedTraderTierQuestCounts,
-) {
-	return (quest.otherRequirements ?? []).every((requirement) => {
-		const gate = getTraderTierCompletionGate(requirement);
-		if (!gate) return true;
-		const completedCount = getCompletedTraderTierQuestCount(completedCounts, gate);
-		return compareTraderTierCompletionCount(completedCount, gate);
-	});
-}
-
 function requirementAllowsActiveStatus(requirement: QuestPrerequisite) {
 	return requirement.status.some((status) => status.trim().toLowerCase() === "active");
 }
@@ -182,7 +169,9 @@ export function isQuestAvailableForProfile(
 	if ((quest.requiredPrestige?.prestigeLevel ?? 0) > profile.prestigeLevel) return false;
 
 	if (!traderRequirementsSatisfied(quest, profile)) return false;
-	if (!traderTierCompletionRequirementsSatisfied(quest, completedCounts)) return false;
+	for (const gate of getQuestCompletionGates(quest.otherRequirements ?? [])) {
+		if (!questCompletionProgress(gate, completedCounts, profile.completedQuests, questsById).met) return false;
+	}
 	if (visiting.has(quest.id)) return false;
 
 	visiting.add(quest.id);

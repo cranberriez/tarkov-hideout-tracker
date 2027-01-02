@@ -208,12 +208,13 @@ export function useQuestLogImportController(input: {
 		},
 		refresh: async (files, stillActive) => {
 			const scan = await scanFiles(files);
-			if (!scan.result || !stillActive()) return null;
+			if (!stillActive()) return null;
+			if (!scan.result) return `No new ${label} logs to import.`;
 			const current = useUserStore.getState();
 			if (current.gameMode !== input.gameMode || (input.gameMode === "KORD" && current.selectedSeasonId !== seasonId))
 				return null;
 			const rows = newLogCompletions(getModeRows(scan.buckets, input.gameMode), current);
-			if (!rows.length) return null;
+			if (!rows.length) return `No new ${label} quest completions found.`;
 			current.applyQuestCompletionChange({ complete: rows.map((row) => row.questId) });
 			commitFingerprints(scan.newFingerprints, input.gameMode);
 			return rows.length === 1

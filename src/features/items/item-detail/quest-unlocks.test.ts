@@ -44,6 +44,25 @@ test("item quest rows distinguish loyalty, level, tier progress and a named prer
 	assert.deepEqual(lookup("missing"), []);
 });
 
+test("item rows count distinct pool members and ignore matching tier credits", () => {
+	const root = {
+		...next,
+		otherRequirements: [
+			...next.otherRequirements,
+			{ type: "questPool", variableId: counter, quests: ["previous", "other", "previous"], value: 2 },
+		],
+	};
+	const other = { ...previous, id: "other", name: "Still needed" };
+	const rows = createQuestUnlockLookup([previous, other, root], profile)("next").filter((row) => row.members);
+	assert.equal(rows.length, 1);
+	assert.equal(rows[0].label, "1/2 LL3 quests done");
+	assert.equal(rows[0].met, false);
+	assert.deepEqual(rows[0].members?.map(({ name, done }) => [name, done]), [
+		["Earlier quest", true],
+		["Still needed", false],
+	]);
+});
+
 test("active prerequisites follow availability and missing quests cannot supply an active state", () => {
 	const active = {
 		...next,

@@ -76,12 +76,9 @@ export function getQuestTraderTabLoyaltyLevel(quest: TraderTierQuest): QuestTrad
 
 	const baseTier = getQuestIssuingTraderLoyaltyLevel(quest);
 	const issuingTrader = normalizeTraderName(quest.trader.normalizedName || quest.trader.name);
-	const completionGateTiers = (quest.otherRequirements ?? [])
-		.map(getTraderTierCompletionGate)
-		.filter(
-			(gate): gate is TraderTierCompletionGate => gate !== null && normalizeTraderName(gate.trader) === issuingTrader,
-		)
-		.map((gate) => gate.tier);
+	const completionGateTiers = getQuestCompletionGates(quest.otherRequirements ?? []).flatMap((gate) =>
+		gate.trader && gate.tier && normalizeTraderName(gate.trader) === issuingTrader ? [gate.tier] : [],
+	);
 
 	return Math.max(baseTier, ...completionGateTiers) as QuestTraderLoyaltyLevel;
 }
@@ -109,6 +106,92 @@ export function getTraderTierCompletionGate(requirement: QuestOtherRequirement):
 	};
 }
 
+export type QuestCompletionGate =
+	| (TraderTierCompletionGate & { questIds?: undefined })
+	| {
+			variableId: string;
+			trader?: string;
+			tier?: TraderTier;
+			requiredCount: number;
+			compareMethod: string;
+			questIds: string[];
+	  };
+
+export function isQuestPool(requirement: QuestOtherRequirement) {
+	return (requirement.requirementType || requirement.type).trim().toLowerCase() === "questpool";
+}
+
+/** Pool membership is authoritative, even for an unmapped variable or a cross-tier quest. */
+export function getQuestCompletionGates(requirements: readonly QuestOtherRequirement[]): QuestCompletionGate[] {
+	if (!requirements.length) return [];
+	const pools: QuestCompletionGate[] = [];
+	const legacy: TraderTierCompletionGate[] = [];
+	for (const requirement of requirements) {
+		if (!isQuestPool(requirement)) {
+			const gate = getTraderTierCompletionGate(requirement);
+			if (gate) legacy.push(gate);
+			continue;
+		}
+		const ids = Array.isArray(requirement.quests) ? requirement.quests : [];
+		const questIds = [
+			...new Set(
+				ids.flatMap((entry) => {
+					const id = typeof entry === "string" ? entry : entry?.id;
+					return typeof id === "string" && id.trim() ? [id.trim()] : [];
+				}),
+			),
+		];
+		const variableId = getRequirementVariableId(requirement) || "pool-" + questIds.join(",");
+		const requiredCount =
+			typeof requirement.value === "number" || (typeof requirement.value === "string" && requirement.value.trim())
+				? Number(requirement.value)
+				: NaN;
+		pools.push({
+			...TRADER_TIER_COMPLETION_COUNTERS[variableId],
+			variableId,
+			questIds,
+			compareMethod: requirement.compareMethod?.trim() || ">=",
+			requiredCount: Number.isSafeInteger(requiredCount) && requiredCount >= 0 ? requiredCount : NaN,
+		});
+	}
+	return [...pools, ...legacy.filter((gate) => !pools.some((pool) => pool.variableId === gate.variableId))];
+}
+
+export function questCompletionProgress(
+	gate: QuestCompletionGate,
+	counts: CompletedTraderTierQuestCounts,
+	completed: Readonly<Record<string, boolean>>,
+	quests: ReadonlyMap<string, { id: string; removed?: boolean }>,
+) {
+	const count = gate.questIds
+		? gate.questIds.filter((id) => completed[id] && quests.has(id) && !quests.get(id)?.removed).length
+		: getCompletedTraderTierQuestCount(counts, gate);
+	const valid = !gate.questIds || (gate.questIds.length > 0 && Number.isFinite(gate.requiredCount));
+	const met = valid && compareTraderTierCompletionCount(count, gate);
+	const progress = !valid
+		? "Unavailable"
+		: gate.compareMethod === ">="
+			? count + "/" + gate.requiredCount
+			: [count, gate.compareMethod, gate.requiredCount].join(" ");
+	return { count, met, progress, valid };
+}
+
+export function completionMembers<T extends { id: string; name?: string; removed?: boolean }>(
+	ids: readonly string[],
+	quests: ReadonlyMap<string, T>,
+	completed: Readonly<Record<string, boolean>>,
+) {
+	return ids.map((id) => {
+		const quest = quests.get(id);
+		const available = !!quest && !quest.removed;
+		return {
+			id,
+			name: available && quest.name ? quest.name : "Unavailable quest · " + id,
+			done: available && !!completed[id],
+		};
+	});
+}
+
 export function compareTraderTierCompletionCount(
 	completedCount: number,
 	gate: Pick<TraderTierCompletionGate, "compareMethod" | "requiredCount">,
@@ -132,24 +215,22 @@ export function compareTraderTierCompletionCount(
 	}
 }
 
+export function eligibleTraderTierQuests<T extends TraderTierQuest>(
+	quests: Iterable<T>,
+	gate: TraderTierCompletionCounter,
+) {
+	const key = traderTierCountKey(gate);
+	return Array.from(quests).filter(
+		(quest) => !quest.removed && !isEssentialQuest(quest.id) && questCompletionTierKey(quest) === key,
+	);
+}
+
 export function countCompletedTraderTierQuests(
 	quests: Iterable<TraderTierQuest>,
 	completedQuests: Readonly<Record<string, boolean>>,
 	gate: Pick<TraderTierCompletionGate, "trader" | "tier">,
 ) {
-	const expectedTrader = normalizeTraderName(gate.trader);
-	let count = 0;
-
-	for (const quest of quests) {
-		if (quest.removed) continue;
-		if (!completedQuests[quest.id]) continue;
-		if (isEssentialQuest(quest.id)) continue;
-		const actualTrader = normalizeTraderName(quest.trader.normalizedName || quest.trader.name);
-		if (actualTrader !== expectedTrader) continue;
-		if (getQuestTraderTabLoyaltyLevel(quest) === gate.tier) count += 1;
-	}
-
-	return count;
+	return eligibleTraderTierQuests(quests, gate).filter((q) => completedQuests[q.id]).length;
 }
 
 export type CompletedTraderTierQuestCounts = ReadonlyMap<string, number>;

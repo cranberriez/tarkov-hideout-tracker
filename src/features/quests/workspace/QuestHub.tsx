@@ -61,7 +61,7 @@ export function QuestHub({ view }: { view: "maps" | "lines" | "events" }) {
 		return (
 			<RaidMaps
 				key={[mode, season].join(":")}
-				scope={[mode, season].join(":")}
+
 				groups={groups}
 				activeOnly={activeOnly}
 				query={query}

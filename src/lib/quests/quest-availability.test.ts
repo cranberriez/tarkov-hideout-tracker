@@ -370,3 +370,24 @@ test("Big Game and Crooked Cop require the faction's active Huntsman path, even 
 		}
 	}
 });
+
+test("explicit pools count unique listed completions only, including cross-trader members", () => {
+	const variableId = "6a4e4ab3ecd1145894d00990";
+	const pool = { type: "questPool", variableId, quests: ["a", "a", "b", "missing"], value: 2, compareMethod: ">=" };
+	const root = makeQuest({ id: "root", otherRequirements: [{ type: "globalVariable", variableId, value: 99 }, pool] });
+	const quests = buildQuestAvailabilityMap([root, makeQuest({ id: "a" }), makeQuest({ id: "b" })]);
+	const profile = {
+		...makeProfile({ completedQuests: { a: true, missing: true, other: true } }),
+		extraTaskCounts: { [variableId]: 100 },
+	};
+	assert.equal(isQuestAvailableForProfile(root, profile, quests), false);
+	profile.completedQuests.b = true;
+	assert.equal(isQuestAvailableForProfile(root, profile, quests), true);
+	for (const invalid of [
+		{ ...pool, quests: [] },
+		{ ...pool, value: null },
+		{ ...pool, value: "bad" },
+	]) {
+		assert.equal(isQuestAvailableForProfile({ ...root, otherRequirements: [invalid] }, profile, quests), false);
+	}
+});

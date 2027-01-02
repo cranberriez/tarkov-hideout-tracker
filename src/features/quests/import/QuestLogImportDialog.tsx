@@ -141,26 +141,30 @@ export function QuestLogImportDialog({ open, onOpenChange, quests }: QuestLogImp
 					</Button>
 				)}
 			</Tooltip>
-			{folder.folder && (
-				<Tooltip placement="bottom" content={folder.error ?? `Refresh ${label} completions from ${folder.folder.name}`}>
-					{(props) => (
-						<Button
-							{...props}
-							variant="ghost"
-							iconOnly
-							aria-label="Refresh quest logs"
-							disabled={folder.busy || open}
-							onClick={() => (folder.error ? onOpenChange(true) : void folder.refresh())}
-						>
-							<RefreshCw
-								size={15}
-								className={cn(folder.busy && "motion-safe:animate-spin", folder.error && "text-warning")}
-							/>
-						</Button>
-					)}
-				</Tooltip>
-			)}
-			{folder.notice && (
+			<Tooltip
+				placement="bottom"
+				content={
+					folder.error ??
+					(folder.folder ? `Refresh ${label} completions from ${folder.folder.name}` : "Set up quest log refresh")
+				}
+			>
+				{(props) => (
+					<Button
+						{...props}
+						variant="ghost"
+						iconOnly
+						aria-label="Refresh quest logs"
+						disabled={folder.busy || open}
+						onClick={() => (!folder.folder || folder.error ? onOpenChange(true) : void folder.refresh())}
+					>
+						<RefreshCw
+							size={15}
+							className={cn(folder.busy && "motion-safe:animate-spin", folder.error && "text-warning")}
+						/>
+					</Button>
+				)}
+			</Tooltip>
+			{folder.notice && !open && (
 				<div
 					role="status"
 					className="fixed right-5 bottom-5 z-50 max-w-sm rounded-md border border-brand/30 bg-surface-raised px-4 py-3 text-xs font-medium text-foreground shadow-xl"
@@ -191,28 +195,39 @@ export function QuestLogImportDialog({ open, onOpenChange, quests }: QuestLogImp
 						<div className="flex-1 overflow-y-auto px-6 py-5">
 							{isSelect && (
 								<div className="flex flex-col items-center gap-3 text-center">
-									{folder.folder && (
-										<button
-											className={primaryButton}
-											type="button"
-											disabled={folder.busy || isParsing}
-											onClick={() => void folder.review()}
-										>
-											<FolderOpen size={15} />
-											Review all logs · {folder.folder.name}
-										</button>
+									{folder.notice && (
+										<p role="status" className="text-sm text-brand">
+											{folder.notice}
+										</p>
 									)}
-									<LogDropzone
-										busy={isParsing || folder.busy}
-										onChoose={commands.chooseFolder}
-										onDrop={commands.dropFolder}
-									/>
-									{folder.supported && (
+									{folder.folder && (
+										<div className="flex flex-wrap justify-center gap-2">
+											<button
+												className={secondaryButton}
+												type="button"
+												disabled={folder.busy || isParsing}
+												onClick={() => void folder.review()}
+											>
+												<FolderOpen size={15} />
+												Review all logs · {folder.folder.name}
+											</button>
+											<button
+												type="button"
+												className={primaryButton}
+												disabled={folder.busy || isParsing}
+												onClick={() => void folder.refresh()}
+											>
+												<RefreshCw size={15} className={cn(folder.busy && "motion-safe:animate-spin")} /> Refresh{" "}
+												{label} completions
+											</button>
+										</div>
+									)}
+									{folder.supported ? (
 										<div className="w-full text-left text-xs text-muted-foreground">
-											<label className="flex items-center gap-2 text-sm text-foreground">
+											<label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm text-foreground">
 												<input
 													type="checkbox"
-													className="size-4 accent-brand"
+													className="size-5 cursor-pointer accent-brand"
 													checked={folder.remember}
 													disabled={folder.busy || isParsing}
 													onChange={(event) => void folder.changeRemember(event.target.checked)}
@@ -220,12 +235,22 @@ export function QuestLogImportDialog({ open, onOpenChange, quests }: QuestLogImp
 												Remember folder for one-click refresh
 											</label>
 											<p className="mt-1 pl-6">
-												Use Choose folder to save access on this device. If prompted, choose “Allow on every visit” to
-												skip future prompts. Refresh imports confirmed completions for the active profile without adding
-												prerequisites.
+												Use Choose folder to save access on this device. Dragging files only imports them. If prompted,
+												choose “Allow on every visit” to skip future prompts. Refresh imports confirmed completions for
+												the active profile without adding prerequisites.
 											</p>
 										</div>
+									) : (
+										<p className="text-left text-xs text-muted-foreground">
+											This browser cannot remember folders here. Use Chrome or Edge on HTTPS or localhost for one-click
+											refresh, or choose your Logs folder each time.
+										</p>
 									)}
+									<LogDropzone
+										busy={isParsing || folder.busy}
+										onChoose={commands.chooseFolder}
+										onDrop={commands.dropFolder}
+									/>
 									{folder.error && <Notice tone="warning" icon={<TriangleAlert size={14} />} message={folder.error} />}
 									{error && <Notice tone="danger" icon={<AlertCircle size={14} />} message={error} />}
 									{cacheNotice && (

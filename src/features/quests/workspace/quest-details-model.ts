@@ -1,6 +1,7 @@
 import {
 	getTraderTierCompletionGate,
-	type TraderTierCompletionGate,
+	getQuestCompletionGates,
+	isQuestPool,
 } from "../../../lib/quests/quest-trader-completion-gates";
 import { isEssentialQuest } from "../../../lib/quests/quest-series";
 import { formatQuestUnlockTiming } from "../../../lib/quests/quest-relations";
@@ -37,11 +38,9 @@ export function buildQuestDetailsModel({
 	multipleChoiceQuestIds,
 }: BuildQuestDetailsModelOptions) {
 	const essential = isEssentialQuest(quest.id);
-	const traderTierCompletionGates = quest.otherRequirements
-		.map(getTraderTierCompletionGate)
-		.filter((gate): gate is TraderTierCompletionGate => gate !== null);
+	const traderTierCompletionGates = getQuestCompletionGates(quest.otherRequirements);
 	const unknownOtherRequirements = quest.otherRequirements.filter(
-		(requirement) => !getTraderTierCompletionGate(requirement),
+		(requirement) => !isQuestPool(requirement) && !getTraderTierCompletionGate(requirement),
 	);
 	const leadsTo = leadsToQuestIds.flatMap((id) => {
 		const nextQuest = questsById.get(id);

@@ -1,5 +1,6 @@
 "use client";
 
+import { QuestCompletionList } from "../../QuestCompletionList";
 import { useUserStore } from "@/lib/stores/useUserStore";
 import { factionAlternatives } from "@/lib/quests/quest-faction-prerequisites";
 import { entityLinkClassName } from "@/components/entities/entity-preview";
@@ -8,9 +9,10 @@ import { SectionLabel } from "@/components/ui/detail-section";
 import { RequirementRow } from "@/components/ui/requirement";
 import { formatQuestTraderGate, getQuestTraderGateType } from "@/lib/quests/quest-trader-gates";
 import {
-	compareTraderTierCompletionCount,
-	countCompletedTraderTierQuests,
-	formatTraderTierCompletionGate,
+	buildCompletedTraderTierQuestCounts,
+	completionMembers,
+	eligibleTraderTierQuests,
+	questCompletionProgress,
 } from "@/lib/quests/quest-trader-completion-gates";
 import { formatTaskRequirementStatus } from "@/lib/quests/quest-relations";
 import type { FullQuest, QuestWorkspaceQuest } from "@/types/quests";
@@ -59,6 +61,9 @@ export function QuestRequirements({
 	questsById: ReadonlyMap<string, QuestWorkspaceQuest>;
 }) {
 	const extraTaskCounts = useUserStore((state) => state.extraTaskCounts);
+	const counts = traderTierCompletionGates.some((gate) => !gate.questIds)
+		? buildCompletedTraderTierQuestCounts(quests, completedQuests, extraTaskCounts)
+		: new Map<string, number>();
 	const untar = useUserStore((state) => state.gameMode === "KORD" && state.selectedSeasonId === "season-2");
 	return (
 		<section className="min-w-[16rem] flex-[1_1_18rem]">
@@ -103,24 +108,28 @@ export function QuestRequirements({
 						</RequirementRow>
 					);
 				})}
-				{traderTierCompletionGates.map((gate) => {
+				{traderTierCompletionGates.map((gate, index) => {
+					const key = gate.variableId + "-" + index;
+					const label = gate.tier ? gate.trader + " LL" + gate.tier + " quests" : "Eligible quests";
 					if (!hasIndex)
 						return (
-							<RequirementRow key={gate.variableId} satisfied={null} label="Tasks completed">
-								{formatTraderTierCompletionGate(gate)}
+							<RequirementRow key={key} satisfied={null} label={label}>
+								{Number.isFinite(gate.requiredCount)
+									? gate.compareMethod + " " + gate.requiredCount
+									: "Pool unavailable"}
 							</RequirementRow>
 						);
-					const completedCount =
-						(extraTaskCounts?.[gate.variableId] ?? 0) + countCompletedTraderTierQuests(quests, completedQuests, gate);
+					const { progress, met, valid } = questCompletionProgress(gate, counts, completedQuests, questsById);
+					const ids = gate.questIds ?? eligibleTraderTierQuests(quests, gate).map((q) => q.id);
+					const members = completionMembers(ids, questsById, completedQuests);
 					return (
-						<RequirementRow
-							key={gate.variableId}
-							satisfied={compareTraderTierCompletionCount(completedCount, gate)}
-							label="Tasks completed"
-							title={formatTraderTierCompletionGate(gate)}
-						>
-							{completedCount}/{gate.requiredCount} {gate.trader} LL{gate.tier} tasks
-							{untar && (
+						<div key={key}>
+							<QuestCompletionList members={members}>
+								<RequirementRow satisfied={met} label={label}>
+									{valid ? progress + " completed" : "Pool unavailable"}
+								</RequirementRow>
+							</QuestCompletionList>
+							{untar && !gate.questIds && (
 								<label className="ml-2 text-xs text-muted-foreground">
 									Unlisted UNTAR tasks{" "}
 									<input
@@ -139,7 +148,7 @@ export function QuestRequirements({
 									/>
 								</label>
 							)}
-						</RequirementRow>
+						</div>
 					);
 				})}
 				{unknownOtherRequirements.map((requirement, index) => (

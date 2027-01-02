@@ -3,7 +3,7 @@ import type { SeasonId } from "@/lib/cfg/seasons";
 import type { QuestWorkspaceQuest } from "@/types/quests";
 import { MAP_EXPLORER_MAPS } from "../../../lib/cfg/map-explorer";
 import { getCombinedMapKey } from "../quest-map-match";
-import { getQuestMapGroupsForQuest, NO_QUEST_MAP_GROUP_KEY } from "../quest-map-groups";
+import { orderQuestMaps, getQuestMapGroupsForQuest, NO_QUEST_MAP_GROUP_KEY } from "../quest-map-groups";
 
 export interface HubGroup {
 	key: string;
@@ -116,5 +116,5 @@ export function buildQuestHub(
 			if (group.key !== "end-of-the-line") group.quests = orderQuestsByPrerequisites(group.quests);
 		}
 	}
-	return [...groups.values()];
+	return view === "maps" ? orderQuestMaps([...groups.values()]) : [...groups.values()];
 }

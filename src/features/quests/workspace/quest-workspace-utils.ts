@@ -8,10 +8,9 @@ import { getQuestMapGroupsForQuest } from "../quest-map-groups";
 import { getQuestTraderGateType, questTraderRequirementMatchesProfile } from "../../../lib/quests/quest-trader-gates";
 import { isQuestDisabledByCompletedFailedRequirement } from "../../../lib/quests/quest-failures";
 import {
-	compareTraderTierCompletionCount,
+	questCompletionProgress,
 	buildCompletedTraderTierQuestCounts,
-	getCompletedTraderTierQuestCount,
-	getTraderTierCompletionGate,
+	getQuestCompletionGates,
 	type CompletedTraderTierQuestCounts,
 } from "../../../lib/quests/quest-trader-completion-gates";
 import { QUEST_SERIES_MANIFEST } from "../../../lib/quests/quest-series";
@@ -293,16 +292,21 @@ export function getQuestWorkspaceStatus(
 				: {}),
 		});
 	}
-	for (const requirement of quest.otherRequirements) {
-		const gate = getTraderTierCompletionGate(requirement);
-		if (!gate) continue;
-		const completedCount = getCompletedTraderTierQuestCount(completedCounts, gate);
-		if (!compareTraderTierCompletionCount(completedCount, gate)) {
+	for (const gate of getQuestCompletionGates(quest.otherRequirements)) {
+		const {
+			count: completedCount,
+			met,
+			progress,
+			valid,
+		} = questCompletionProgress(gate, completedCounts, profile.completedQuests, questsById);
+		if (!met) {
 			reasons.push({
 				kind: "task-count",
-				label: `Complete ${gate.requiredCount} ${gate.trader} LL${gate.tier} ${gate.requiredCount === 1 ? "task" : "tasks"} (${completedCount}/${gate.requiredCount})`,
+				label: gate.questIds
+					? progress + " eligible quests completed"
+					: `Complete ${gate.requiredCount} ${gate.trader} LL${gate.tier} ${gate.requiredCount === 1 ? "task" : "tasks"} (${completedCount}/${gate.requiredCount})`,
 				currentValue: completedCount,
-				requiredValue: gate.requiredCount,
+				requiredValue: valid ? gate.requiredCount : undefined,
 				groupKey: gate.variableId,
 			});
 		}

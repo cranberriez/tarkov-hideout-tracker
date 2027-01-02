@@ -1,4 +1,6 @@
 import { Settings2 } from "lucide-react";
+import { MAP_EXPLORER_MAPS } from "@/lib/cfg/map-explorer";
+import { getQuestMapGroupKey, orderQuestMaps, NO_QUEST_MAP_GROUP_KEY } from "../quest-map-groups";
 import { useState } from "react";
 import {
 	DropdownMenu,
@@ -7,22 +9,27 @@ import {
 	DropdownMenuCheckboxItem,
 	DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
-import type { HubGroup } from "./quest-hub";
 
 export function useMapAccess(scope: string) {
 	const key = "tarkov-raid-access-v1:" + scope;
-	const [blocked, setBlocked] = useState<Set<string>>(() => {
+	function readBlocked(): Set<string> {
 		try {
 			const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
 			if (Array.isArray(saved)) return new Set(saved.filter((k) => typeof k === "string"));
 		} catch {}
 		return new Set();
-	});
+	}
+	const [state, setState] = useState(() => ({ key, blocked: readBlocked() }));
+	const { blocked } = state;
 	const [error, setError] = useState(false);
+	if (state.key !== key) {
+		setState({ key, blocked: readBlocked() });
+		setError(false);
+	}
 	function toggle(map: string) {
 		const next = new Set(blocked);
 		if (!next.delete(map)) next.add(map);
-		setBlocked(next);
+		setState({ key, blocked: next });
 		try {
 			localStorage.setItem(key, JSON.stringify([...next]));
 			setError(false);
@@ -33,8 +40,20 @@ export function useMapAccess(scope: string) {
 	return { blocked, toggle, error };
 }
 
-export function QuestMapAccess({ maps, access }: { maps: HubGroup[]; access: ReturnType<typeof useMapAccess> }) {
-	const count = maps.filter((m) => access.blocked.has(m.key)).length;
+export function QuestMapAccess({
+	maps,
+	access,
+}: {
+	maps: readonly { key: string; name: string }[];
+	access: ReturnType<typeof useMapAccess>;
+}) {
+	const choices = new Map<string, { key: string; name: string }>();
+	for (const map of [...maps, ...MAP_EXPLORER_MAPS]) {
+		const key = getQuestMapGroupKey(map.key);
+		if (key !== NO_QUEST_MAP_GROUP_KEY && !choices.has(key)) choices.set(key, { key, name: map.name });
+	}
+	const availableMaps = orderQuestMaps([...choices.values()]);
+	const count = availableMaps.filter((m) => access.blocked.has(m.key)).length;
 	return (
 		<div className="flex items-center gap-2 text-xs">
 			{access.error && (
@@ -48,7 +67,7 @@ export function QuestMapAccess({ maps, access }: { maps: HubGroup[]; access: Ret
 					className="flex items-center gap-1.5 rounded border border-highlight/10 px-2 py-1.5 text-muted-foreground hover:text-brand"
 				>
 					<Settings2 size={14} />
-					<span className="hidden sm:inline">Map access{count > 0 ? " · " + count + " hidden" : ""}</span>
+					<span className="whitespace-nowrap">Map access{count > 0 ? " · " + count + " hidden" : ""}</span>
 				</DropdownMenuTrigger>
 				<DropdownMenuContent
 					align="end"
@@ -56,9 +75,10 @@ export function QuestMapAccess({ maps, access }: { maps: HubGroup[]; access: Ret
 				>
 					<DropdownMenuLabel>Maps you can enter</DropdownMenuLabel>
 					<p className="px-2 pb-2 text-xs text-muted-foreground">
-						Include maps reachable by transit. Uncheck a map to hide it from this raid plan.
+						Include maps reachable by transit. Uncheck a map to hide it from raid plans and map choices. Selected
+						filters stay visible until cleared.
 					</p>
-					{maps.map((m) => (
+					{availableMaps.map((m) => (
 						<DropdownMenuCheckboxItem
 							key={m.key}
 							checked={!access.blocked.has(m.key)}

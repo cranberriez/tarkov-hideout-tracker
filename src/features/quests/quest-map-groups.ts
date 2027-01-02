@@ -153,3 +153,26 @@ export function buildQuestMapGroups(quests: QuestWorkspaceQuest[], includeNoMap 
 		return a.name.localeCompare(b.name);
 	});
 }
+
+const tourMaps = [
+	"ground-zero",
+	"streets-of-tarkov",
+	"interchange",
+	"customs",
+	"factory",
+	"woods",
+	"shoreline",
+	"reserve",
+	"lighthouse",
+	"terminal",
+];
+const lateMaps = ["the-lab", "icebreaker", "the-labyrinth", "end-of-the-line"];
+
+export function orderQuestMaps<T extends { key: string; name: string }>(maps: readonly T[]) {
+	function rank(key: string) {
+		const tour = tourMaps.indexOf(key);
+		if (tour >= 0) return tour;
+		return tourMaps.length + 1 + lateMaps.indexOf(key);
+	}
+	return [...maps].sort((a, b) => rank(a.key) - rank(b.key) || a.name.localeCompare(b.name));
+}
