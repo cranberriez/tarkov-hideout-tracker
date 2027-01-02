@@ -25,7 +25,7 @@ import { buildQuestDataIndex } from "../../../quests/quest-data-index";
 import { CATEGORY_TYPES } from "./quest-map-markers";
 import { QuestMapIcon, QuestMarkerGlyph } from "./QuestMarkerGlyph";
 
-export type QuestFocus = { questId: string; objectiveId?: string; objectiveType?: string } | null;
+export type QuestFocus = { anchor?: HTMLElement; questId: string; objectiveId?: string; objectiveType?: string } | null;
 
 export default function MapQuestDrawer({
 	killsOnly,
@@ -108,6 +108,7 @@ export default function MapQuestDrawer({
 	}, [shown]);
 
 	const rows = useRef(new Map<string, HTMLElement>());
+	const hoverRow = (focus: QuestFocus) => onHover(focus && { ...focus, anchor: rows.current.get(focus.questId) });
 	useEffect(() => {
 		if (highlighted) rows.current.get(highlighted)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 	}, [highlighted]);
@@ -244,7 +245,7 @@ export default function MapQuestDrawer({
 															if (el) rows.current.set(quest.id, el);
 															else rows.current.delete(quest.id);
 														}}
-														onMouseEnter={() => onHover({ questId: quest.id })}
+														onMouseEnter={() => hoverRow({ questId: quest.id })}
 														onMouseLeave={() => onHover(null)}
 													>
 														<QuestListItem
@@ -258,7 +259,7 @@ export default function MapQuestDrawer({
 															showTooltip={false}
 															actions={
 																<ObjectiveHints
-																	onHover={onHover}
+																	onHover={hoverRow}
 																	quest={quest}
 																	spots={spots}
 																	color={color}
@@ -414,7 +415,9 @@ function KillSummary({
 					<li
 						key={quest.id + ":" + objective.id}
 						className="flex items-center border-b border-highlight/10"
-						onMouseEnter={() => onHover({ questId: quest.id, objectiveId: objective.id })}
+						onMouseEnter={(event) =>
+							onHover({ anchor: event.currentTarget, questId: quest.id, objectiveId: objective.id })
+						}
 						onMouseLeave={() => onHover(null)}
 					>
 						<button className="kill-info" type="button" onClick={() => onSelect(quest.id)}>

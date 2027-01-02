@@ -537,14 +537,14 @@ export function MapExplorer({
 
 				{previewQuest ? (
 					<QuestPreview
-						key={previewQuest.id}
+						key={(questFocus ? "row:" : "marker:") + previewQuest.id}
 						quest={previewQuest}
 						mapKey={mapKey}
 						items={quests.items}
 						color={colors.get(previewQuest.id) ?? "var(--me-faint)"}
 						objectiveId={questFocus?.objectiveId ?? previewMarker?.quest?.objectiveId}
 						objectiveType={questFocus?.objectiveType}
-						fromList={!!questFocus}
+						anchor={questFocus?.anchor}
 						tags={previewMarker?.tags}
 						floorName={
 							previewMarker && calibration && floors.length

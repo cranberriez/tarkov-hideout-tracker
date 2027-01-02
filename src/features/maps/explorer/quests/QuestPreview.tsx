@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- remote task and trader artwork */
+import { autoUpdate, offset, shift, useFloating } from "@floating-ui/react-dom";
 import { useEffect, useState } from "react";
 import type { QuestWorkspaceQuest } from "@/types/quests";
 import type { ItemSummary } from "@/types/items";
@@ -17,7 +18,7 @@ export function QuestPreview({
 	objectiveType,
 	tags,
 	floorName,
-	fromList,
+	anchor,
 }: {
 	quest: QuestWorkspaceQuest;
 	mapKey: string;
@@ -27,9 +28,16 @@ export function QuestPreview({
 	objectiveType?: string;
 	tags?: readonly string[];
 	floorName?: string;
-	fromList: boolean;
+	anchor?: HTMLElement;
 }) {
+	const fromList = !!anchor;
 	const [ready, setReady] = useState(!fromList);
+	const { refs, floatingStyles, isPositioned } = useFloating({
+		elements: { reference: anchor ?? null },
+		placement: "right",
+		whileElementsMounted: autoUpdate,
+		middleware: [offset(20), shift({ padding: 12, crossAxis: true })],
+	});
 	useEffect(() => {
 		if (!fromList) return;
 		const timer = window.setTimeout(() => setReady(true), 170);
@@ -55,7 +63,15 @@ export function QuestPreview({
 	);
 	const type = objectives[0]?.type ?? objectiveType;
 	return (
-		<div className="marker-cards quest-preview">
+		<div
+			className="marker-cards quest-preview"
+			ref={anchor ? refs.setFloating : undefined}
+			style={
+				anchor
+					? { ...floatingStyles, right: "auto", bottom: "auto", visibility: isPositioned ? "visible" : "hidden" }
+					: undefined
+			}
+		>
 			<article className="marker-card">
 				{quest.taskImageLink && (
 					<img
