@@ -177,6 +177,7 @@ export const QuestListItem = memo(function QuestListItem({
 	mapOpen,
 	mapRowKey,
 	onToggleMap,
+	actions,
 }: {
 	questId: string;
 	selected: boolean;
@@ -190,6 +191,7 @@ export const QuestListItem = memo(function QuestListItem({
 	groupedLoyalty?: boolean;
 	mapOpen?: boolean;
 	mapRowKey?: string;
+	actions?: React.ReactNode;
 	onToggleMap?: (key: string | null) => void;
 }) {
 	const {
@@ -332,79 +334,81 @@ export const QuestListItem = memo(function QuestListItem({
 								: "flex @min-[750px]:col-start-3 @min-[750px]:row-start-1 @min-[750px]:row-end-4 @min-[750px]:items-center @min-[750px]:justify-end"
 						}
 					>
-						<div className="relative z-10 flex shrink-0 items-center gap-0.5">
-							<button
-								type="button"
-								title={hidden ? "Show quest" : "Hide quest"}
-								aria-label={hidden ? "Show quest" : "Hide quest"}
-								onClick={() => toggleIgnoredQuest(quest.id)}
-								className={cn(
-									"hidden h-7 w-7 items-center justify-center rounded text-subtle-foreground transition-colors hover:bg-special/8 hover:text-special lg:flex",
-									hidden
-										? "bg-special/8 text-special"
-										: "[@media(hover:hover)]:group-[:not(:hover):not(:focus-within)]:opacity-0",
-								)}
-							>
-								{hidden ? <Eye size={14} /> : <EyeOff size={14} />}
-							</button>
-							<button
-								type="button"
-								title={pinned ? "Unpin quest" : "Pin quest"}
-								aria-label={pinned ? "Unpin quest" : "Pin quest"}
-								aria-pressed={pinned}
-								onClick={() => togglePinnedQuest(quest.id)}
-								className={cn(
-									"hidden h-7 w-7 items-center justify-center rounded text-subtle-foreground transition-colors hover:bg-info/8 hover:text-info lg:flex",
-									pinned
-										? "bg-info/8 text-info"
-										: "[@media(hover:hover)]:group-[:not(:hover):not(:focus-within)]:opacity-0",
-								)}
-							>
-								<Pin size={14} className={pinned ? "fill-current" : ""} />
-							</button>
-							<div className="flex shrink-0 items-center justify-end gap-0.5 lg:w-[58px]">
-								{mapped && mapRowKey && onToggleMap && (
-									<button
-										type="button"
-										title={mapOpen ? "Close map preview" : "Preview objective locations"}
-										aria-label={`Preview map for ${quest.name}`}
-										aria-expanded={mapOpen}
-										onClick={() => onToggleMap(mapOpen ? null : mapRowKey)}
-										className="flex size-7 items-center justify-center rounded text-subtle-foreground transition-colors hover:bg-brand/8 hover:text-brand aria-expanded:bg-brand/8 aria-expanded:text-brand"
-									>
-										<MapIcon size={14} />
-									</button>
-								)}
+						{actions ?? (
+							<div className="relative z-10 flex shrink-0 items-center gap-0.5">
 								<button
 									type="button"
-									title={completed ? "Mark incomplete" : "Mark complete"}
-									aria-label={`${completed ? "Mark incomplete" : "Mark complete"}: ${quest.name}`}
-									onClick={() => {
-										if (!completed) retainQuestAfterCompletion(quest.id);
-										requestToggleQuestCompletion(quest.id);
-									}}
+									title={hidden ? "Show quest" : "Hide quest"}
+									aria-label={hidden ? "Show quest" : "Hide quest"}
+									onClick={() => toggleIgnoredQuest(quest.id)}
 									className={cn(
-										"group/complete relative flex h-7 w-7 items-center justify-center rounded transition-colors",
-										completed
-											? "bg-success/12 text-success hover:bg-danger/12 hover:text-danger"
-											: failed
-												? "bg-danger/10 text-danger hover:bg-danger/16 hover:text-danger"
-												: "text-subtle-foreground hover:bg-brand/10 hover:text-brand",
+										"hidden h-7 w-7 items-center justify-center rounded text-subtle-foreground transition-colors hover:bg-special/8 hover:text-special lg:flex",
+										hidden
+											? "bg-special/8 text-special"
+											: "[@media(hover:hover)]:group-[:not(:hover):not(:focus-within)]:opacity-0",
 									)}
 								>
-									{completed ? (
-										<>
-											<Check size={17} strokeWidth={2.5} className="group-hover/complete:hidden" />
-											<RotateCcw size={15} className="hidden group-hover/complete:block" />
-										</>
-									) : failed ? (
-										<XCircle size={15} />
-									) : (
-										<Check size={17} />
-									)}
+									{hidden ? <Eye size={14} /> : <EyeOff size={14} />}
 								</button>
+								<button
+									type="button"
+									title={pinned ? "Unpin quest" : "Pin quest"}
+									aria-label={pinned ? "Unpin quest" : "Pin quest"}
+									aria-pressed={pinned}
+									onClick={() => togglePinnedQuest(quest.id)}
+									className={cn(
+										"hidden h-7 w-7 items-center justify-center rounded text-subtle-foreground transition-colors hover:bg-info/8 hover:text-info lg:flex",
+										pinned
+											? "bg-info/8 text-info"
+											: "[@media(hover:hover)]:group-[:not(:hover):not(:focus-within)]:opacity-0",
+									)}
+								>
+									<Pin size={14} className={pinned ? "fill-current" : ""} />
+								</button>
+								<div className="flex shrink-0 items-center justify-end gap-0.5 lg:w-[58px]">
+									{mapped && mapRowKey && onToggleMap && (
+										<button
+											type="button"
+											title={mapOpen ? "Close map preview" : "Preview objective locations"}
+											aria-label={`Preview map for ${quest.name}`}
+											aria-expanded={mapOpen}
+											onClick={() => onToggleMap(mapOpen ? null : mapRowKey)}
+											className="flex size-7 items-center justify-center rounded text-subtle-foreground transition-colors hover:bg-brand/8 hover:text-brand aria-expanded:bg-brand/8 aria-expanded:text-brand"
+										>
+											<MapIcon size={14} />
+										</button>
+									)}
+									<button
+										type="button"
+										title={completed ? "Mark incomplete" : "Mark complete"}
+										aria-label={`${completed ? "Mark incomplete" : "Mark complete"}: ${quest.name}`}
+										onClick={() => {
+											if (!completed) retainQuestAfterCompletion(quest.id);
+											requestToggleQuestCompletion(quest.id);
+										}}
+										className={cn(
+											"group/complete relative flex h-7 w-7 items-center justify-center rounded transition-colors",
+											completed
+												? "bg-success/12 text-success hover:bg-danger/12 hover:text-danger"
+												: failed
+													? "bg-danger/10 text-danger hover:bg-danger/16 hover:text-danger"
+													: "text-subtle-foreground hover:bg-brand/10 hover:text-brand",
+										)}
+									>
+										{completed ? (
+											<>
+												<Check size={17} strokeWidth={2.5} className="group-hover/complete:hidden" />
+												<RotateCcw size={15} className="hidden group-hover/complete:block" />
+											</>
+										) : failed ? (
+											<XCircle size={15} />
+										) : (
+											<Check size={17} />
+										)}
+									</button>
+								</div>
 							</div>
-						</div>
+						)}
 					</div>
 				</div>
 				<div

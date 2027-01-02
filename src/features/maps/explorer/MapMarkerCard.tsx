@@ -1,6 +1,8 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- map and item art come from several hosts at fixed sizes */
+import type { FullQuest } from "@/types/quests";
+import type { ItemSummary } from "@/types/items";
 import type { CSSProperties, ReactNode } from "react";
 import {
 	documentPhoto,
@@ -38,6 +40,8 @@ export function MapMarkerCard({
 	onClose,
 	get,
 	glyph,
+	quest,
+	questItems = [],
 }: {
 	marker: MapMarker;
 	filters: Filters;
@@ -49,6 +53,8 @@ export function MapMarkerCard({
 	onClose: () => void;
 	/** Drawn in place of the marker's icon image. */
 	glyph?: ReactNode;
+	quest?: FullQuest;
+	questItems?: readonly ItemSummary[];
 }) {
 	const { icon: iconSrc, link: assetUrl } = useMapAssets();
 	const [title, ...rest] = [marker.label, ...marker.tags].filter(Boolean) as string[];
@@ -62,6 +68,29 @@ export function MapMarkerCard({
 			<CloseIcon />
 		</button>
 	);
+	if (quest && marker.quest) {
+		const objective = quest.objectives.find((o) => o.id === marker.quest?.objectiveId);
+		const keys = objective?.requiredKeyIds?.map((group) =>
+			group.map((id) => questItems.find((item) => item.id === id)?.name ?? id).join(" or "),
+		);
+		return (
+			<div className="marker-cards quest-preview">
+				<article className="marker-card">
+					{quest.taskImageLink && <img className="quest-detail-art" src={quest.taskImageLink} alt="" onError={hide} />}
+					<div className="marker-card-head">
+						{glyph}
+						<strong>{quest.name}</strong>
+					</div>
+					<div className="quest-detail-meta">
+						{quest.trader.imageLink && <img src={quest.trader.imageLink} alt="" />}
+						{[quest.trader.name, ...rest, floorName].filter(Boolean).join(" · ")}
+					</div>
+					<p>{objective?.description}</p>
+					{!!keys?.length && <p className="quest-objective-keys">Keys: {keys.join(", ")}</p>}
+				</article>
+			</div>
+		);
+	}
 	if (marker.bosses) {
 		const bosses = marker.bosses.filter((boss) => groupOn(filters[marker.layer], boss.group, marker.layer, preset));
 		const places = [...new Set(marker.bosses.flatMap((boss) => boss.location.split(", ")))].join(" · ");
@@ -125,14 +154,20 @@ export function MapMarkerCard({
 				<div className={`marker-card ${photo ? "has-photo" : ""}`}>
 					<div className="marker-card-head">
 						{type && (
-							<span className={`document-icon ${document.locked ? "locked" : ""}`} data-type={type.key} style={{ "--tint": type.tint } as CSSProperties}>
+							<span
+								className={`document-icon ${document.locked ? "locked" : ""}`}
+								data-type={type.key}
+								style={{ "--tint": type.tint } as CSSProperties}
+							>
 								<img src={iconSrc(`item:${type.item}`)} alt="" draggable={false} onError={hide} />
 							</span>
 						)}
 						<div className="marker-card-title">
 							<span>{document.title}</span>
 							<span className="marker-card-sub">
-								{[type && `${type.label} document`, document.key && `Requires ${document.key}`].filter(Boolean).join(" · ")}
+								{[type && `${type.label} document`, document.key && `Requires ${document.key}`]
+									.filter(Boolean)
+									.join(" · ")}
 							</span>
 						</div>
 						{close}
@@ -180,12 +215,19 @@ function Rows({ rows, get }: { rows: Detail[]; get: MapItemGet }) {
 								.slice(0, MAX_ITEMS)
 								.map((item) => (
 									<span key={item.id} className="marker-card-item" title={titleOf(item.id, get)}>
-										<img src={iconSrc(`item:${item.id}`)} alt={get(item.id)?.name ?? item.id} draggable={false} onError={hide} />
+										<img
+											src={iconSrc(`item:${item.id}`)}
+											alt={get(item.id)?.name ?? item.id}
+											draggable={false}
+											onError={hide}
+										/>
 										{(item.count ?? 1) > 1 && <span className="count">{item.count}</span>}
 									</span>
 								))}
 							{row.items.length === 1 && <span>{get(row.items[0].id)?.name}</span>}
-							{row.items.length > MAX_ITEMS && <span className="marker-card-label">+{row.items.length - MAX_ITEMS}</span>}
+							{row.items.length > MAX_ITEMS && (
+								<span className="marker-card-label">+{row.items.length - MAX_ITEMS}</span>
+							)}
 						</div>
 					) : (
 						<span className={row.mono ? "marker-card-id" : undefined}>{row.value}</span>

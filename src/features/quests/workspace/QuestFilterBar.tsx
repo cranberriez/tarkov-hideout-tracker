@@ -250,6 +250,40 @@ export function QuestFilterBar({ expanded }: { expanded: boolean }) {
 
 export function QuestTraderBar({ expanded }: { expanded: boolean }) {
 	const { traders, selectedTraderIds, clearTraders, toggleTrader, setOpenFilter } = useQuestWorkspace();
+	return (
+		<QuestTraderFilters
+			expanded={expanded}
+			traders={traders}
+			selectedTraderIds={selectedTraderIds}
+			clearTraders={() => {
+				clearTraders();
+				setOpenFilter(null);
+			}}
+			toggleTrader={(id) => {
+				toggleTrader(id);
+				setOpenFilter(null);
+			}}
+		>
+			<FilterTrigger expanded={expanded} section="traders" label="Traders & loyalty" icon={Settings} />
+		</QuestTraderFilters>
+	);
+}
+
+export function QuestTraderFilters({
+	expanded,
+	traders,
+	selectedTraderIds,
+	clearTraders,
+	toggleTrader,
+	children,
+}: {
+	expanded: boolean;
+	traders: ReturnType<typeof useQuestWorkspace>["traders"];
+	selectedTraderIds: ReadonlySet<string>;
+	clearTraders: () => void;
+	toggleTrader: (id: string) => void;
+	children?: React.ReactNode;
+}) {
 	const allSelected = selectedTraderIds.size === 0;
 	const buttonClass = cn(
 		expanded ? "w-full gap-3 rounded-md px-1.5 text-xs" : "w-9 justify-center rounded-full",
@@ -265,10 +299,7 @@ export function QuestTraderBar({ expanded }: { expanded: boolean }) {
 						aria-label="Show quests from all traders"
 						aria-pressed={allSelected}
 						className={buttonClass}
-						onClick={() => {
-							clearTraders();
-							setOpenFilter(null);
-						}}
+						onClick={clearTraders}
 					>
 						<Users size={17} className={expanded ? "mx-2" : undefined} />
 						{expanded && "All traders"}
@@ -287,10 +318,7 @@ export function QuestTraderBar({ expanded }: { expanded: boolean }) {
 								aria-pressed={selected}
 								aria-label={"Show " + trader.name + " quests"}
 								className={buttonClass}
-								onClick={() => {
-									toggleTrader(trader.id);
-									setOpenFilter(null);
-								}}
+								onClick={() => toggleTrader(trader.id)}
 							>
 								{image ? (
 									<img
@@ -320,7 +348,7 @@ export function QuestTraderBar({ expanded }: { expanded: boolean }) {
 					</Tooltip>
 				);
 			})}
-			<FilterTrigger expanded={expanded} section="traders" label="Traders & loyalty" icon={Settings} />
+			{children}
 		</div>
 	);
 }

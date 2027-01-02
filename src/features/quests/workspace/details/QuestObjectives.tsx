@@ -1,5 +1,7 @@
 "use client";
 
+import { useContext } from "react";
+import { QuestMapContext } from "../../QuestMapContext";
 import { CheckCircle2, Map as MapIcon } from "lucide-react";
 import { SectionLabel } from "@/components/ui/detail-section";
 import { cn } from "@/lib/utils";
@@ -73,15 +75,22 @@ function QuestObjectiveDisplay({
 	onShowObjectiveOnMap: (mapKey: string, objectiveId: string) => void;
 	onToggleObjectiveCompletion: (questId: string, objectiveId: string) => void;
 }) {
-	const positionedMaps = getPositionedObjectiveMaps(objective);
+	const explorer = useContext(QuestMapContext);
+	const objectiveMaps = getPositionedObjectiveMaps(objective);
+	const localCount = explorer?.locationCount(objective.id);
+	const positionedMaps = explorer
+		? localCount
+			? [{ key: explorer.key, name: explorer.name, locationCount: localCount }]
+			: []
+		: objectiveMaps;
 	const positionedLocationCount = positionedMaps.reduce((count, map) => count + map.locationCount, 0);
 	const multipleLocationLabel =
-		positionedLocationCount > 1
+		!explorer && positionedLocationCount > 1
 			? objective.locations?.some((location) => location.position && location.source === "possibleLocation")
 				? "Multiple spawns"
 				: "Multiple locations"
 			: null;
-	const canComplete = objectiveCount > 1 && positionedMaps.length > 0;
+	const canComplete = objectiveCount > 1 && objectiveMaps.length > 0;
 
 	return (
 		<div
@@ -91,32 +100,38 @@ function QuestObjectiveDisplay({
 			onMouseLeave={() => onHoverObjective(null)}
 			className={cn("rounded-md bg-highlight/[0.035] p-3", isFocused && "bg-highlight/[0.065]")}
 		>
-			{positionedMaps.length > 0 && (
+			{(positionedMaps.length > 0 || canComplete) && (
 				<div className="mb-3 flex w-full flex-wrap items-center gap-x-3 gap-y-2">
-					<span
-						className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-shadow/70"
-						style={{ backgroundColor: FIRST_QUEST_COLOR }}
-					>
-						<QuestObjectiveIcon type={objective.type} size={11} className="text-artwork-ink" />
-					</span>
-					<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-						{positionedMaps.map((map) => (
-							<button
-								type="button"
-								key={map.key}
-								onClick={() => onShowObjectiveOnMap(map.key, objective.id)}
-								className="inline-flex items-center gap-1.5 rounded bg-shadow/30 px-2 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-shadow/45 hover:text-brand"
+					{positionedMaps.length > 0 && (
+						<>
+							<span
+								className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-shadow/70"
+								style={{ backgroundColor: explorer?.color ?? FIRST_QUEST_COLOR }}
 							>
-								<MapIcon size={11} />
-								Show on {map.name}
-								{map.locationCount > 1 && <span className="text-subtle-foreground">×{map.locationCount}</span>}
-							</button>
-						))}
-					</div>
-					{multipleLocationLabel && (
-						<span className="text-[10px] font-semibold uppercase tracking-wider text-warning/80">
-							{multipleLocationLabel}
-						</span>
+								<QuestObjectiveIcon type={objective.type} size={11} className="text-artwork-ink" />
+							</span>
+							<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+								{positionedMaps.map((map) => (
+									<button
+										type="button"
+										key={map.key}
+										onClick={() =>
+											explorer ? explorer.show(objective.id) : onShowObjectiveOnMap(map.key, objective.id)
+										}
+										className="inline-flex items-center gap-1.5 rounded bg-shadow/30 px-2 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-shadow/45 hover:text-brand"
+									>
+										<MapIcon size={11} />
+										Show on {map.name}
+										{map.locationCount > 1 && <span className="text-subtle-foreground">×{map.locationCount}</span>}
+									</button>
+								))}
+							</div>
+							{multipleLocationLabel && (
+								<span className="text-[10px] font-semibold uppercase tracking-wider text-warning/80">
+									{multipleLocationLabel}
+								</span>
+							)}
+						</>
 					)}
 					{canComplete && (
 						<button

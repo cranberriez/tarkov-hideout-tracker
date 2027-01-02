@@ -35,7 +35,7 @@ export function QuestDetailsHeader({
 	status: QuestWorkspaceStatusInfo;
 	traderImage?: string | null;
 	traderTabLabel: string;
-	locationLabel: string;
+	locationLabel: string | null;
 	hasHeaderMetadata: boolean;
 	essential: boolean;
 	pinned: boolean;
@@ -88,7 +88,7 @@ export function QuestDetailsHeader({
 							{quest.trader.name}
 							<span className={essential ? "text-warning/75" : "text-brand/70"}>{traderTabLabel}</span>
 						</p>
-						<p className="text-xs text-muted-foreground">{locationLabel}</p>
+						{locationLabel && <p className="text-xs text-muted-foreground">{locationLabel}</p>}
 					</div>
 				</div>
 				<div className={cn(isCondensed && "flex flex-wrap items-center justify-between gap-2")}>

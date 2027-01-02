@@ -9,19 +9,21 @@ import { questWorkspacePageQueryOptions } from "@/lib/query/page-data";
 import { expandQuestSummaries } from "@/lib/quests/quest-summary-payload";
 import { buildCompletedTraderTierQuestCounts } from "@/lib/quests/quest-trader-completion-gates";
 import { useUserStore } from "@/lib/stores/useUserStore";
-import type { QuestWorkspaceQuest } from "@/types/quests";
+import { withFactionPrerequisite } from "@/lib/quests/quest-faction-prerequisites";
+import { NO_QUEST_MAP_GROUP_KEY } from "../../../quests/quest-map-groups";
+import { useDevQuestQuery } from "../../../quests/useDevQuestQuery";
 import { useQuestDetails } from "../../../quests/useQuestDetails";
 import { getQuestWorkspaceStatus } from "../../../quests/workspace/quest-workspace-utils";
+import { visibleForSeason } from "../../../quests/workspace/quest-hub";
 import { isQuestOnMap } from "../../../quests/quest-map-match";
 import { buildQuestMarkers } from "./quest-map-markers";
 
-/**
- * The active profile's active quests on this map (not ignored), worked out from the shared quest index, and
- * their objective markers. Full details load only for those quests.
- */
-export function useMapQuests(mode: TarkovJsonGameMode, mapKey: string) {
+/** Map quests supply markers. Fetch any-map records only while browsing or inspecting them. */
+export function useMapQuests(mode: TarkovJsonGameMode, mapKey: string, open: boolean, includeAny: boolean) {
 	const enabled = useGameDataEnabled(mode);
-	const index = useQuery({ ...questWorkspacePageQueryOptions(mode), enabled });
+	const devQuery = useDevQuestQuery();
+	// Observe a warm index for markers, but never start an index request from a closed panel.
+	const index = useQuery({ ...questWorkspacePageQueryOptions(mode, devQuery), enabled: enabled && open });
 	const profile = useUserStore(
 		useShallow((state) => ({
 			playerLevel: state.playerLevel,
@@ -37,39 +39,61 @@ export function useMapQuests(mode: TarkovJsonGameMode, mapKey: string) {
 	const ignored = useUserStore((state) => state.ignoredQuests);
 	const visited = useUserStore((state) => state.completedQuestObjectives);
 
-	const summaries = index.data?.quests;
-	const active = useMemo(() => {
-		if (!summaries) return [];
-		const quests = expandQuestSummaries(summaries);
-		const byId = new Map<string, QuestWorkspaceQuest>(quests.map((quest) => [quest.id, quest]));
+	const season = useUserStore((s) => (mode === "pvp-season" ? s.selectedSeasonId : null));
+	const summaries = enabled ? index.data?.quests : undefined;
+	const catalog = useMemo(
+		() => expandQuestSummaries(summaries ?? []).map((q) => withFactionPrerequisite(q, profile.faction)),
+		[summaries, profile.faction],
+	);
+	const { active, any } = useMemo(() => {
+		const byId = new Map(catalog.map((quest) => [quest.id, quest]));
 		const completedCounts = buildCompletedTraderTierQuestCounts(
-			quests,
+			catalog,
 			profile.completedQuests,
 			profile.extraTaskCounts,
 		);
-		return quests.filter(
+		const available = catalog.filter(
 			(quest) =>
+				visibleForSeason(quest, season) &&
 				!ignored[quest.id] &&
-				isQuestOnMap(quest, mapKey) &&
 				getQuestWorkspaceStatus(quest, profile, byId, completedCounts).status === "active",
 		);
-	}, [summaries, ignored, mapKey, profile]);
-
-	const details = useQuestDetails(
-		active.map((quest) => quest.id),
-		active.length > 0,
+		return {
+			active: available.filter((q) => isQuestOnMap(q, mapKey)),
+			any: available.filter((q) => isQuestOnMap(q, NO_QUEST_MAP_GROUP_KEY)),
+		};
+	}, [catalog, ignored, mapKey, profile, season]);
+	const details = useQuestDetails([...active, ...(open && includeAny ? any : [])].map((q) => q.id));
+	const markers = useMemo(
+		() =>
+			buildQuestMarkers(
+				details.quests.filter((q) => isQuestOnMap(q, mapKey)),
+				mapKey,
+				visited,
+			),
+		[details.quests, mapKey, visited],
 	);
-	const markers = useMemo(() => buildQuestMarkers(details.quests, mapKey, visited), [details.quests, mapKey, visited]);
 
 	return {
 		/** Active quest summaries tied to this map, in prerequisite order. */
 		active,
+		any,
+		catalog,
+		devQuery,
 		/** Loaded full records, by id. */
 		detailsById: useMemo(() => new Map(details.quests.map((quest) => [quest.id, quest])), [details.quests]),
 		items: details.items,
 		markers,
 		pending: (enabled && index.isPending) || details.pending,
-		error: index.error?.message ?? index.data?.error ?? details.error,
+		error:
+			index.error?.message ??
+			index.data?.error ??
+			details.error ??
+			(details.missingQuestIds.length
+				? "Missing quests: " + details.missingQuestIds.join(", ")
+				: details.unresolvedItemIds.length
+					? "Missing items: " + details.unresolvedItemIds.join(", ")
+					: null),
 		retry: () => {
 			void index.refetch();
 			details.retry();

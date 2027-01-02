@@ -1,7 +1,5 @@
-/* Maps explorer, ported from tarkov-mappinator's map page. Everything is scoped under .map-explorer (and
-   .map-explorer-menu for the portalled preset menu) so the dark map chrome never leaks into the site. */
-.map-explorer,
-.map-explorer-menu {
+/* Scoped to the map so its dark controls never leak into the site. */
+.map-explorer {
 	--me-bg: var(--map-canvas);
 	--me-panel: color-mix(in srgb, var(--map-panel) 82%, transparent);
 	--me-surface-hover: var(--map-control);
@@ -12,12 +10,14 @@
 	--me-accent-soft: color-mix(in oklab, var(--me-accent) 14%, transparent);
 	--me-bad: var(--map-danger);
 	--me-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
-	font: 13px/1.45 var(--font-sans), system-ui, sans-serif;
+	font:
+		13px/1.45 var(--font-sans),
+		system-ui,
+		sans-serif;
 	color: var(--me-text);
 	color-scheme: dark;
 }
-.map-explorer button,
-.map-explorer-menu button {
+.map-explorer button:where(:not(.quest-sidebar button)) {
 	font: inherit;
 	color: inherit;
 	background: none;
@@ -192,8 +192,7 @@
 	color: var(--me-accent);
 }
 .map-explorer .map-switch-list,
-.map-explorer .map-floors,
-.map-explorer .map-presets {
+.map-explorer .map-floors {
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
@@ -359,7 +358,9 @@
 	border: 2px solid var(--tint);
 	/* A tinted disc lifts the (dark grey) item art off the map; the dark halo keeps the ring readable on light tiles. */
 	background: color-mix(in srgb, var(--tint) 22%, var(--map-pin-base));
-	box-shadow: 0 0 0 1px color-mix(in srgb, var(--map-marker-ink) 60%, transparent), 0 1px 3px color-mix(in srgb, var(--map-marker-ink) 70%, transparent);
+	box-shadow:
+		0 0 0 1px color-mix(in srgb, var(--map-marker-ink) 60%, transparent),
+		0 1px 3px color-mix(in srgb, var(--map-marker-ink) 70%, transparent);
 }
 .map-explorer .document-icon img {
 	position: absolute;
@@ -386,7 +387,8 @@
 	height: 14px;
 	border-radius: 50%;
 	background:
-		center / 9px 9px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23161616'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h1.5A1.5 1.5 0 0 1 20 11.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 20.5v-9A1.5 1.5 0 0 1 5.5 10zm2.5 0h5V7a2.5 2.5 0 0 0-5 0z'/%3E%3C/svg%3E"),
+		center / 9px 9px no-repeat
+			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23161616'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h1.5A1.5 1.5 0 0 1 20 11.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 20.5v-9A1.5 1.5 0 0 1 5.5 10zm2.5 0h5V7a2.5 2.5 0 0 0-5 0z'/%3E%3C/svg%3E"),
 		var(--map-pin-face);
 	box-shadow: 0 0 0 1px color-mix(in srgb, var(--map-marker-ink) 70%, transparent);
 	z-index: 1;
@@ -401,7 +403,8 @@
 .map-explorer .overlay-marker.loose img {
 	width: 10px;
 	height: 10px;
-	filter: drop-shadow(0 0 1px var(--map-marker-ink)) drop-shadow(0 1px 3px color-mix(in srgb, var(--map-marker-ink) 90%, transparent));
+	filter: drop-shadow(0 0 1px var(--map-marker-ink))
+		drop-shadow(0 1px 3px color-mix(in srgb, var(--map-marker-ink) 90%, transparent));
 }
 .map-explorer .overlay-marker.loose.valuable {
 	transform: translate(-9px, -50%);
@@ -565,39 +568,6 @@
 	opacity: 0.3;
 	pointer-events: none;
 }
-.map-explorer .presets {
-	display: flex;
-	gap: 4px;
-	margin-left: auto;
-}
-.map-explorer .preset {
-	width: 22px;
-	height: 22px;
-	border-radius: 50%;
-	border: 1.5px dashed var(--me-faint);
-	color: transparent;
-	font: 600 11px var(--me-mono);
-	display: grid;
-	place-items: center;
-}
-.map-explorer .preset:hover {
-	border-color: var(--me-muted);
-	color: var(--me-faint);
-}
-.map-explorer .preset.saved {
-	border-style: solid;
-	border-color: var(--me-muted);
-	color: var(--me-muted);
-}
-.map-explorer .preset.saved:hover {
-	color: var(--me-text);
-	border-color: var(--me-text);
-}
-.map-explorer .preset.active {
-	border-color: var(--me-accent);
-	background: var(--me-accent-soft);
-	color: var(--me-accent);
-}
 .map-explorer .layer-head {
 	display: flex;
 	align-items: center;
@@ -719,37 +689,6 @@
 .map-explorer .layer-empty {
 	margin: 4px 8px 6px;
 	font-size: 12px;
-}
-
-.map-explorer-menu.context-menu {
-	position: fixed;
-	z-index: 60;
-	min-width: 150px;
-	display: flex;
-	flex-direction: column;
-	padding: 4px;
-	border-radius: 8px;
-	background: color-mix(in srgb, var(--map-control) 96%, transparent);
-	box-shadow: 0 8px 24px color-mix(in srgb, var(--map-marker-ink) 40%, transparent);
-}
-.map-explorer-menu button {
-	height: 28px;
-	padding: 0 10px;
-	border-radius: 5px;
-	text-align: left;
-	font-size: 12px;
-	color: var(--me-text);
-}
-.map-explorer-menu button:hover {
-	background: var(--me-surface-hover);
-}
-.map-explorer-menu button.danger {
-	color: var(--me-bad);
-}
-.map-explorer-menu .context-title {
-	padding: 4px 10px 2px;
-	font-size: 11px;
-	color: var(--me-faint);
 }
 
 /* Short map: groups sit beside each other as icon + count. */
@@ -969,86 +908,18 @@ body.map-explorer-active [data-main-nav] {
 	transform: translate(-10px, -50%);
 }
 
-/* Right edge: the Quests tab, and the drawer it opens. Top-right and bottom-right chrome moves aside for it. */
-.map-explorer {
-	--quest-drawer-w: 340px;
-}
-.map-explorer.quests-open .map-switch,
-.map-explorer.quests-open .marker-cards {
-	right: calc(var(--quest-drawer-w) + 14px);
-}
-.map-explorer .quest-drawer-tab {
-	position: absolute;
-	right: 0;
-	top: 50%;
-	z-index: 4;
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	padding: 12px 6px;
-	/* Rotated half a turn below, so these are the outer (left) corners on screen. */
-	border-radius: 0 8px 8px 0;
-	background: var(--me-panel);
-	backdrop-filter: blur(8px);
-	writing-mode: vertical-rl;
-	transform: translateY(-50%) rotate(180deg);
-	font-size: 12px;
-	font-weight: 600;
-	letter-spacing: 0.04em;
-}
-.map-explorer.quests-open .quest-drawer-tab {
-	right: var(--quest-drawer-w);
-}
-.map-explorer .quest-drawer-tab.active,
-.map-explorer .quest-drawer-tab:hover {
-	color: var(--me-accent);
-}
 .map-explorer .quest-drawer-count {
-	padding: 4px 2px;
+	padding: 2px 5px;
 	border-radius: 8px;
 	background: var(--me-accent-soft);
 	color: var(--me-accent);
 	font-size: 10px;
 }
-.map-explorer .quest-drawer {
-	position: absolute;
-	right: 0;
-	top: 0;
-	bottom: 0;
-	z-index: 4;
-	display: flex;
-	flex-direction: column;
-	width: var(--quest-drawer-w);
-	background: color-mix(in srgb, var(--map-panel) 92%, transparent);
-	backdrop-filter: blur(10px);
-}
 .map-explorer .quest-drawer-head {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	padding: 12px 12px 10px 14px;
-}
-.map-explorer .quest-drawer-head h2 {
-	font-size: 14px;
-	font-weight: 600;
-}
-.map-explorer .quest-drawer-head p {
-	color: var(--me-muted);
-	font-size: 11px;
-}
-.map-explorer .quest-back {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	padding: 4px 8px 4px 4px;
-	border-radius: 6px;
-	color: var(--me-muted);
-	font-weight: 500;
-}
-.map-explorer .quest-back:hover {
-	color: var(--me-accent);
-	background: var(--me-accent-soft);
+	gap: 4px;
+	padding: 5px 10px;
 }
 .map-explorer .quest-drawer-body {
 	flex: 1;
@@ -1091,80 +962,11 @@ body.map-explorer-active [data-main-nav] {
 .map-explorer .quest-trader-count {
 	color: var(--me-faint);
 }
-.map-explorer .quest-row {
-	display: flex;
-	gap: 10px;
-	width: 100%;
-	padding: 6px;
-	border-radius: 7px;
-	text-align: left;
-}
-.map-explorer .quest-row:hover,
-.map-explorer .quest-row:focus-visible {
-	background: var(--me-surface-hover);
-}
-.map-explorer .quest-row.highlighted {
-	background: var(--me-accent-soft);
-}
-.map-explorer .quest-row-art {
-	display: grid;
-	place-items: center;
-	flex-shrink: 0;
-	width: 64px;
-	height: 44px;
-	overflow: hidden;
-	border-radius: 5px;
-	background: var(--me-bg);
-	color: var(--me-faint);
-	font-weight: 600;
-}
-.map-explorer .quest-row-art img {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-}
-.map-explorer .quest-row-text {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	min-width: 0;
-}
-.map-explorer .quest-row-name {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	font-weight: 600;
-}
-.map-explorer .quest-row-meta {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 4px 8px;
-	color: var(--me-muted);
-	font-size: 10px;
-}
-.map-explorer .quest-row-unplaced {
-	color: var(--me-faint);
-	font-size: 10px;
-	font-style: italic;
-}
-.map-explorer .quest-kappa {
-	color: var(--me-accent);
-}
-.map-explorer .quest-detail {
-	padding: 0 14px 20px;
-}
 .map-explorer .quest-detail-art {
 	width: 100%;
 	aspect-ratio: 16 / 9;
 	object-fit: cover;
 	border-radius: 7px;
-}
-.map-explorer .quest-detail-name {
-	margin-top: 10px;
-	font-size: 16px;
-	font-weight: 600;
-	line-height: 1.3;
 }
 .map-explorer .quest-detail-meta {
 	display: flex;
@@ -1180,17 +982,6 @@ body.map-explorer-active [data-main-nav] {
 	height: 16px;
 	border-radius: 50%;
 }
-.map-explorer .quest-detail-link {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	margin-top: 8px;
-	color: var(--me-accent);
-	font-size: 11px;
-}
-.map-explorer .quest-detail-link:hover {
-	text-decoration: underline;
-}
 .map-explorer .quest-detail-section {
 	margin: 16px 0 6px;
 	color: var(--me-muted);
@@ -1199,41 +990,6 @@ body.map-explorer-active [data-main-nav] {
 	text-transform: uppercase;
 	letter-spacing: 0.06em;
 }
-.map-explorer .quest-objectives {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-}
-.map-explorer .quest-objective {
-	display: flex;
-	align-items: flex-start;
-	gap: 8px;
-	padding: 7px 6px;
-	border-radius: 6px;
-	font-size: 12px;
-}
-.map-explorer .quest-objective:hover {
-	background: var(--me-surface-hover);
-}
-.map-explorer .quest-objective.done .quest-objective-text {
-	color: var(--me-faint);
-	text-decoration: line-through;
-}
-.map-explorer .quest-objective-icon {
-	flex-shrink: 0;
-	margin-top: 2px;
-	color: var(--me-accent);
-}
-.map-explorer .quest-objective-text {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	gap: 2px;
-	min-width: 0;
-}
-.map-explorer .quest-objective-text em {
-	color: var(--me-faint);
-}
 .map-explorer .quest-objective-keys {
 	display: flex;
 	align-items: center;
@@ -1241,30 +997,6 @@ body.map-explorer-active [data-main-nav] {
 	color: var(--me-muted);
 	font-size: 10px;
 }
-.map-explorer .quest-objective-visit {
-	flex-shrink: 0;
-	color: var(--me-muted);
-}
-.map-explorer .quest-objective-visit[aria-pressed="true"] {
-	color: var(--map-visited);
-}
-.map-explorer .quest-objective-visit:hover {
-	color: var(--me-accent);
-}
-.map-explorer .quest-objective-elsewhere {
-	flex-shrink: 0;
-	margin-top: 3px;
-	color: var(--me-faint);
-	opacity: 0.6;
-}
-.map-explorer .quest-prerequisites {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	color: var(--me-muted);
-	font-size: 12px;
-}
-
 /* Quest objective glyph: the objective type's icon on a disc in the quest's colour (markers, legend, drawer). */
 .map-explorer .quest-glyph {
 	display: grid;
@@ -1290,25 +1022,13 @@ body.map-explorer-active [data-main-nav] {
 	width: 18px;
 	height: 18px;
 }
+.map-explorer .overlay-marker.quests.selected {
+	z-index: 4;
+}
 .map-explorer .overlay-marker.selected .quest-glyph {
 	box-shadow:
 		0 0 0 2px var(--me-text),
 		0 1px 3px color-mix(in srgb, var(--map-marker-ink) 70%, transparent);
-}
-/* The quest's marker colour as a short rounded bar at the row's left. */
-.map-explorer .quest-row {
-	position: relative;
-	padding-left: 12px;
-}
-.map-explorer .quest-row::before {
-	content: "";
-	position: absolute;
-	left: 3px;
-	top: 20%;
-	height: 60%;
-	width: 3px;
-	border-radius: 2px;
-	background: var(--quest-color, transparent);
 }
 .map-explorer .quest-filters {
 	display: flex;
@@ -1375,27 +1095,6 @@ body.map-explorer-active [data-main-nav] {
 	color: var(--me-faint);
 	font-size: 11px;
 }
-.map-explorer .quest-objective {
-	padding: 0;
-}
-.map-explorer .quest-objective-main {
-	display: flex;
-	flex: 1;
-	align-items: flex-start;
-	gap: 8px;
-	min-width: 0;
-	padding: 7px 6px;
-	border-radius: 6px;
-	text-align: left;
-}
-.map-explorer .quest-objective-visit,
-.map-explorer .quest-objective-elsewhere {
-	margin: 7px 6px 0 0;
-}
-.map-explorer .quest-objective.placed .quest-objective-main:hover .quest-objective-text > span:first-child {
-	color: var(--me-accent);
-}
-
 /* Synced player (Mappinator): older positions fade, the newest is a pointer that glows while the raid is live. */
 .map-explorer .player-track .marker {
 	position: absolute;
@@ -1466,4 +1165,63 @@ body.map-explorer-active [data-main-nav] {
 	line-height: 1;
 	color: var(--me-bg);
 	pointer-events: none;
+}
+
+.map-explorer .panel-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 5px 9px;
+	border-radius: 6px;
+	color: var(--me-muted);
+	font-size: 12px;
+	font-weight: 600;
+}
+.map-explorer .panel-toggle svg {
+	width: 15px;
+	height: 15px;
+}
+.map-explorer .panel-toggle:hover {
+	background: var(--me-surface-hover);
+	color: var(--me-text);
+}
+.map-explorer .panel-toggle.active,
+.map-explorer .panel-toggle[aria-pressed="true"] {
+	background: var(--me-accent-soft);
+	color: var(--me-accent);
+}
+.map-explorer .layers-bar .icon-button {
+	margin-left: auto;
+}
+.map-explorer .map-layers.with-quests {
+	width: min(450px, 100%);
+	flex: 1;
+}
+.map-explorer .quest-sidebar button {
+	cursor: pointer;
+}
+.map-explorer .quest-sidebar {
+	background: var(--card-bg);
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	flex: 1;
+	overflow: auto;
+	border-top: 1px solid var(--me-surface-hover);
+}
+.map-explorer .quest-sidebar .quest-drawer-body {
+	min-height: 100px;
+}
+.map-explorer .quest-preview {
+	width: min(310px, 90cqw);
+	pointer-events: none;
+}
+.map-explorer .quest-preview .quest-detail-art {
+	max-height: 120px;
+	object-fit: cover;
+}
+@container map (max-width: 550px) {
+	.map-explorer .map-left {
+		top: 54px;
+	}
 }

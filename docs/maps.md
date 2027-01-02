@@ -8,20 +8,16 @@ objective selection; this document owns geometry, projection, and asset delivery
 ## Maps explorer
 
 `/maps` lists the explorer maps from [map-explorer config](../src/lib/cfg/map-explorer.ts),
-which also feeds the Maps nav menu. Its visibility presets (Standard, Documents,
-Extracts & spawns, Loot, Bosses & hazards) are links: the chosen
-preset rides on each map link as `?preset=`, is applied once the map's layers are
-known, and is then dropped from the URL. They are only offered on `/maps`, not on
-the map itself. Both routes are static per mode: `?preset=` is read in the browser
-([MapsIndexRoute](../src/features/maps/explorer/MapsIndexRoute.tsx) and
-[MapExplorerClient](../src/features/maps/explorer/MapExplorerClient.tsx)). A preset lists the layers it shows; every other layer, including
-groups that only exist in a map's data, is switched off.
+which also feeds the Maps nav menu. Normal navigation reuses the saved layer filters. For compatibility,
+[MapsIndexRoute](../src/features/maps/explorer/MapsIndexRoute.tsx) forwards explicit preset links and
+[MapExplorer](../src/features/maps/explorer/MapExplorer.tsx) applies them temporarily. Only an explicit
+layer change saves the resulting filters, so opening a document link preserves prior settings.
 
 Quest hub links use `?quests=1` to open the active quest drawer in [MapExplorerClient](../src/features/maps/explorer/MapExplorerClient.tsx) without replacing saved layer filters.
 
 `/maps/[mapKey]` renders the client-only [MapExplorer](../src/features/maps/explorer/MapExplorer.tsx)
 full-screen below the site nav, without the footer. It keeps mappinator's controls:
-tiered layers panel with three saved filter slots, floor picker, split floors,
+tiered layers panel, floor picker, split floors,
 vector/tile art, zoom, valuable-loot icons, hover/pinned marker cards and the map
 switcher. Raid tracking (positions, follow, scrubber, group members) and dev tools
 were left out. Preferences live in `tarkov-map-explorer-preferences-v1`
@@ -55,16 +51,12 @@ one shared price request for that map's loose loot items.
 Quest objectives are the explorer's own layer, added to the library preset in
 [quest-map-markers](../src/features/maps/explorer/quests/quest-map-markers.ts), with one group
 per objective type present on the map. [useMapQuests](../src/features/maps/explorer/quests/useMapQuests.ts)
-derives the profile's active, non-ignored quests on the map from the shared quest index
-(status is computed, never stored) and loads full details only for those. Each positioned
-objective location becomes a marker (zones keep their outline); objectives marked done are
-left out. The right-edge [quest drawer](../src/features/maps/explorer/quests/MapQuestDrawer.tsx)
-lists those quests by trader (filterable by objective type, with a kill summary for Kill)
-or shows one quest. Markers draw the objective type's icon on a disc in the quest's colour,
-which the list repeats. Hovering a quest or objective there dims other quest markers,
-hovering a quest marker marks and scrolls to its row, and clicking either opens its
-details; the open quest's markers show even when the quest layer's filters hide them, and unpinning one returns to the list. Clicking a placed objective
-pins and pans to its marker, cycling through its locations. Drawer state is session-only.
+observes the mode-scoped workspace index but only requests it while the quest list is open.
+A cached index keeps active, non-ignored quest markers available with the list closed.
+Map-specific details supply unfinished objectives. Any-map details load only while browsing that group.
+The [map list](../src/features/maps/explorer/quests/MapQuestDrawer.tsx) keeps filters local and uses the shared
+[quest drawer host](../src/features/quests/GlobalQuestDrawer.tsx). The explorer owns that host on map
+routes so objective actions resolve against its live markers without mounting a second map.
 
 ## Quest objective map
 

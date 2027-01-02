@@ -4,6 +4,7 @@ import { lazy, Suspense, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useModeRoute } from "@/lib/useModeRoute";
 import { useProfileStorageScope } from "@/lib/seasons/useProfileStorageScope";
+import { QuestMapContext, type QuestMapTarget } from "./QuestMapContext";
 import { useQuestNavigation } from "./useQuestNavigation";
 import { QuestDetailDrawer } from "./workspace/QuestDetailDrawer";
 
@@ -14,13 +15,34 @@ export function GlobalQuestDrawer() {
 	const { mode, path } = useModeRoute();
 	const scope = useProfileStorageScope(mode);
 	if (path === "/quests" || path.startsWith("/quests/")) return null;
-	return <DrawerHost key={scope + pathname} />;
+	// The explorer hosts this drawer so objective actions can target its live map.
+	if (/^\/maps\/[^/]+\/?$/.test(path)) return null;
+	return <QuestDrawerHost key={scope + pathname} />;
 }
 
-function DrawerHost() {
+export function QuestDrawerHost({ mapForQuest }: { mapForQuest?: (id: string) => QuestMapTarget }) {
 	const [id, setId] = useState<string | null>(null);
 	useQuestNavigation(setId);
-	return id ? <StandaloneQuestDrawer id={id} onClose={() => setId(null)} /> : null;
+	if (!id) return null;
+	const target = mapForQuest?.(id);
+	const close = () => setId(null);
+	return (
+		<QuestMapContext.Provider
+			value={
+				target
+					? {
+							...target,
+							show: (objectiveId) => {
+								target.show(objectiveId);
+								close();
+							},
+						}
+					: null
+			}
+		>
+			<StandaloneQuestDrawer id={id} onClose={close} />
+		</QuestMapContext.Provider>
+	);
 }
 
 export function StandaloneQuestDrawer({ id, onClose }: { id: string; onClose: () => void }) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useContext, useMemo, type ReactNode } from "react";
 import { Bug } from "lucide-react";
 import { useUserStore } from "@/lib/stores/useUserStore";
 import { factionAlternatives } from "@/lib/quests/quest-faction-prerequisites";
@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { getQuestTraderTabLoyaltyLevel } from "@/lib/quests/quest-trader-completion-gates";
 import { buildMultipleChoiceQuestGroups } from "@/lib/quests/quest-failures";
 import type { FullQuest } from "@/types/quests";
+import { QuestMapContext } from "../QuestMapContext";
 import { useQuestActions } from "../QuestActionsContext";
 import { buildQuestDetailsModel } from "./quest-details-model";
 import { useQuestDetailsController } from "./useQuestDetailsController";
@@ -75,7 +76,8 @@ export function QuestDetailsPane({
 			}),
 		[scoped, branchLinesByQuestId, leadsToByQuestId, maps, multipleChoiceGroups, quest, questsById],
 	);
-	const controller = useQuestDetailsController(quest.id, questDetailsModel.mapData);
+	const explorer = useContext(QuestMapContext);
+	const controller = useQuestDetailsController(quest.id, explorer ? null : questDetailsModel.mapData);
 
 	const status = statusByQuestId.get(quest.id)!;
 	const {
@@ -119,7 +121,7 @@ export function QuestDetailsPane({
 					status={status}
 					traderImage={traderImage}
 					traderTabLabel={traderTabLabel}
-					locationLabel={locationLabel}
+					locationLabel={explorer ? null : locationLabel}
 					hasHeaderMetadata={hasHeaderMetadata}
 					essential={essential}
 					pinned={pinned}
@@ -167,7 +169,7 @@ export function QuestDetailsPane({
 								{hasFailureDetails && <QuestFailureConditions quest={quest} questsById={questsById} />}
 							</div>
 						)}
-						<QuestObjectiveMap key={quest.id} quest={quest} controller={controller} />
+						{!explorer && <QuestObjectiveMap key={quest.id} quest={quest} controller={controller} />}
 						<QuestObjectives
 							questId={quest.id}
 							objectiveCount={quest.objectives.length}
