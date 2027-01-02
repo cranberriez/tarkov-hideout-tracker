@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { Snapshot } from "../../../catalog-generator/src/model";
 import type { TarkovJsonGameMode } from "../game-mode";
-import { fetchJson } from "../query/request";
+import { fetchJson, RequestError } from "../query/request";
 import { catalogKey, CATALOG_POINTER, RELEASE_NAME } from "./release";
 
 export async function readRemote(origin: string, mode: TarkovJsonGameMode, signal?: AbortSignal, client?: QueryClient) {
@@ -13,15 +13,28 @@ export async function readRemote(origin: string, mode: TarkovJsonGameMode, signa
 			throw new Error("Invalid catalog release");
 		return pointer.release;
 	};
-	// Pin the same publication across mode switches for the lifetime of this browser session.
-	const release = client
-		? await client.fetchQuery({
-				queryKey: ["catalog-release", origin],
-				queryFn: latest,
-				staleTime: Infinity,
-				gcTime: Infinity,
-				retry: false,
-			})
-		: await latest();
-	return fetchJson<Snapshot>(origin + "/" + catalogKey(release, mode), { signal });
+	const queryKey = ["catalog-release", origin];
+	const resolve = (refresh = false) =>
+		client
+			? client.fetchQuery({
+					queryKey,
+					queryFn: latest,
+					staleTime: refresh ? 0 : Infinity,
+					gcTime: Infinity,
+					retry: false,
+				})
+			: latest();
+	const read = (release: string) => fetchJson<Snapshot>(origin + "/" + catalogKey(release, mode), { signal });
+	const release = await resolve();
+	try {
+		return await read(release);
+	} catch (error) {
+		// R2 can omit CORS headers on a missing object, which fetch exposes as TypeError.
+		const missing = error instanceof RequestError && (error.status === 404 || error.status === 410);
+		if (signal?.aborted || (!missing && !(error instanceof TypeError))) throw error;
+		const current = client?.getQueryData<string>(queryKey);
+		const next = current && current !== release ? current : await resolve(true);
+		if (next === release) throw error;
+		return read(next);
+	}
 }

@@ -362,7 +362,9 @@ See the [website cutover checklist](catalog-cutover.md) for remaining database r
 development. See [local setup](operations.md#local-setup) for generation and the API
 override. Set `NEXT_PUBLIC_CATALOG_ORIGIN` to the HTTPS bucket origin in development
 to test [remote snapshots](../src/lib/catalog/remote.ts). The browser pins one validated
-`latest.json` release across modes until reload. The sitemap reads the same source.
+`latest.json` release across modes. If a file disappears, it checks the pointer
+again and retries once only if the release changed. Already loaded modes stay
+in memory until reload. The sitemap reads the same source.
 [Direct R2 delivery](operations.md#catalog-delivery) uses bucket CORS for browser
 reads from the tracker and local development origins. Only versioned files are
 eligible for edge caching so the pointer always selects a completed upload.
