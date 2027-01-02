@@ -144,8 +144,10 @@ UI only when opened.
   Only complete responses enter the reusable cache; partial payloads show their errors and stay
   retryable. Hideout and Quests tabs report their own errors. Current prices share one
   mode/item cache across lists, profits and details.
-- **Item page** `/items/[itemId]` server-renders catalog identity without mutable trader offers
-  and is linked only from `/dev`. Profile-dependent status renders after the saved profile
+- **Item page** `/items/[itemId]` reads identity without mutable trader offers.
+  [Local mode](../src/features/items/item-detail/CatalogItemPage.tsx) resolves the ID
+  from the browser snapshot. API mode renders identity on the server.
+  Profile-dependent status renders after the saved profile
   loads; until then the controller uses the store's initial state so server HTML and hydration agree.
 - Item details opt into filtered uses in the [quest index](../src/lib/quests/quest-item-index.ts).
   Count displayed quest rows separately from active demand so checklist filters and completion

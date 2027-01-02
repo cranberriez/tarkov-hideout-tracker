@@ -44,9 +44,9 @@ To set up the project locally, you will need a few prerequisites.
 
 ### 1. Storage
 
-The application reads normalized game data from PostgreSQL. Provision a target,
-apply migrations and bootstrap catalog/prices. Discovery history import is optional,
-as described in [operations](docs/operations.md).
+Development uses [local catalog snapshots](docs/data-layer.md#local-catalog-preview)
+for Hideout, Items and Quests. Production, snapshot generation and some other
+features use PostgreSQL. For a new database, follow [local setup](docs/operations.md#local-setup).
 
 ### 2. Environment Variables
 
@@ -57,7 +57,7 @@ environment file, then fill in your details:
 cp .sample.env .env
 ```
 
-Required variables:
+For database access and snapshot generation, set
 
 ```env
 DATABASE_URL="postgresql://user:password@localhost:5432/tarkov"
@@ -73,6 +73,10 @@ Install dependencies:
 ```bash
 pnpm install
 ```
+
+Use an existing [worker export](market-analyzer/README.md#worker-commands) or run
+`pnpm --dir catalog-generator run once` against a populated database. To test the
+production API path instead, set `NEXT_PUBLIC_CATALOG_SOURCE=api` in `.env.local`.
 
 Start the dev server:
 

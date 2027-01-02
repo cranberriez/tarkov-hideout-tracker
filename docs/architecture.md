@@ -82,9 +82,9 @@ with `syncEnabled=true`, otherwise it 404s.
 - The root layout mounts one browser [QueryProvider](../src/lib/query/QueryProvider.tsx),
   the [GlobalItemDetailModal](../src/features/items/item-detail/GlobalItemDetailModal.tsx),
   the [HoverPreviewProvider](../src/components/ui/hover-preview-provider.tsx) and
-  [SiteRating](../src/features/site-rating/SiteRating.tsx) (anonymous votes through a
-  validated server action; the recorder only logs today). The
-  [(data) layout](<../src/app/(data)/layout.tsx>) adds the footer and profile UI.
+  [SiteRating](../src/features/site-rating/SiteRating.tsx). A validated server action
+  updates [PostgreSQL vote totals](../src/server/site-rating/record-site-rating.ts).
+  The [(data) layout](<../src/app/(data)/layout.tsx>) adds the footer and profile UI.
   Shared layouts never load metadata or entity arrays for descendants.
 - [Navbar](../src/components/core/Navbar.tsx) owns navigation; nav entries live in
   [nav-config](../src/components/core/nav-config.ts). Links prefetch only on hover or
@@ -92,15 +92,17 @@ with `syncEnabled=true`, otherwise it 404s.
   large and Hideout lists them all). The Hideout dropdown reads the bundled
   [station list](../src/lib/data/static-stations.ts), so the layout fetches no station data.
   The [season layout](../src/app/season/layout.tsx) replaces the tracker shell; see [seasons](seasons.md).
-- **Query ownership:** TanStack Query owns reusable server-data requests. Server pages
-  prefetch the same mode-keyed query in a request-local client and hydrate it. Partial
+- **Query ownership:** TanStack Query owns reusable mode-keyed reads. In
+  [local catalog mode](data-layer.md#local-catalog-preview), supported pages skip
+  server prefetch and derive results from a shared browser snapshot. API-backed
+  pages can prefetch into a request-local client and hydrate the same query. Partial
   payloads stay usable but retry instead of entering the success cache. The provider
   waits for profile hydration and drops the prior mode's game-data scope after a mode
   change. Player progress stays in Zustand stores ([user state](user-state.md)).
-- **Hydration:** pages render public identity from server data; player progress hydrates
+- **Hydration:** prefetched pages render public identity from server data. Player progress hydrates
   afterwards. Client components that read saved state during server rendering (the
   navbar included) wait for `useUserStoreHydrated` and show placeholders until then.
-- **Detail routes** use bounded reads
+- **Detail routes** in API mode use bounded reads
   ([getItemDetailPageData](../src/server/queries/getItemDetailPageData.ts),
   [getQuestDetailPageData](../src/server/queries/getQuestDetailPageData.ts), mode/station-keyed
   station queries). Missing IDs render not-found; failed reads report errors, not 404s.
@@ -153,6 +155,7 @@ globals with a stated purpose before a component uses it.
 
 ```text
 offline source adapters -> current PostgreSQL domain tables
+catalog generator -> one JSON file per mode -> development endpoint -> browser repository
 server page -> named query -> repository -> targeted PostgreSQL reads
             -> request-local Query prefetch -> hydrated client feature
 client Query/controller -> bounded API -> named query, stored item view/search, or explicit service

@@ -2,7 +2,7 @@
 
 ## Source, normalization, and storage
 
-The runtime and routine writers use PostgreSQL domain tables through
+Production reads and routine writers use PostgreSQL domain tables through
 [Drizzle schema](../src/server/postgres/schema.ts) and a shared
 [connection pool](../src/server/postgres/connection.ts). There are no active release pointers, generic
 payload tables, historical catalogs, or stored search manifests in PostgreSQL.
@@ -195,8 +195,9 @@ comparison against exhaustive route enumeration.
 
 ## Repository and page read contracts
 
-[TarkovDataRepository](../src/server/repositories/tarkov-data/types.ts) is the
-provider-independent explicit-mode interface.
+[TarkovDataRepository](../src/types/catalog-repository.ts) is the
+explicit-mode interface shared by the [local catalog](#local-catalog-preview)
+and server queries.
 [query-utils.ts](../src/server/queries/query-utils.ts) lazily selects the
 [PostgreSQL implementation](../src/server/repositories/tarkov-data/postgres-repository.ts).
 Pages call named queries; they do not import the concrete repository. Queries
@@ -226,7 +227,7 @@ missing/failed presentation distinct from recipe and price availability.
 
 ## Lazy API reads and exceptions
 
-Hideout, Items, Kappa, and Profit server pages prefetch their named
+In API mode, Hideout, Items, Kappa, and Profit server pages prefetch their named
 payload through a request-local QueryClient and hydrate the same mode-keyed query
 for the browser. The bounded `/api/page-data/*` routes capture the current database
 revision internally and support whole-payload refetches. Both profit lists and
@@ -355,7 +356,18 @@ than mixing datasets or reporting a missing entity.
 
 ### Local catalog preview
 
-[Source selection](../src/lib/catalog/preview.ts) defaults to local snapshots in development. Set `NEXT_PUBLIC_CATALOG_SOURCE=api` in `.env.local` and restart Next to use the production API path. Run `pnpm --dir catalog-generator run once` to generate snapshots. [The development endpoint](../src/app/api/dev/catalog/route.ts) reads the newest completed standalone or worker export. [The browser adapter](../src/lib/catalog/local.ts) shares one download per mode across search, hideout, station recipes, items, quest workspace, prices and bulk market data. These pages skip database prefetch in local mode. Failed loads stay visible for retry. Reload to select a newer release. Item history and per-item analysis are unavailable locally. Other routes can still use the database.
+See the [website cutover checklist](catalog-cutover.md) for remaining database reads and removal order.
+
+[Source selection](../src/lib/catalog/preview.ts) defaults to local snapshots in
+development. See [local setup](operations.md#local-setup) for generation and the API
+override. [The development endpoint](../src/app/api/dev/catalog/route.ts) reads the
+newest completed standalone or worker export. [The browser adapter](../src/lib/catalog/local.ts)
+shares one download per mode across search, hideout, station recipes, items, quests,
+prices, bulk market data, [status](../src/lib/query/status.ts) and
+[conversion dialogs](../src/lib/query/conversions.ts). These pages skip database
+prefetch in local mode. Failed loads stay visible for retry. Reload to select a newer
+release. Item history and per-item analysis are unavailable locally. Other routes
+can still use the database.
 
 ### Server read caching
 

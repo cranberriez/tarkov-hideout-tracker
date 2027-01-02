@@ -2,13 +2,15 @@
 
 ## Local setup
 
-Install dependencies with pnpm install. Copy [.sample.env](../.sample.env) only when no
-local environment file already exists. The runtime and routine commands use
-PostgreSQL.
+Install dependencies with `pnpm install`. Copy [.sample.env](../.sample.env) only when no
+local environment file already exists. Development defaults to [local catalog
+snapshots](data-layer.md#local-catalog-preview) for supported pages. Production,
+generation and remaining database-backed features require PostgreSQL.
 
 | Variable                       | Purpose                                                 |
 | ------------------------------ | ------------------------------------------------------- |
 | DATABASE_URL                   | Runtime, catalog and price PostgreSQL connection        |
+| NEXT_PUBLIC_CATALOG_SOURCE     | Set to `api` and restart Next to test production reads in development |
 | DATABASE_MIGRATION_URL         | Optional direct migration connection for pooled hosting |
 | PG_POOL_MAX                    | Connection pool limit (default 10)                      |
 | PG_STATEMENT_TIMEOUT_MS        | Statement timeout (default 30000 ms)                    |
@@ -48,7 +50,14 @@ If a verified `discovery.json` exists in the project root, the update imports it
 atomically with catalog changes; `--discovery path.json` selects a different file.
 Without a file, the first update records current items with unknown first-seen dates;
 later updates timestamp genuinely new items. See the [CLI guide](../db-scripts/README.md).
-Run pnpm run dev and open [localhost:3000](http://localhost:3000). A production
+For local catalog reads, use an existing worker export or run
+`pnpm --dir catalog-generator run once` against a populated database with current
+prices, trader offers and flea analysis. The [development reader](../catalog-generator/src/read-preview.ts)
+selects the latest completed export across `catalog-generator/output/` and
+`market-analyzer/data/catalogs/`. Reload after generation. A missing export returns
+503 without switching to database reads.
+
+Run `pnpm run dev` and open [localhost:3000](http://localhost:3000). A production
 build uses pnpm run build followed by pnpm start. Database routes require initialized
 catalog data and bootstrapped offers/prices for every served mode.
 
@@ -229,7 +238,9 @@ with all visual flag combinations, sizes, image fallbacks, and local interaction
 examples. It uses a fixed sample item and remains available when dashboard data
 fails. Its custom controls do not modify saved player data.
 
-The development-only [/dev page](../src/app/dev/page.tsx) displays current status,
+The development-only [/dev page](../src/app/dev/page.tsx) always reads PostgreSQL.
+Use [catalog status](../src/lib/catalog/CatalogStatus.tsx) to inspect the browser's
+loaded snapshots. The database dashboard displays current status,
 counts, content version and freshness by mode, plus the latest price push, market
 analysis runs and biggest movers. The API keeps releaseId only as a
 compatibility field containing the string content version. It is not a release

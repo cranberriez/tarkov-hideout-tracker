@@ -65,8 +65,8 @@ The [quests layout](<../src/app/(data)/[mode]/quests/layout.tsx>) renders
 The URL selects the routed workspace quest. `/quests` shows the full list and
 `/quests/[questId]` renders [QuestDetailRoute](../src/features/quests/workspace/QuestDetailRoute.tsx),
 which uses the selected quest's scoped detail query (independent of list filters),
-with loading/retry and in-pane not-found states. Direct visits and reloads render the
-routed (cached, server-rendered) page. Inside the workspace, quest links stay real
+with loading/retry and in-pane not-found states. Direct visits and reloads use the
+route's server prefetch in API mode or the browser snapshot locally. Inside the workspace, quest links stay real
 links, but a plain left click on any same-mode quest or index link (list rows, board,
 detail relations, command palette) only pushes native history, which Next syncs to
 `usePathname`; no route payload is fetched. The workspace's detail outlet then renders
