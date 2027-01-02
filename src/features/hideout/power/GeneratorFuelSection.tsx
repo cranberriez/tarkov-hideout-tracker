@@ -5,9 +5,7 @@ import { Coins, Fuel, GraduationCap, Hourglass, PackageOpen } from "lucide-react
 import { StationImage } from "@/components/entities/station-image";
 import { StationLink } from "@/components/entities/station-link";
 import { BASE_FUEL_UNITS_PER_HOUR, FUEL_TANK_ITEM_IDS } from "@/lib/cfg/hideout-power";
-import type { TarkovJsonGameMode } from "@/lib/game-mode";
 import { cn } from "@/lib/utils";
-import type { ProfitPageData } from "@/types/contracts";
 import type { Station } from "@/types/hideout";
 import { WikiSection } from "../details/components/WikiSection";
 import { useStationDetails } from "../details/StationDetailsContext";
@@ -80,15 +78,9 @@ function Modifier({
 const COST_ROW = "grid grid-cols-[minmax(5rem,1.2fr)_repeat(5,minmax(3.5rem,1fr))] gap-x-3 py-1.5";
 
 /** Generator page: fuel headline stats, what changes the burn, and running costs. */
-export function GeneratorFuelSection({
-	mode,
-	fallbackData,
-}: {
-	mode: TarkovJsonGameMode;
-	fallbackData: ProfitPageData | null;
-}) {
+export function GeneratorFuelSection() {
 	const { station, stations, currentLevel } = useStationDetails();
-	const power = useHideoutPower(mode, fallbackData, stations);
+	const power = useHideoutPower();
 	const { fuel, hideoutManagementSkillLevel: skillLevel, stationLevels } = power;
 	const skill = Math.min(50, skillLevel);
 	const loading = power.pricing === "loading";

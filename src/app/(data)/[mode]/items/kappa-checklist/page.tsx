@@ -1,3 +1,4 @@
+import { localPreview } from "@/lib/catalog/preview";
 import type { Metadata } from "next";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { modeCanonical, readRouteGameMode, type ModeRouteParams } from "@/server/route-game-mode";
@@ -25,6 +26,7 @@ export async function generateMetadata({ params }: { params: ModeRouteParams }):
 
 export default async function KappaChecklistPage({ params }: { params: ModeRouteParams }) {
 	const { dataMode: gameMode } = await readRouteGameMode(params);
+	if (localPreview) return <KappaQueryPage mode={gameMode} fallbackData={null} />;
 	const options = kappaChecklistPageQueryOptions(gameMode);
 	const { state, fallbackData } = await prefetchPageData(
 		options.queryKey,

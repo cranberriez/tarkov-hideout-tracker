@@ -68,29 +68,10 @@ export default function CatalogStatus() {
 					);
 				})}
 				<p className="text-xs text-muted-foreground">
-					Preview covers search, inventory, item details and market data. Other pages may still use the server.
+					Hideout, items, quests and market data share one snapshot per mode. Reload to pick up a newer export.
 				</p>
-				<button
-					type="button"
-					className="mt-3 text-brand"
-					onClick={() => {
-						const url = new URL(location.href);
-						url.searchParams.set("catalog", "local");
-						location.assign(url);
-					}}
-				>
+				<button type="button" className="mt-3 text-brand" onClick={() => location.reload()}>
 					Reload snapshots
-				</button>
-				<button
-					type="button"
-					className="ml-4"
-					onClick={() => {
-						const url = new URL(location.href);
-						url.searchParams.delete("catalog");
-						location.assign(url);
-					}}
-				>
-					Exit preview
 				</button>
 			</div>
 		</details>

@@ -1,3 +1,4 @@
+import { localPreview } from "@/lib/catalog/preview";
 import type { Metadata } from "next";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { ItemsQueryPage } from "@/features/items/ItemsQueryPage";
@@ -25,6 +26,7 @@ export async function generateMetadata({ params }: { params: ModeRouteParams }):
 
 export default async function ItemsPage({ params }: { params: ModeRouteParams }) {
 	const { dataMode: gameMode } = await readRouteGameMode(params);
+	if (localPreview) return <ItemsQueryPage mode={gameMode} fallbackData={null} />;
 	const options = itemChecklistPageQueryOptions(gameMode);
 	const { state, fallbackData } = await prefetchPageData(
 		options.queryKey,

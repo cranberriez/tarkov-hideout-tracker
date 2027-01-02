@@ -6,7 +6,7 @@ import type { TarkovDataMode } from "@/types/common";
 import type { QuestWorkspacePageData } from "@/types/contracts";
 import type { FullQuest } from "@/types/quests";
 import { getDefaultRepository, mergePricedItems } from "./query-utils";
-import { getQuestWorkspaceItemIds, toQuestWorkspaceItem } from "./quest-workspace-items";
+import { getQuestWorkspaceItemIds, toQuestWorkspaceItem } from "../../lib/catalog/quest-workspace-items";
 
 export interface QuestWorkspaceQueryOptions {
 	showRemovedQuests?: boolean;

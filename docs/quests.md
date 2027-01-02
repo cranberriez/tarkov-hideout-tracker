@@ -27,6 +27,11 @@ prices or trader offers. `/quests/[questId]` shares this read between metadata,
 not-found resolution and hydration of that quest's detail cache. A failed read
 does not 404. Missing quests/items and independent read errors remain explicit.
 
+In local catalog mode, [quest projections](../src/lib/catalog/quests.ts) share
+one prepared index per loaded snapshot and fixture selection. Direct quest pages
+skip server reads and resolve missing IDs in the client. Progress scopes use
+the snapshot without reading or replacing the server-backed IndexedDB cache.
+
 [Detail queries](../src/lib/query/quest-details.ts) cache each quest by mode and ID,
 coalescing simultaneous misses into requests of at most 50 IDs. Details, sustained
 hover previews reuse those entries. List/board links disable route

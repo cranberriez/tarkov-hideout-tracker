@@ -1,3 +1,4 @@
+import { localPreview, previewCatalog } from "../catalog/preview";
 import { queryOptions } from "@tanstack/react-query";
 import type { TarkovJsonGameMode } from "@/lib/game-mode";
 import type { DataStatusPayload } from "@/types/contracts";
@@ -38,9 +39,11 @@ export function validateDataStatusPayload(value: unknown, expectedMode: TarkovJs
 export function dataStatusQueryOptions(mode: TarkovJsonGameMode) {
 	return queryOptions({
 		queryKey: ["data-status", mode] as const,
-		queryFn: async ({ signal }) =>
+		queryFn: async ({ signal, client }) =>
 			validateDataStatusPayload(
-				await fetchJson<unknown>(`/api/data/status?mode=${encodeURIComponent(mode)}`, { signal }),
+				localPreview
+					? (await previewCatalog(client, mode)).status
+					: await fetchJson<unknown>(`/api/data/status?mode=${encodeURIComponent(mode)}`, { signal }),
 				mode,
 			),
 		staleTime: DATA_STATUS_STALE_TIME,

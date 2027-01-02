@@ -6,7 +6,6 @@ import { useShallow } from "zustand/react/shallow";
 import { useItemPrices } from "@/features/items/useItemPrices";
 import { useManualPriceOverrides } from "@/features/profit-pages/useManualPriceOverrides";
 import { useProfitOptions } from "@/features/profit-pages/useProfitOptions";
-import type { TarkovJsonGameMode } from "@/lib/game-mode";
 import { createRecipeCalculator, type RecipeEvaluation } from "@/lib/price-calculation";
 import { useGameDataEnabled } from "@/lib/query/game-data";
 import { pageDataFromQuery, stationRecipeQueryOptions } from "@/lib/query/page-data";
@@ -16,15 +15,14 @@ import { useStationDetails } from "../StationDetailsContext";
 import type { CraftRecord } from "@/types/recipes";
 
 /** Station-scoped unpriced recipe graph, loaded in the browser. */
-export function useStationCraftData(mode: TarkovJsonGameMode, fallbackData: ProfitPageData | null) {
-	const { station } = useStationDetails();
+export function useStationCraftData() {
+	const { station, mode } = useStationDetails();
 	const enabled = useGameDataEnabled(mode);
 	const query = useQuery({
 		...stationRecipeQueryOptions(mode, station.id),
 		enabled,
-		placeholderData: fallbackData ?? undefined,
 	});
-	return { query, enabled, data: pageDataFromQuery(query.data, query.error, fallbackData) };
+	return { query, enabled, data: pageDataFromQuery(query.data, query.error, null) };
 }
 
 export type CraftProfitStatus = "loading" | "ready" | "unavailable";
@@ -33,7 +31,8 @@ export type CraftProfitStatus = "loading" | "ready" | "unavailable";
  * The shared calculator over the station dependency graph, with explicit price IDs,
  * saved skills and manual overrides. Null until both graphs and prices are ready.
  */
-export function useStationRecipeCalculator(mode: TarkovJsonGameMode, data: ProfitPageData | null) {
+export function useStationRecipeCalculator(data: ProfitPageData | null) {
+	const { mode } = useStationDetails();
 	const priceIds = useMemo(() => data?.itemIds ?? [], [data]);
 	const prices = useItemPrices(mode, priceIds);
 	const store = useUserStore(
@@ -110,12 +109,8 @@ export function useStationRecipeCalculator(mode: TarkovJsonGameMode, data: Profi
 }
 
 /** Profit for the given crafts; profit requires both recipe graphs. */
-export function useStationCraftEvaluations(
-	mode: TarkovJsonGameMode,
-	data: ProfitPageData | null,
-	crafts: readonly CraftRecord[],
-) {
-	const { calculator, itemsById, status, unavailableReason } = useStationRecipeCalculator(mode, data);
+export function useStationCraftEvaluations(data: ProfitPageData | null, crafts: readonly CraftRecord[]) {
+	const { calculator, itemsById, status, unavailableReason } = useStationRecipeCalculator(data);
 	const evaluationsById = useMemo(
 		(): Record<string, RecipeEvaluation> =>
 			calculator

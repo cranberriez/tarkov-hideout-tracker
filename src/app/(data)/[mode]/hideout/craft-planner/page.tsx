@@ -1,3 +1,4 @@
+import { localPreview } from "@/lib/catalog/preview";
 import { readRouteGameMode, type ModeRouteParams } from "@/server/route-game-mode";
 import { getProfitPageData } from "@/server/queries/getProfitPageData";
 import { HydrationBoundary } from "@tanstack/react-query";
@@ -10,6 +11,7 @@ export const revalidate = 3600;
 
 export default async function CraftPlannerPage({ params }: { params: ModeRouteParams }) {
 	const { dataMode: mode } = await readRouteGameMode(params);
+	if (localPreview) return <CraftPlannerQueryPage mode={mode} fallbackData={null} />;
 	const options = profitPageQueryOptions(mode);
 	const { state, fallbackData } = await prefetchPageData(
 		options.queryKey,

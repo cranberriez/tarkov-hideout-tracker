@@ -5,13 +5,11 @@ import { useUserStore } from "@/lib/stores/useUserStore";
 import { PHYSICAL_BITCOIN_ITEM_ID } from "@/lib/price-calculation";
 import { getBestTraderOffer } from "@/lib/price-calculation/prices";
 import { getEmptySale, getEmptyValue } from "@/lib/price-calculation/empty-value";
-import type { TarkovJsonGameMode } from "@/lib/game-mode";
 import { FUEL_TANK_ITEM_IDS, GRAPHICS_CARD_ITEM_ID, GENERATOR_STATION_ID } from "@/lib/cfg/hideout-power";
 import type { AcquisitionAlternative, AcquisitionPlan, LockReason } from "@/lib/price-calculation";
 import type { ProfitPageData } from "@/types/contracts";
 import type { RouteContext } from "../../profit-pages/types";
 import { acquisitionRouteKey, getAcquisitionRoutes, selectAcquisitionRoute } from "../../profit-pages/utils/recipes";
-import type { Station } from "@/types/hideout";
 import type { ItemSummary } from "@/types/items";
 import { useStationCraftData, useStationRecipeCalculator } from "../details/crafts/useStationCraftEvaluations";
 import { useStationDetails } from "../details/StationDetailsContext";
@@ -88,14 +86,10 @@ export interface HideoutPower {
  * Fuel burn and Bitcoin Farm inputs for the station page: the shared recipe query and
  * calculator price GPUs and fuel tanks (recommended acquisition) and Physical Bitcoin (best trader buyback).
  */
-export function useHideoutPower(
-	mode: TarkovJsonGameMode,
-	fallbackData: ProfitPageData | null,
-	stations: readonly Station[],
-): HideoutPower {
-	const { station } = useStationDetails();
-	const { data } = useStationCraftData(mode, fallbackData);
-	const recipe = useStationRecipeCalculator(mode, data);
+export function useHideoutPower(): HideoutPower {
+	const { station, stations } = useStationDetails();
+	const { data } = useStationCraftData();
+	const recipe = useStationRecipeCalculator(data);
 	const stationLevels = useUserStore((state) => state.stationLevels);
 	const traderLoyaltyLevels = useUserStore((state) => state.questTraderLoyaltyLevels);
 	const gameMode = useUserStore((state) => state.gameMode);

@@ -12,11 +12,10 @@ import { getSeason } from "@/lib/cfg/seasons";
 
 import { BITCOIN_BASE_DURATION_SECONDS, GRAPHICS_CARD_ITEM_ID } from "@/lib/cfg/hideout-power";
 
-import { toTarkovJsonGameMode, type TarkovJsonGameMode } from "@/lib/game-mode";
+import { toTarkovJsonGameMode } from "@/lib/game-mode";
 
 import { useUserStore } from "@/lib/stores/useUserStore";
 
-import type { ProfitPageData } from "@/types/contracts";
 
 import type { ItemSummary } from "@/types/items";
 
@@ -122,18 +121,10 @@ function formatDays(days: number | null) {
 
  */
 
-export function BitcoinFarmPanel({
-	mode,
+export function BitcoinFarmPanel() {
+	const { station, mode, currentLevel } = useStationDetails();
 
-	fallbackData,
-}: {
-	mode: TarkovJsonGameMode;
-
-	fallbackData: ProfitPageData | null;
-}) {
-	const { station, stations, currentLevel } = useStationDetails();
-
-	const power = useHideoutPower(mode, fallbackData, stations);
+	const power = useHideoutPower();
 
 	const now = useNow();
 

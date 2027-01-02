@@ -1,3 +1,4 @@
+import type { LocalCatalog } from "../catalog/local";
 import { localPreview, previewCatalog } from "../catalog/preview";
 import { queryOptions } from "@tanstack/react-query";
 import type { TarkovJsonGameMode } from "../game-mode";
@@ -49,12 +50,17 @@ function pageQueryOptions<T>(
 	domain: string,
 	path: string,
 	complete: (data: T) => boolean,
+	project: (catalog: LocalCatalog) => Promise<T>,
 	parts: readonly unknown[] = [],
 ) {
 	return queryOptions({
 		queryKey: gameDataKey(mode, domain, ...parts),
-		queryFn: async ({ signal }) =>
-			requireComplete(await fetchJson<T>(path, { signal }), complete, "Some page data is unavailable."),
+		queryFn: async ({ signal, client }) =>
+			requireComplete(
+				localPreview ? await project(await previewCatalog(client, mode)) : await fetchJson<T>(path, { signal }),
+				complete,
+				"Some page data is unavailable.",
+			),
 		staleTime: PAGE_DATA_STALE_TIME,
 		retry: false,
 		meta: { retentionGroup: "page-data", inactiveQueryLimit: 12 },
@@ -67,6 +73,7 @@ export function hideoutPageQueryOptions(mode: TarkovJsonGameMode) {
 		"hideout-page",
 		`/api/page-data/hideout?mode=${mode}`,
 		isCompleteHideoutPageData,
+		async (catalog) => (await import("../catalog/hideout")).hideout(catalog),
 	);
 }
 
@@ -76,6 +83,7 @@ export function stationDetailQueryOptions(mode: TarkovJsonGameMode, stationId: s
 		"station-detail",
 		`/api/page-data/station?${new URLSearchParams({ mode, stationId })}`,
 		isCompleteHideoutPageData,
+		async (catalog) => (await import("../catalog/hideout")).hideout(catalog, stationId),
 		[stationId],
 	);
 }
@@ -86,6 +94,7 @@ export function stationRecipeQueryOptions(mode: TarkovJsonGameMode, stationId: s
 		"station-recipes",
 		`/api/page-data/station?${new URLSearchParams({ mode, stationId, view: "recipes" })}`,
 		isCompleteProfitPageData,
+		async (catalog) => (await import("../catalog/hideout")).recipes(catalog, stationId),
 		[stationId],
 	);
 }
@@ -96,6 +105,10 @@ export function itemChecklistPageQueryOptions(mode: TarkovJsonGameMode) {
 		"items-page",
 		`/api/page-data/items?mode=${mode}`,
 		isCompleteItemChecklistPageData,
+		async (catalog) =>
+			(await import("../catalog/getItemChecklistPageData")).getItemChecklistPageData(mode, catalog.repo, {
+				includePrices: false,
+			}),
 	);
 }
 
@@ -116,6 +129,7 @@ export function questWorkspacePageQueryOptions(mode: TarkovJsonGameMode, devQuer
 			"quests-page",
 			`/api/page-data/quests?${params}`,
 			isCompleteQuestWorkspaceIndex,
+			async (catalog) => (await import("../catalog/quests")).workspace(catalog, devQuery),
 			[devQuery, format],
 		),
 		retry: retryMissingIndex,
@@ -132,6 +146,7 @@ export function questPreviewItemsQueryOptions(mode: TarkovJsonGameMode, devQuery
 			"quest-preview-items",
 			`/api/page-data/quests/items?${params}`,
 			(data) => !data.error,
+			async (catalog) => (await import("../catalog/quests")).previewItems(catalog, devQuery),
 			[devQuery],
 		),
 		retry: retryMissingIndex,
@@ -149,6 +164,10 @@ export function kappaChecklistPageQueryOptions(mode: TarkovJsonGameMode) {
 		"kappa-page",
 		`/api/page-data/kappa?mode=${mode}`,
 		isCompleteKappaChecklistPageData,
+		async (catalog) =>
+			(await import("../catalog/getKappaChecklistPageData")).getKappaChecklistPageData(mode, catalog.repo, {
+				includePrices: false,
+			}),
 	);
 }
 
@@ -158,6 +177,7 @@ export function profitPageQueryOptions(mode: TarkovJsonGameMode) {
 		"recipes-crafts-barters",
 		`/api/page-data/profit?mode=${mode}&prices=none`,
 		isCompleteProfitPageData,
+		async (catalog) => (await import("../catalog/hideout")).profit(catalog),
 		["unpriced-v1"],
 	);
 }

@@ -355,7 +355,7 @@ than mixing datasets or reporting a missing entity.
 
 ### Local catalog preview
 
-In development a full navigation with `?catalog=local` selects [local reads](../src/lib/catalog/preview.ts) for the document lifetime. [The dev endpoint](../src/app/api/dev/catalog/route.ts) serves the newest completed run in the standalone or worker output roots and is disabled in production. [The browser adapter](../src/lib/catalog/local.ts) shares one mode-scoped download across search, inventory demand, prices, bulk market data and item projections. Reload to select a newer release. Unsupported routes and server rendering can still use the normal database path. Item history and per-item analysis are unavailable in this preview.
+[Source selection](../src/lib/catalog/preview.ts) defaults to local snapshots in development. Set `NEXT_PUBLIC_CATALOG_SOURCE=api` in `.env.local` and restart Next to use the production API path. Run `pnpm --dir catalog-generator run once` to generate snapshots. [The development endpoint](../src/app/api/dev/catalog/route.ts) reads the newest completed standalone or worker export. [The browser adapter](../src/lib/catalog/local.ts) shares one download per mode across search, hideout, station recipes, items, quest workspace, prices and bulk market data. These pages skip database prefetch in local mode. Failed loads stay visible for retry. Reload to select a newer release. Item history and per-item analysis are unavailable locally. Other routes can still use the database.
 
 ### Server read caching
 

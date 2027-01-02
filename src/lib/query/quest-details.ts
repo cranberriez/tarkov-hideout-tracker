@@ -1,4 +1,5 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import { localPreview, previewCatalog } from "../catalog/preview";
 import type { TarkovJsonGameMode } from "../game-mode";
 import type { QuestDetailsData } from "@/types/quest-workspace";
 import type { FullQuest } from "@/types/quests";
@@ -35,10 +36,28 @@ interface PendingQuest {
 	resolve: (data: QuestDetailData) => void;
 	reject: (error: unknown) => void;
 }
-const pending = new Map<string, PendingQuest[]>();
+const queues = new WeakMap<QueryClient, Map<string, PendingQuest[]>>();
+
+async function loadBatch(client: QueryClient, mode: TarkovJsonGameMode, ids: string[], devQuery: string | null) {
+	if (localPreview) {
+		const { details } = await import("../catalog/quests");
+		return details(await previewCatalog(client, mode), ids, devQuery);
+	}
+	const params = new URLSearchParams({ mode, ids: ids.join(",") });
+	if (devQuery) params.set("q", devQuery);
+	return fetchJson<QuestDetailsData>(`/api/quests/details?${params}`);
+}
 
 /** Coalesce simultaneous per-quest queries. Batch combinations never become client cache keys. */
-function requestQuest(mode: TarkovJsonGameMode, id: string, devQuery: string | null, signal: AbortSignal) {
+function requestQuest(
+	client: QueryClient,
+	mode: TarkovJsonGameMode,
+	id: string,
+	devQuery: string | null,
+	signal: AbortSignal,
+) {
+	const pending = queues.get(client) ?? new Map<string, PendingQuest[]>();
+	queues.set(client, pending);
 	return new Promise<QuestDetailData>((resolve, reject) => {
 		const key = JSON.stringify([mode, devQuery]);
 		const existing = pending.get(key);
@@ -59,10 +78,8 @@ function requestQuest(mode: TarkovJsonGameMode, id: string, devQuery: string | n
 			for (let offset = 0; offset < active.length; offset += 50) {
 				const batch = active.slice(offset, offset + 50);
 				const ids = [...new Set(batch.map((request) => request.id))].sort();
-				const params = new URLSearchParams({ mode, ids: ids.join(",") });
-				if (devQuery) params.set("q", devQuery);
 				// One cancelled observer must not abort another quest's shared request.
-				void fetchJson<QuestDetailsData>(`/api/quests/details?${params}`)
+				void loadBatch(client, mode, ids, devQuery)
 					.then((data) => {
 						for (const request of batch) {
 							if (request.signal.aborted) {
@@ -84,7 +101,7 @@ function requestQuest(mode: TarkovJsonGameMode, id: string, devQuery: string | n
 export function questDetailQueryOptions(mode: TarkovJsonGameMode, questId: string, devQuery: string | null = null) {
 	return queryOptions({
 		queryKey: gameDataKey(mode, "quest-detail", "v1", devQuery, questId),
-		queryFn: ({ signal }) => requestQuest(mode, questId, devQuery, signal),
+		queryFn: ({ signal, client }) => requestQuest(client, mode, questId, devQuery, signal),
 		staleTime: 5 * 60 * 1000,
 		retry: false,
 		meta: { retentionGroup: "quest-details", inactiveQueryLimit: 100 },

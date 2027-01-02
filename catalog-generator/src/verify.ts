@@ -1,3 +1,10 @@
+import { getCompletedItemsConversionData } from "../../src/lib/catalog/getCompletedItemsConversionData";
+import { getLegacyProfileConversionData } from "../../src/lib/catalog/getLegacyProfileConversionData";
+import { validateDataStatusPayload } from "../../src/lib/query/status";
+import { hideout, recipes, profit } from "../../src/lib/catalog/hideout";
+import { workspace, previewItems, details, progress } from "../../src/lib/catalog/quests";
+import { getItemChecklistPageData } from "../../src/lib/catalog/getItemChecklistPageData";
+import { getKappaChecklistPageData } from "../../src/lib/catalog/getKappaChecklistPageData";
 import assert from "node:assert/strict";
 import { releases } from "./releases";
 import { readFile } from "node:fs/promises";
@@ -20,6 +27,30 @@ export async function verify(root: string) {
 		assert.deepEqual(assemble(catalog, market).missing, missing);
 		const local = indexSnapshot({ ...catalog, market, missing, format }, mode);
 		assert.ok((await local.requirements()).stations.length);
+		assert.equal(validateDataStatusPayload(local.status, mode).releaseId, catalog.version);
+		assert.equal((await getLegacyProfileConversionData(mode, local.repo)).stations.length, catalog.stations.length);
+		assert.ok((await getCompletedItemsConversionData(mode, local.repo)).items.length);
+		const other = TARKOV_JSON_GAME_MODES.find((m) => m !== mode)!;
+		await assert.rejects(local.repo.quests.getAll(other), /mode mismatch/);
+		const stationId = catalog.crafts[0].stationId;
+		const checklist = await getItemChecklistPageData(mode, local.repo, { includePrices: false });
+		assert.ok(checklist.items?.length && checklist.stations?.length);
+		const kappa = await getKappaChecklistPageData(mode, local.repo, { includePrices: false });
+		assert.ok(kappa.collectorQuest && kappa.items.length);
+		assert.ok((await hideout(local)).stations?.length);
+		assert.ok((await hideout(local, stationId)).stations?.some((station) => station.id === stationId));
+		for (const graph of [await recipes(local, stationId), await profit(local)]) {
+			assert.ok(graph.items?.length && Object.values(graph.errors).every((error) => error === null));
+		}
+		const index = await workspace(local, null);
+		const questId = index.quests?.[0]?.id;
+		assert.ok(questId && !index.error);
+		assert.equal((await previewItems(local, null)).error, null);
+		assert.ok((await progress(local, questId, null)).rows?.length);
+		const detail = await details(local, [questId], null);
+		assert.equal(detail.catalogVersion, catalog.version);
+		assert.equal(detail.quests?.[0]?.id, questId);
+		assert.equal(local.item(catalog.items[0].id)?.id, catalog.items[0].id);
 		for (const id of new Set([
 			catalog.crafts[0].productItemId,
 			catalog.barters[0].offeredItemId,

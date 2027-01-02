@@ -3,9 +3,7 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DataNotice } from "@/components/ui/data-notice";
-import type { TarkovJsonGameMode } from "@/lib/game-mode";
 import { useUserStore } from "@/lib/stores/useUserStore";
-import type { ProfitPageData } from "@/types/contracts";
 import { WikiSection } from "../components/WikiSection";
 import { useStationDetails } from "../StationDetailsContext";
 import { StationCraftRow } from "./StationCraftRow";
@@ -17,19 +15,13 @@ import { useStationCraftData, useStationCraftEvaluations } from "./useStationCra
  * Crafts available at the saved level; "All levels" adds locked higher-level crafts and is
  * hidden once the station is maxed. Hidden entirely when the station has no tracked crafts.
  */
-export function StationCraftsSection({
-	mode,
-	fallbackData,
-}: {
-	mode: TarkovJsonGameMode;
-	fallbackData: ProfitPageData | null;
-}) {
+export function StationCraftsSection() {
 	const { station, currentLevel } = useStationDetails();
 	const isMaxed = currentLevel >= station.levels.length;
 	const [showAllLevels, setShowAllLevels] = useState(false);
 	const allLevels = showAllLevels && !isMaxed;
 	const completedQuests = useUserStore((state) => state.completedQuests);
-	const { query, enabled, data } = useStationCraftData(mode, fallbackData);
+	const { query, enabled, data } = useStationCraftData();
 	const all = useMemo(() => {
 		const names = new Map((data?.items ?? []).map((item) => [item.id, item.shortName || item.name]));
 		return stationCrafts(data?.crafts ?? [], station.id, (itemId) => names.get(itemId) ?? "");
@@ -38,7 +30,7 @@ export function StationCraftsSection({
 		() => filterCrafts(all, allLevels, currentLevel),
 		[all, allLevels, currentLevel],
 	);
-	const { evaluationsById, itemsById, status, unavailableReason } = useStationCraftEvaluations(mode, data, visible);
+	const { evaluationsById, itemsById, status, unavailableReason } = useStationCraftEvaluations(data, visible);
 
 	if (!data && (query.isPending || !enabled)) return <StationCraftsSkeleton />;
 	if (!data || data.errors.crafts) {

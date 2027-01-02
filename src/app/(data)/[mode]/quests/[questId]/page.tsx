@@ -5,6 +5,7 @@ import { HydrationBoundary } from "@tanstack/react-query";
 import { questPath } from "@/lib/entity-routes";
 import type { TarkovJsonGameMode } from "@/lib/game-mode";
 import { decodeRouteParam } from "@/lib/utils/route-param";
+import { localPreview } from "@/lib/catalog/preview";
 import { isDev } from "@/lib/is-dev";
 import { QuestDetailIdentity, QuestDetailRoute } from "@/features/quests/workspace/QuestDetailRoute";
 import { DEV_QUEST_FIXTURES, DEV_QUEST_QUERY } from "@/features/quests/dev-quest-fixture";
@@ -50,6 +51,7 @@ async function readRoute({ params, searchParams }: QuestPageProps) {
 
 export async function generateMetadata(props: QuestPageProps): Promise<Metadata> {
 	const { gameMode, dataMode, questId, devQuery } = await readRoute(props);
+	if (localPreview) return { title: "Quest details", robots: { index: false, follow: true } };
 	const {
 		data: { quest },
 	} = await loadQuest(dataMode, questId, devQuery);
@@ -75,6 +77,7 @@ export async function generateMetadata(props: QuestPageProps): Promise<Metadata>
 
 export default async function QuestPage(props: QuestPageProps) {
 	const { dataMode: mode, questId, devQuery } = await readRoute(props);
+	if (localPreview) return <QuestDetailRoute questId={questId} />;
 	const { data } = await loadQuest(mode, questId, devQuery);
 	if (!data.quest && !data.error) notFound();
 	const options = questDetailQueryOptions(mode, questId, devQuery);

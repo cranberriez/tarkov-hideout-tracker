@@ -1,3 +1,5 @@
+import { stationGraph } from "./station-graph";
+import { catalogUrl } from "./preview";
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import type { Snapshot } from "../../../catalog-generator/src/model";
 import type { TarkovDataRepository } from "../../types/catalog-repository";
@@ -40,29 +42,43 @@ export function indexSnapshot(snapshot: Snapshot, mode: TarkovJsonGameMode) {
 		items.some((i) => !Object.hasOwn(market.prices, i.id))
 	)
 		throw new Error("Incomplete catalog");
+	const summaries = lookup(items);
+	const domain = (updatedAt: number) => ({ available: true, updatedAt, diagnostics: null, error: null });
 	const byItem = lookup(items.map((item) => ({ ...item, buyFromTrader: market.offers[item.id] ?? [] })));
 	const byQuest = lookup(quests),
 		byTrader = lookup(traders),
 		byStation = lookup(stations);
-	const result = <T>(data: T, updatedAt: number) => ({ data, updatedAt });
+	const result = <T>(requested: TarkovJsonGameMode, data: T, updatedAt: number) => {
+		if (requested !== mode) throw new Error("Catalog mode mismatch");
+		return { data, updatedAt };
+	};
 	const repo: TarkovDataRepository = {
-		items: { getByIds: async (_, ids) => result(byItem(ids), updatedAt.items) },
-		hideout: { getStations: async () => result(stations, updatedAt.stations) },
+		items: {
+			getByIds: async (requested, ids, options) =>
+				result(requested, options?.includeOffers === false ? summaries(ids) : byItem(ids), updatedAt.items),
+		},
+		hideout: { getStations: async (requested) => result(requested, stations, updatedAt.stations) },
 		traders: {
-			getAll: async () => result(traders, updatedAt.traders),
-			getByIds: async (_, ids) => result(byTrader(ids), updatedAt.traders),
+			getAll: async (requested) => result(requested, traders, updatedAt.traders),
+			getByIds: async (requested, ids) => result(requested, byTrader(ids), updatedAt.traders),
 		},
 		quests: {
-			getAll: async () => result(quests, updatedAt.quests),
-			getByIds: async (_, ids) => result(byQuest(ids), updatedAt.quests),
+			getIndexSource: async (requested) => result(requested, quests, updatedAt.quests),
+			getAll: async (requested) => result(requested, quests, updatedAt.quests),
+			getByIds: async (requested, ids) => result(requested, byQuest(ids), updatedAt.quests),
 		},
 		recipes: {
-			getCrafts: async () => result(crafts, updatedAt.crafts),
-			getBarters: async () => result(barters, updatedAt.barters),
+			getForStation: async (requested, stationId, extraItemIds) => {
+				if (requested !== mode) throw new Error("Catalog mode mismatch");
+				return stationGraph(snapshot, stationId, extraItemIds);
+			},
+			getCrafts: async (requested) => result(requested, crafts, updatedAt.crafts),
+			getBarters: async (requested) => result(requested, barters, updatedAt.barters),
 		},
 		prices: {
-			getCurrent: async (_, ids) =>
+			getCurrent: async (requested, ids) =>
 				result(
+					requested,
 					Object.fromEntries(ids.filter((id) => Object.hasOwn(market.prices, id)).map((id) => [id, market.prices[id]])),
 					market.pricesUpdatedAt ?? 0,
 				),
@@ -73,13 +89,29 @@ export function indexSnapshot(snapshot: Snapshot, mode: TarkovJsonGameMode) {
 	};
 	const search = { ...buildSearchManifest(mode, items, quests, traders), releaseId: version };
 	return {
+		mode,
+		repo,
+		item: (id: string) => {
+			const found = summaries([id]);
+			return Object.hasOwn(found, id) ? found[id] : null;
+		},
+		status: {
+			mode,
+			releaseId: version,
+			stations: domain(updatedAt.stations),
+			items: domain(updatedAt.items),
+			quests: domain(updatedAt.quests),
+			crafts: domain(updatedAt.crafts),
+			barters: domain(updatedAt.barters),
+			prices: { changedAt: market.pricesUpdatedAt, checkedAt: null, error: null },
+		},
 		version,
 		search,
 		market,
 		counts: { items: items.length, quests: quests.length, recipes: crafts.length + barters.length },
 		requirements: () => getUploaderSummaryData(mode, repo),
 		async view(domain: "relations" | "usage" | "acquisition", id: string) {
-			if (!byItem([id])[id]) throw new Error("Unknown catalog item");
+			if (!Object.hasOwn(byItem([id]), id)) throw new Error("Unknown catalog item");
 			if (domain === "relations") return getItemRelationsData(id, mode, repo);
 			if (domain === "usage") return getItemUsageData(id, mode, repo);
 			const tree = await getItemAcquisitionTreeData(id, mode, repo);
@@ -95,6 +127,8 @@ export function indexSnapshot(snapshot: Snapshot, mode: TarkovJsonGameMode) {
 	};
 }
 
+export type LocalCatalog = ReturnType<typeof indexSnapshot>;
+
 export function catalogOptions(mode: TarkovJsonGameMode) {
 	return queryOptions({
 		queryKey: gameDataKey(mode, "local-catalog"),
@@ -103,7 +137,7 @@ export function catalogOptions(mode: TarkovJsonGameMode) {
 		retry: false,
 		queryFn: async ({ signal }) => {
 			const start = performance.now();
-			const data = await fetchJson<Snapshot>("/api/dev/catalog?mode=" + mode, { signal });
+			const data = await fetchJson<Snapshot>(catalogUrl(mode), { signal });
 			const catalog = indexSnapshot(data, mode);
 			return { ...catalog, loadMs: Math.round(performance.now() - start) };
 		},

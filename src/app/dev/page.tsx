@@ -61,9 +61,9 @@ export default async function DevPage({
 				</p>
 				<a
 					className="inline-flex text-sm font-semibold text-brand"
-					href={`/${getGameModeForDataMode(mode.value).slug}/items/inventory?catalog=local`}
+					href={`/${getGameModeForDataMode(mode.value).slug}/items/inventory`}
 				>
-					Preview local catalogs
+					Open inventory
 				</a>
 			</header>
 			<div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border bg-card px-5 py-3 text-sm">

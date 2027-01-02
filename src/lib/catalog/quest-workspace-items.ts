@@ -1,6 +1,6 @@
 import type { ItemSummary } from "@/types/items";
 
-export { getQuestWorkspaceItemIds } from "../../lib/quests/quest-item-ids";
+export { getQuestWorkspaceItemIds } from "../quests/quest-item-ids";
 
 /** Full item details are loaded by the existing item dialog, never by the workspace. */
 export function toQuestWorkspaceItem(item: ItemSummary): ItemSummary {

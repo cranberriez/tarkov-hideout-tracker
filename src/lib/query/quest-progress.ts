@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { localPreview, previewCatalog } from "../catalog/preview";
 import type { TarkovJsonGameMode } from "../game-mode";
 import type { QuestProgressData } from "../../types/quest-workspace";
 import { cacheQuestScope, readQuestProgress } from "./quest-progress-cache";
@@ -14,8 +15,8 @@ export function questProgressQueryOptions(
 ) {
 	return queryOptions({
 		queryKey: gameDataKey(mode, "quest-progress", devQuery, "v2", rootId, version),
-		queryFn: async ({ signal }): Promise<QuestProgressData> => {
-			if (version && !devQuery) {
+		queryFn: async ({ signal, client }): Promise<QuestProgressData> => {
+			if (!localPreview && version && !devQuery) {
 				const rows = await readQuestProgress(mode, version, rootId);
 				if (rows) return { rootId, rows, catalogVersion: version, error: null };
 			}
@@ -23,11 +24,13 @@ export function questProgressQueryOptions(
 			if (version) params.set("version", version);
 			if (devQuery) params.set("q", devQuery);
 			const data = requireComplete(
-				await fetchJson<QuestProgressData>("/api/page-data/quests?" + params, { signal }),
+				localPreview
+					? await (await import("../catalog/quests")).progress(await previewCatalog(client, mode), rootId, devQuery)
+					: await fetchJson<QuestProgressData>("/api/page-data/quests?" + params, { signal }),
 				(data) => data.rootId === rootId && !data.error && !!data.rows?.some((row) => row.id === rootId),
 				"Quest connections unavailable.",
 			);
-			if (!devQuery && data.catalogVersion && data.rows)
+			if (!localPreview && !devQuery && data.catalogVersion && data.rows)
 				void cacheQuestScope(mode, data.catalogVersion, rootId, data.rows);
 			return data;
 		},

@@ -1,7 +1,9 @@
 "use client";
 
+import type { TarkovJsonGameMode } from "@/lib/game-mode";
+import { StationRecipeSections } from "./crafts/StationRecipeSections";
 import { ModeLink } from "@/components/core/ModeLink";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { ChevronRight, Clock } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { DataNotice } from "@/components/ui/data-notice";
@@ -27,17 +29,16 @@ import { buildLevelOverview, remainingStationItems, summarizeRemaining } from ".
 
 /**
  * `/hideout/stations/[stationId]`. The viewed level is local page state; saved levels
- * change only through LevelControls. `crafts` is a server-streamed slot that reads
- * the selection through StationDetailsContext.
+ * change only through LevelControls.
  */
 export function StationDetailsPage({
 	station,
 	data,
-	crafts,
+	mode,
 }: {
 	station: Station;
 	data: HideoutPageData;
-	crafts?: ReactNode;
+	mode: TarkovJsonGameMode;
 }) {
 	const stations = useMemo(() => data.stations ?? [station], [data.stations, station]);
 	const items = useDeferredPriceItems(data.items);
@@ -124,7 +125,7 @@ export function StationDetailsPage({
 	);
 
 	return (
-		<StationDetailsProvider value={{ station, stations, currentLevel }}>
+		<StationDetailsProvider value={{ mode, station, stations, currentLevel }}>
 			<main className="container mx-auto flex flex-col gap-5 px-4 py-6 sm:px-6 sm:py-8">
 				<nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-subtle-foreground">
 					<ModeLink href="/hideout" className="transition-colors hover:text-foreground">
@@ -207,7 +208,7 @@ export function StationDetailsPage({
 								</div>
 							)}
 							<OfflineBonusNotice stationId={station.id} />
-							{crafts}
+							<StationRecipeSections />
 						</div>
 					</article>
 

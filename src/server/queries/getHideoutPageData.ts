@@ -1,68 +1,12 @@
-import type { TarkovDataRepository } from "@/server/repositories/tarkov-data/types";
+import type { TarkovDataRepository } from "@/types/catalog-repository";
 import type { TarkovDataMode } from "@/types/common";
-import type { HideoutPageData } from "@/types/contracts";
-import { getDefaultRepository, getStationItemIds, mergePricedItems } from "./query-utils";
+import { getHideoutPageData as project } from "../../lib/catalog/getHideoutPageData";
+import { getDefaultRepository } from "./query-utils";
 
 export async function getHideoutPageData(
 	mode: TarkovDataMode,
 	repository?: TarkovDataRepository,
-	options: { includePrices?: boolean; stationId?: string } = {},
-): Promise<HideoutPageData> {
-	const dataRepository = repository ?? (await getDefaultRepository());
-	const stationsResult = await Promise.allSettled([dataRepository.hideout.getStations(mode)]).then(
-		([result]) => result,
-	);
-
-	if (stationsResult.status === "rejected") {
-		return {
-			stations: null,
-			items: null,
-			itemIds: [],
-			unresolvedItemIds: [],
-			freshness: {
-				stationsUpdatedAt: null,
-				itemsUpdatedAt: null,
-				pricesUpdatedAt: null,
-			},
-			errors: {
-				stations: "Hideout station data could not be loaded.",
-				items: "Item data could not be loaded without hideout stations.",
-				prices: "Price data could not be loaded without hideout stations.",
-			},
-		};
-	}
-
-	const stations = stationsResult.value.data;
-	const itemIds = getStationItemIds(
-		options.stationId ? stations.filter((station) => station.id === options.stationId) : stations,
-	).sort();
-	// Station definitions remain complete for FiR pooling, dependency previews and power bonuses.
-	const [itemsResult, pricesResult] = await Promise.allSettled([
-		dataRepository.items.getByIds(mode, itemIds, { includeOffers: false }),
-		options.includePrices === false
-			? Promise.resolve({ data: {}, updatedAt: null })
-			: dataRepository.prices.getCurrent(mode, itemIds),
-	]);
-	const itemRecords = itemsResult.status === "fulfilled" ? itemsResult.value.data : null;
-	const priceRecords = pricesResult.status === "fulfilled" ? pricesResult.value.data : {};
-	const merged = itemRecords
-		? mergePricedItems(itemIds, itemRecords, priceRecords)
-		: { items: null, unresolvedItemIds: [...itemIds] };
-
-	return {
-		stations,
-		items: merged.items,
-		itemIds,
-		unresolvedItemIds: merged.unresolvedItemIds,
-		freshness: {
-			stationsUpdatedAt: stationsResult.value.updatedAt,
-			itemsUpdatedAt: itemsResult.status === "fulfilled" ? itemsResult.value.updatedAt : null,
-			pricesUpdatedAt: pricesResult.status === "fulfilled" ? pricesResult.value.updatedAt : null,
-		},
-		errors: {
-			stations: null,
-			items: itemsResult.status === "rejected" ? "Hideout item summaries could not be loaded." : null,
-			prices: pricesResult.status === "rejected" ? "Hideout item prices could not be loaded." : null,
-		},
-	};
+	options?: Parameters<typeof project>[2],
+) {
+	return project(mode, repository ?? (await getDefaultRepository()), options);
 }

@@ -24,9 +24,9 @@ whose `adjustItems` flag (default on) moves the level's items out of or back int
 inventory. The station page's viewed level is local: browsing never changes the saved
 level. [station-details-model](../src/features/hideout/details/station-details-model.ts)
 derives per-level state and remaining cost (missing units × cheaper of flea and trader).
-Station crafts stream through a Suspense slot that hydrates the shared unpriced profit
-query and use the [profit](profits.md) calculator; Bitcoin Farm and Generator panels are
-described there too.
+Station crafts and power panels share the route mode and station through
+[StationDetailsContext](../src/features/hideout/details/StationDetailsContext.tsx)
+so they use the same station-scoped [recipe graph](profits.md).
 
 [item-pooling.ts](../src/lib/utils/item-pooling.ts) aggregates stable requirement IDs and
 item IDs across remaining levels or just the next level. Hidden stations and individually

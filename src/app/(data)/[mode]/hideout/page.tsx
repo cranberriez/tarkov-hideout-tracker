@@ -1,3 +1,4 @@
+import { localPreview } from "@/lib/catalog/preview";
 import type { Metadata } from "next";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { HideoutQueryPage } from "@/features/hideout/HideoutQueryPage";
@@ -21,6 +22,7 @@ export async function generateMetadata({ params }: { params: ModeRouteParams }):
 
 export default async function HideoutPage({ params }: { params: ModeRouteParams }) {
 	const { dataMode: gameMode } = await readRouteGameMode(params);
+	if (localPreview) return <HideoutQueryPage mode={gameMode} fallbackData={null} />;
 	const options = hideoutPageQueryOptions(gameMode);
 	const { state, fallbackData } = await prefetchPageData(
 		options.queryKey,

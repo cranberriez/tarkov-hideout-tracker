@@ -1,3 +1,4 @@
+import { localPreview } from "@/lib/catalog/preview";
 import { readRouteGameMode, type ModeRouteParams } from "@/server/route-game-mode";
 import { getProfitPageData } from "@/server/queries/getProfitPageData";
 import { HydrationBoundary } from "@tanstack/react-query";
@@ -10,6 +11,7 @@ import type { ProfitPageKind } from "./types";
 /** `?recipe=` is read by the client table (rendered after prices load), so the route stays static. */
 export async function ProfitPage({ kind, params }: { kind: ProfitPageKind; params: ModeRouteParams }) {
 	const { dataMode: mode } = await readRouteGameMode(params);
+	if (localPreview) return <ProfitQueryPage mode={mode} kind={kind} fallbackData={null} />;
 	const options = profitPageQueryOptions(mode);
 	const { state, fallbackData } = await prefetchPageData(
 		options.queryKey,

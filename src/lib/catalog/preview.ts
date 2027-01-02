@@ -1,9 +1,12 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { TarkovJsonGameMode } from "../game-mode";
 import { isDev } from "../is-dev";
-// Pin a source for one page lifetime. A hard navigation resets the query cache.
-export const localPreview =
-	isDev && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("catalog") === "local";
+// Server rendering and browser queries must agree before either starts reading.
+export const localPreview = isDev && process.env.NEXT_PUBLIC_CATALOG_SOURCE !== "api";
+
+export function catalogUrl(mode: TarkovJsonGameMode) {
+	return "/api/dev/catalog?mode=" + mode;
+}
 
 export async function previewCatalog(client: QueryClient, mode: TarkovJsonGameMode) {
 	const { loadCatalog } = await import("./local");

@@ -1,17 +1,18 @@
 # Barter and crafting profits
 
 Both profit routes enter [ProfitPage](../src/features/profit-pages/ProfitPage.tsx),
-which loads [getProfitPageData](../src/server/queries/getProfitPageData.ts) and
+which uses the shared [profit projection](../src/lib/catalog/getProfitPageData.ts) and
 renders [ProfitPageClient](../src/features/profit-pages/ProfitPageClient.tsx).
 Craft Planner consumes the same mode-keyed `recipes-crafts-barters` Query cache.
 Station pages use a separate mode/station query containing that station's crafts and
 their complete backwards acquisition dependencies, evaluated with the shared calculator,
-skills and overrides. Indexed station/output reads build the graph without reading all
-recipes; visited item IDs stop cycles without silently truncating dependencies. Generator
+skills and overrides. Indexed database reads and the local
+[snapshot traversal](../src/lib/catalog/station-graph.ts) follow every input across both
+graphs. Visited item IDs stop cycles without truncating dependencies. Generator
 adds fuel acquisition dependencies; Bitcoin Farm adds fuel, GPU and Bitcoin inputs.
 Stations without crafts or power inputs receive an empty graph and request no recipe prices.
-Server pages prefetch and hydrate that payload, and client refetches update every
-consumer without duplicating the graph arrays. The metadata query supplies both normalized recipe graphs, referenced items, and
+Profit and planner pages prefetch on the server in database mode. Local mode and
+station recipe queries load in the browser. The metadata query supplies both normalized recipe graphs, referenced items, and
 compact trader/station presentation without prices. The shared mode/item price
 cache loads the named recipes scope for profit lists and Craft Planner, reusing prices
 from other pages. Station pages request only their graph's explicit item IDs in bounded batches.

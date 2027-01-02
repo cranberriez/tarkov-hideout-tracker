@@ -1,8 +1,8 @@
+import { localPreview } from "@/lib/catalog/preview";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { HydrationBoundary } from "@tanstack/react-query";
-import { StationRecipeSections } from "@/features/hideout/details/crafts/StationRecipeSections";
 import { StationDetailQueryPage } from "@/features/hideout/details/StationDetailQueryPage";
 import { STATIC_STATIONS } from "@/lib/data/static-stations";
 import { stationPath } from "@/lib/entity-routes";
@@ -37,6 +37,11 @@ const loadHideout = cache(async (gameMode: TarkovJsonGameMode, stationId: string
 export async function generateMetadata({ params }: StationPageProps): Promise<Metadata> {
 	const { gameMode, dataMode } = await readRouteGameMode(params);
 	const stationId = decodeRouteParam((await params).stationId);
+	if (localPreview) {
+		// Seasonal stations can be present in the snapshot but absent from the bundled setup list.
+		const name = STATIC_STATIONS.find((station) => station.id === stationId)?.name;
+		return { title: name ? `${name} (Hideout)` : "Hideout station", robots: { index: false, follow: true } };
+	}
 	const station = (await loadHideout(dataMode, stationId)).data.stations?.find((entry) => entry.id === stationId);
 	if (!station) return { title: "Hideout station unavailable", robots: { index: false, follow: true } };
 	return {
@@ -49,6 +54,9 @@ export async function generateMetadata({ params }: StationPageProps): Promise<Me
 export default async function StationPage({ params }: StationPageProps) {
 	const { dataMode: activeMode } = await readRouteGameMode(params);
 	const stationId = decodeRouteParam((await params).stationId);
+	if (localPreview) {
+		return <StationDetailQueryPage mode={activeMode} stationId={stationId} fallbackData={null} />;
+	}
 	const { gameMode, data } = await loadHideout(activeMode, stationId);
 	// Missing stations 404 only when the station list itself loaded.
 	if (data.stations && !data.stations.some((entry) => entry.id === stationId)) notFound();
@@ -62,12 +70,7 @@ export default async function StationPage({ params }: StationPageProps) {
 
 	return (
 		<HydrationBoundary state={state}>
-			<StationDetailQueryPage
-				mode={gameMode}
-				stationId={stationId}
-				fallbackData={fallbackData}
-				crafts={<StationRecipeSections mode={activeMode} fallbackData={null} />}
-			/>
+			<StationDetailQueryPage mode={gameMode} stationId={stationId} fallbackData={fallbackData} />
 		</HydrationBoundary>
 	);
 }
