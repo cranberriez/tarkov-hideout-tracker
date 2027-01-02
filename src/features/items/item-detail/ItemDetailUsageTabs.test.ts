@@ -27,6 +27,7 @@ test("usage tab content scrolls independently below a fixed tab bar", () => {
 				hiddenStations: {},
 				questItemState: null,
 				questRewards: [],
+				questUnlocks: () => [],
 				anyOfGroups: [],
 				itemDetailsById: {},
 				traderOffers: [],

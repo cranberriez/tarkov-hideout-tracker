@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Activity, ChartNoAxesCombined, ClipboardList, Hammer, ShoppingCart, Wrench } from "lucide-react";
 import type { DerivedQuestAnyOfGroup, DerivedQuestItemState, QuestRewardLink } from "@/lib/quests/quest-item-index";
 import { ItemDetailHideoutRequirements, type StationRequirementEntry } from "./ItemDetailHideoutRequirements";
-import { ItemDetailQuestRequirements } from "./ItemDetailQuestRequirements";
+import { ItemDetailQuestRequirements, type ItemDetailQuestRequirementsProps } from "./ItemDetailQuestRequirements";
 import { ItemDetailSection } from "./ItemDetailSection";
 import { ItemDetailAcquisition } from "./ItemDetailAcquisition";
 import { ItemDetailCrafting } from "./ItemDetailCrafting";
@@ -41,6 +41,7 @@ interface ItemDetailUsageTabsProps {
 	hiddenStations: Record<string, boolean>;
 	questItemState: DerivedQuestItemState | null;
 	questRewards: QuestRewardLink[];
+	questUnlocks: ItemDetailQuestRequirementsProps["questUnlocks"];
 	anyOfGroups: DerivedQuestAnyOfGroup[];
 	itemDetailsById: Record<string, ItemSummary>;
 	traderOffers: ItemTraderOffer[];
@@ -83,6 +84,7 @@ export function ItemDetailUsageTabs({
 	hiddenStations,
 	questItemState,
 	questRewards,
+	questUnlocks,
 	anyOfGroups,
 	itemDetailsById,
 	traderOffers,
@@ -218,6 +220,7 @@ export function ItemDetailUsageTabs({
 									selectedItemImageLink={selectedItemImageLink}
 									questItemState={questItemState}
 									questRewards={questRewards}
+									questUnlocks={questUnlocks}
 									anyOfGroups={anyOfGroups}
 									itemDetailsById={itemDetailsById}
 									completedQuests={completedQuests}

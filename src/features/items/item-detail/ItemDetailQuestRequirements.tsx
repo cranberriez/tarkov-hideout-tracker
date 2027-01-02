@@ -7,7 +7,10 @@ import type {
 	DerivedQuestItemState,
 	QuestRewardLink,
 } from "@/lib/quests/quest-item-index";
-import { QuestLink } from "@/components/entities/quest-link";
+import { useState } from "react";
+import { StandaloneQuestDrawer } from "@/features/quests/GlobalQuestDrawer";
+import { useQuestDetails } from "@/features/quests/useQuestDetails";
+import type { QuestUnlock } from "./quest-unlocks";
 import { useUserStoreHydrated } from "@/lib/query/game-data";
 import { hasDisplayQuestLevel } from "@/lib/quests/quest-display";
 import type { ItemSummary } from "@/types/items";
@@ -15,7 +18,8 @@ import { ItemDetailSection } from "./ItemDetailSection";
 import { ItemDetailItemChip } from "./ItemDetailItemChip";
 import { itemImageUrl } from "@/lib/utils/item-images";
 
-interface ItemDetailQuestRequirementsProps {
+export interface ItemDetailQuestRequirementsProps {
+	questUnlocks: (id: string) => QuestUnlock[];
 	selectedItemId: string;
 	selectedItemImageLink?: string;
 	questItemState: DerivedQuestItemState | null;
@@ -29,6 +33,7 @@ export function ItemDetailQuestRequirements({
 	selectedItemId,
 	selectedItemImageLink,
 	questItemState,
+	questUnlocks,
 	questRewards,
 	anyOfGroups,
 	itemDetailsById,
@@ -51,12 +56,18 @@ export function ItemDetailQuestRequirements({
 				<ItemDetailSection title="Required for quests">
 					<div className="space-y-1.5">
 						{relatedQuests.map((quest) => (
-							<QuestRow key={quest.questId} quest={quest} itemImageLink={selectedItemImageLink} />
+							<QuestRow
+								key={quest.questId}
+								quest={quest}
+								unlocks={questUnlocks(quest.questId)}
+								itemImageLink={selectedItemImageLink}
+							/>
 						))}
 						{sortedGroups.map((group) => (
 							<AnyOfGroupRow
 								key={group.groupId}
 								group={group}
+								unlocks={questUnlocks(group.questId)}
 								selectedItemId={selectedItemId}
 								itemDetailsById={itemDetailsById}
 							/>
@@ -71,6 +82,7 @@ export function ItemDetailQuestRequirements({
 							<QuestRewardRow
 								key={reward.questId}
 								reward={reward}
+								unlocks={questUnlocks(reward.questId)}
 								itemImageLink={selectedItemImageLink}
 								completed={!!completedQuests[reward.questId]}
 							/>
@@ -83,10 +95,12 @@ export function ItemDetailQuestRequirements({
 }
 
 function QuestRewardRow({
+	unlocks,
 	reward,
 	itemImageLink,
 	completed,
 }: {
+	unlocks: QuestUnlock[];
 	reward: QuestRewardLink;
 	itemImageLink?: string;
 	completed: boolean;
@@ -113,10 +127,7 @@ function QuestRewardRow({
 							<span className="rounded-md bg-success/10 px-1.5 py-0.5 text-[10px] text-success">Completed</span>
 						)}
 					</div>
-					<div className="mt-1 text-xs text-muted-foreground">
-						{reward.traderName}
-						{hasDisplayQuestLevel(reward.minPlayerLevel) ? ` · Level ${reward.minPlayerLevel}` : ""}
-					</div>
+					<QuestMetadata quest={reward} unlocks={unlocks} />
 				</div>
 				<ItemRequirementCount imageLink={itemImageLink} standardCount={reward.count} firCount={0} />
 				<QuestActions questId={reward.questId} questName={reward.questName} wikiLink={reward.questWikiLink} />
@@ -125,7 +136,15 @@ function QuestRewardRow({
 	);
 }
 
-function QuestRow({ quest, itemImageLink }: { quest: DerivedQuestItemQuest; itemImageLink?: string }) {
+function QuestRow({
+	quest,
+	itemImageLink,
+	unlocks,
+}: {
+	unlocks: QuestUnlock[];
+	quest: DerivedQuestItemQuest;
+	itemImageLink?: string;
+}) {
 	const standardCount = quest.requiredCount - quest.requiredFirCount;
 	const isCompleted = useUserStoreHydrated() && quest.status === "completed";
 
@@ -159,10 +178,7 @@ function QuestRow({ quest, itemImageLink }: { quest: DerivedQuestItemQuest; item
 						</span>
 						<QuestStatus status={quest.status} />
 					</div>
-					<div className="mt-1 text-xs text-muted-foreground">
-						{quest.traderName}
-						{hasDisplayQuestLevel(quest.minPlayerLevel) ? ` · Level ${quest.minPlayerLevel}` : ""}
-					</div>
+					<QuestMetadata quest={quest} unlocks={unlocks} />
 				</div>
 				<ItemRequirementCount
 					imageLink={itemImageLink}
@@ -176,21 +192,34 @@ function QuestRow({ quest, itemImageLink }: { quest: DerivedQuestItemQuest; item
 }
 
 function AnyOfGroupRow({
+	unlocks,
 	group,
 	selectedItemId,
 	itemDetailsById,
 }: {
+	unlocks: QuestUnlock[];
 	group: DerivedQuestAnyOfGroup;
 	selectedItemId: string;
 	itemDetailsById: Record<string, ItemSummary>;
 }) {
 	const isCompleted = useUserStoreHydrated() && group.status === "completed";
-	const groupItems = group.itemIds
-		.map((itemId) => itemDetailsById[itemId])
+	const [expanded, setExpanded] = useState(false);
+	const needsDetails =
+		expanded && (group.totalItemCount > group.itemIds.length || group.itemIds.some((id) => !itemDetailsById[id]));
+	const details = useQuestDetails(needsDetails ? [group.questId] : []);
+	const objective = details.quests[0]?.objectives.find((entry) => group.groupId === `${group.questId}:${entry.id}`);
+	const ids = new Set(group.itemIds);
+	if (objective && "itemIds" in objective) {
+		for (const id of objective.itemIds) ids.add(id);
+	}
+	const extra = new Map(details.items.map((item) => [item.id, item]));
+	const groupItems = [...ids]
+		.map((itemId) => itemDetailsById[itemId] ?? extra.get(itemId))
 		.filter((item): item is ItemSummary => !!item);
 	const selectedItem = groupItems.find((item) => item.id === selectedItemId);
 	const otherItems = groupItems.filter((item) => item.id !== selectedItemId);
-	const previewItems = selectedItem ? [selectedItem, ...otherItems.slice(0, 5)] : groupItems.slice(0, 6);
+	const ordered = selectedItem ? [selectedItem, ...otherItems] : groupItems;
+	const previewItems = ordered.slice(0, 6);
 	const hiddenItemCount = Math.max(group.totalItemCount - previewItems.length, 0);
 
 	return (
@@ -227,10 +256,7 @@ function AnyOfGroupRow({
 						)}
 						<QuestStatus status={group.status} />
 					</div>
-					<div className="mt-1 text-xs text-muted-foreground">
-						{group.traderName}
-						{hasDisplayQuestLevel(group.minPlayerLevel) ? ` · Level ${group.minPlayerLevel}` : ""}
-					</div>
+					<QuestMetadata quest={group} unlocks={unlocks} />
 				</div>
 				<ItemRequirementCount
 					imageLink={selectedItem ? itemImageUrl(selectedItem) : undefined}
@@ -244,17 +270,68 @@ function AnyOfGroupRow({
 				{group.objectiveLabel}
 			</div>
 			<div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-				{previewItems.map((item) => (
+				{(expanded ? ordered : previewItems).map((item) => (
 					<ItemDetailItemChip
 						key={item.id}
 						item={item}
+						preferShortName
 						className={`text-[11px] ${item.id === selectedItemId ? "ring-1 ring-brand/25" : "opacity-75"}`}
 					/>
 				))}
 				{hiddenItemCount > 0 && (
-					<span className="px-1.5 text-[11px] text-muted-foreground">+{hiddenItemCount} more</span>
+					<button
+						type="button"
+						aria-expanded={expanded}
+						onClick={() => setExpanded(!expanded)}
+						className="rounded px-2 py-1 text-xs font-medium text-brand hover:bg-brand/10"
+					>
+						{expanded ? "Show less" : `+${hiddenItemCount} more`}
+					</button>
 				)}
+				{expanded &&
+					(details.fetching ? (
+						<span role="status">Loading items…</span>
+					) : (
+						groupItems.length < group.totalItemCount && (
+							<span role="status" className="text-xs text-warning">
+								{group.totalItemCount - groupItems.length} items unavailable
+								{details.error && (
+									<button type="button" onClick={details.retry} className="ml-2 underline">
+										Retry
+									</button>
+								)}
+							</span>
+						)
+					))}
 			</div>
+		</div>
+	);
+}
+
+function QuestMetadata({
+	quest,
+	unlocks,
+}: {
+	quest: Pick<QuestRewardLink, "traderName" | "minPlayerLevel">;
+	unlocks: QuestUnlock[];
+}) {
+	const ready = useUserStoreHydrated();
+	return (
+		<div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+			<span>{quest.traderName}</span>
+			{!unlocks.length && hasDisplayQuestLevel(quest.minPlayerLevel) && <span>LVL {quest.minPlayerLevel}</span>}
+			{ready &&
+				unlocks.map(({ label, met, detail }, index) => (
+					<span
+						key={index}
+						title={detail}
+						className={`inline-flex max-w-full items-center gap-1 wrap-anywhere ${met ? "text-success" : "text-warning"}`}
+					>
+						{met ? <CheckCircle size={12} className="shrink-0" /> : <Circle size={11} className="shrink-0" />}
+						<span className="sr-only">{met ? "Met: " : "Needed: "}</span>
+						{label}
+					</span>
+				))}
 		</div>
 	);
 }
@@ -311,17 +388,19 @@ function QuestActions({
 	questName: string;
 	wikiLink?: string | null;
 }) {
+	const [open, setOpen] = useState(false);
 	return (
 		<div className="flex shrink-0 items-center gap-3 text-[11px] max-sm:ml-auto">
-			<QuestLink
-				questId={questId}
-				name={questName}
+			<button
+				type="button"
+				aria-haspopup="dialog"
+				onClick={() => setOpen(true)}
 				aria-label={`View quest: ${questName}`}
 				className="flex items-center gap-1 font-medium text-foreground transition-colors hover:text-brand"
-				preview={false}
 			>
 				View <ArrowRight size={12} />
-			</QuestLink>
+			</button>
+			{open && <StandaloneQuestDrawer id={questId} onClose={() => setOpen(false)} />}
 			{wikiLink && (
 				<a
 					href={wikiLink}

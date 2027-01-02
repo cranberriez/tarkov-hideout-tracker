@@ -133,7 +133,7 @@ function requirementAllowsActiveStatus(requirement: QuestPrerequisite) {
 	return requirement.status.some((status) => status.trim().toLowerCase() === "active");
 }
 
-function isQuestRequirementSatisfied(
+export function isQuestRequirementSatisfied(
 	requirement: QuestPrerequisite,
 	profile: QuestAvailabilityProfile,
 	questsById: ReadonlyMap<string, QuestAvailabilityQuest>,

@@ -134,6 +134,7 @@ export function ItemDetailModalContent(props: ItemDetailModalProps) {
 									hiddenStations={vm.hiddenStations}
 									questItemState={vm.questItemState}
 									questRewards={vm.questRewards}
+									questUnlocks={vm.questUnlocks}
 									anyOfGroups={vm.questAnyOfGroupState}
 									itemDetailsById={vm.itemDetailsById}
 									traderOffers={vm.traderOffers}

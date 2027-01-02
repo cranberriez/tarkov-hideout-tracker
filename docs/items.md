@@ -152,6 +152,9 @@ UI only when opened.
   cannot hide an item's quest references. Only active specific-item requirements add demand.
   Any-of groups appear as uses but neither add
   FiR demand to every eligible item nor subtract from that item's own requirements.
+  [Quest rows](../src/features/items/item-detail/ItemDetailQuestRequirements.tsx) reuse
+  the mode-scoped quest detail cache only when an expanded group exceeds the relation
+  preview. Match the objective by ID so other hand-ins and rewards stay out of the group.
 
 ## Entity hover previews
 

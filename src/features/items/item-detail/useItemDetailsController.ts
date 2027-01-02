@@ -12,6 +12,7 @@ import { useShallow } from "zustand/react/shallow";
 import { useUserStore } from "@/lib/stores/useUserStore";
 import { formatRelativeUpdatedAt } from "@/lib/utils/format-time";
 import { computeNeeds } from "@/lib/utils/item-needs";
+import { createQuestUnlockLookup } from "./quest-unlocks";
 import { deriveQuestAnyOfGroups, deriveQuestItemState } from "@/lib/quests/quest-item-index";
 import { toTarkovJsonGameMode, type TarkovJsonGameMode } from "@/lib/game-mode";
 import { useUserStoreHydrated } from "@/lib/query/game-data";
@@ -164,7 +165,7 @@ export function useItemDetailsController({
 	const isFiat = selectedItem?.normalizedName === "dollars" || selectedItem?.normalizedName === "euros";
 	const relativeUpdatedAt = formatRelativeUpdatedAt(marketPrice?.updatedAt ?? null);
 	const owned = store.itemCounts[selectedItemId] ?? EMPTY_OWNED;
-	const { questItemState, questAnyOfGroupState, questRewards } = useMemo(() => {
+	const { questItemState, questAnyOfGroupState, questRewards, questUnlocks } = useMemo(() => {
 		const questDerivationOptions = {
 			extraTaskCounts: store.extraTaskCounts,
 			completedQuests: store.completedQuests,
@@ -188,6 +189,7 @@ export function useItemDetailsController({
 		const questItemEntry = itemRelations?.questItemIndex.find((entry) => entry.itemId === selectedItemId);
 		const anyOfGroups = itemRelations?.questAnyOfGroups.filter((group) => group.itemIds.includes(selectedItemId));
 		return {
+			questUnlocks: createQuestUnlockLookup(questDerivationOptions.quests, questDerivationOptions),
 			questItemState: questItemEntry ? deriveQuestItemState(questItemEntry, questDerivationOptions) : null,
 			questAnyOfGroupState: anyOfGroups?.length ? deriveQuestAnyOfGroups(anyOfGroups, questDerivationOptions) : [],
 			questRewards: itemRelations?.questRewardIndex.find((entry) => entry.itemId === selectedItemId)?.quests ?? [],
@@ -463,6 +465,7 @@ export function useItemDetailsController({
 		questItemState,
 		questAnyOfGroupState,
 		questRewards,
+		questUnlocks,
 		demandSummary,
 		needsBreakdown,
 		itemDetailsById,
