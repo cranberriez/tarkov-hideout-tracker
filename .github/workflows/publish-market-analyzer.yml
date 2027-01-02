@@ -7,6 +7,7 @@ on:
     branches: [development]
     paths:
       - market-analyzer/**
+      - catalog-generator/src/**
       - src/server/**
       - src/lib/**
       - src/types/**
@@ -49,6 +50,9 @@ jobs:
 
       - name: Typecheck worker
         run: pnpm exec tsc --noEmit -p market-analyzer
+
+      - name: Test catalog generator
+        run: pnpm -C catalog-generator test
 
       - name: Test worker
         run: pnpm -C market-analyzer run test

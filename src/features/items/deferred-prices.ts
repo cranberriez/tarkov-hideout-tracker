@@ -1,3 +1,4 @@
+import { localPreview, previewCatalog } from "../../lib/catalog/preview";
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { gameDataKey } from "../../lib/query/scope";
 import { fetchJson, ResponseValidationError } from "../../lib/query/request";
@@ -114,7 +115,12 @@ function queuePrice(client: QueryClient, mode: TarkovDataMode, id: string, signa
 export function itemPriceQueryOptions(client: QueryClient, mode: TarkovDataMode, itemId: string, scope?: PriceScope) {
 	return queryOptions({
 		queryKey: gameDataKey(mode, "item-price", itemId),
-		queryFn: ({ signal }) => queuePrice(client, mode, itemId, signal, scope),
+		queryFn: async ({ signal }) => {
+			if (localPreview) {
+				return (await previewCatalog(client, mode)).market.prices[itemId] ?? null;
+			}
+			return queuePrice(client, mode, itemId, signal, scope);
+		},
 		staleTime: PRICE_STALE_TIME,
 		gcTime: PRICE_GC_TIME,
 		retry: false,

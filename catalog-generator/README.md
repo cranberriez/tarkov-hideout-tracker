@@ -11,11 +11,11 @@ pnpm --dir catalog-generator run typecheck
 
 `once` uses the existing `DATABASE_URL` (environment first, then root `.env.local`, then `.env`). It can wake the configured database. [The reader](src/generate.ts) takes one repeatable-read, read-only snapshot across the modes in [GAME_MODE_CONFIG](../src/lib/game-mode.ts). Passing that connection to the site's readers bypasses Next caches. The CLI makes no provider requests, database writes, uploads or cache invalidations.
 
-Each finished run gets its own ignored `output/<UTC timestamp>/` directory. Only consume timestamped directories. Incomplete writes stay under `.staging-*`. Keep the snapshots you need for comparisons. No automatic pruning runs. `verify` loads the latest completed files offline, checks references and reconstructs the compact search index. It prints fresh measurements without changing the files.
+Each finished run gets its own ignored `output/<UTC timestamp>/` directory. Only consume timestamped directories. Incomplete writes stay under `.staging-*`. The [retention job](src/releases.ts) keeps two full marked releases per output root. Older unmarked directories and directories containing other files are left untouched. Each changes.json lists added, removed and updated catalog IDs against the previous release and flags market changes. `verify` loads the latest completed files offline, checks references and reconstructs the compact search index. It prints fresh measurements without changing the files.
 
 ## Snapshot
 
-[The adapter](src/source.ts) reads the catalog and the market worker's last persisted data separately. [Assembly](src/model.ts) joins them in one JSON file per mode. The worker can later supply the market input directly. This prototype does not schedule or modify the worker.
+[The adapter](src/source.ts) reads the catalog and the market worker's last persisted data separately. [Assembly](src/model.ts) joins them in one JSON file per mode. The [worker](../market-analyzer/README.md#worker-commands) can run this job after updates. It reads committed data from PostgreSQL and leaves web delivery unchanged. The standalone command remains available for local tests.
 
 - Item summaries, types and preset parts appear once in the item list. Station requirements, quest objectives, crafts and barters preserve stable IDs. The client can index by ID and derive relations, usage and acquisition paths. No expanded per-item trees are included.
 - Market data includes current price records, trader offers and bulk analysis with sparklines where applicable. A price record can have no usable flea quote. Trader-only seasons exclude stale flea analysis. Market data can change without a catalog version bump, so the version alone is unsafe as a file cache key.
@@ -26,6 +26,6 @@ Each finished run gets its own ignored `output/<UTC timestamp>/` directory. Only
 
 ## Possible next steps
 
-1. Try a local file reader on one item view. Check results against existing queries across modes, including missing data, and measure browser memory and startup.
+1. Expand the [local preview](../src/lib/catalog/local.ts) beyond item views after comparing results, browser memory and startup.
 2. Compare combined files with independently refreshed market data. Test worker handoff and rollback locally.
 3. Inventory remaining server dependencies and try a static build before choosing hosting or storage.

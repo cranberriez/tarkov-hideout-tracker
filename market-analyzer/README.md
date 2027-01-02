@@ -180,6 +180,9 @@ Without registry access, build and load an image by hand, and do not run `update
 
 ### Worker commands
 
+The existing image, service name and updater also run the optional [catalog exporter](../catalog-generator/README.md). Run `docker compose exec market-analyzer node dist/worker.cjs export` to write all modes under `/data/catalogs` without starting a market cycle. For scheduled generation, set `CATALOG_EXPORT=1` in the worker environment and recreate the container. [The scheduler](src/main.ts) exports on startup and once after cycles containing successful catalog, flush or analysis work. Failed exports retry independently. Generation uses a separate read-only database snapshot and does not publish files. The two most recent marked releases are retained.
+
+
 With the deployment filename, use
 `docker compose -f compose.deploy.yml exec market-analyzer node dist/worker.cjs <command>`.
 

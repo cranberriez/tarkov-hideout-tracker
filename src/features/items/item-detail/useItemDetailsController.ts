@@ -1,5 +1,6 @@
 "use client";
 
+import { localPreview } from "../../../lib/catalog/preview";
 import { craftingDuration } from "@/lib/price-calculation/crafting-skill";
 import { isDev } from "@/lib/is-dev";
 import { craftRequiredItems, isTrackedCraft } from "@/lib/price-calculation/craft-rules";
@@ -398,6 +399,7 @@ export function useItemDetailsController({
 	const showInventory = !isRouble;
 	const showMarket = !isRouble && hasItemMarketData(marketPrice);
 	const showPriceHistory =
+		!localPreview &&
 		!isRouble &&
 		!isFiat &&
 		!usesEuroTraders(tarkovMode) &&

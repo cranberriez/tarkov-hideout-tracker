@@ -1,3 +1,7 @@
+import { compare, prune, releases } from "./releases";
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { assemble } from "./model";
@@ -61,4 +65,33 @@ test("exclude historical flea analytics in trader-only mode", () => {
 	assert.throws(() => assemble(catalog, { ...market, analytics: [] }), /empty market analytics/);
 	assert.throws(() => assemble(catalog, { ...market, fleaEnabled: false }), /Unexpected analytics/);
 	assert.deepEqual(assemble(catalog, { ...market, fleaEnabled: false, analytics: [] }).market.analytics, []);
+});
+
+test("compare stable IDs and report market-only changes independently", () => {
+	const { catalog, market } = fixture();
+	const a = assemble(catalog, market);
+	const b = assemble(
+		{ ...catalog, quests: [{ ...catalog.quests[0], name: "Changed" }] },
+		{ ...market, prices: { bolt: { price: 200 } } },
+	);
+	const diff = compare(a, b);
+	assert.equal(diff.marketChanged, true);
+	assert.deepEqual(diff.changes.quests.updated, ["quest"]);
+	assert.deepEqual(diff.changes.items.updated, []);
+});
+test("keep two releases and leave unrelated files and unmarked releases alone", async (t) => {
+	const root = await mkdtemp(join(tmpdir(), "catalog-retention-"));
+	t.after(() => rm(root, { recursive: true, force: true }));
+	for (const day of [1, 2, 3, 4]) {
+		const release = "2027-01-0" + day + "T00-00-00-000Z";
+		const dir = join(root, release);
+		await mkdir(dir);
+		for (const name of ["summary.md", "report.json", "regular.json", "pve.json", "pvp-season.json"])
+			await writeFile(join(dir, name), "{}");
+		if (day !== 1)
+			await writeFile(join(dir, "changes.json"), JSON.stringify({ generator: "tarkov-catalog-v1", release }));
+	}
+	const before = await releases(root);
+	await prune(root);
+	assert.deepEqual(await releases(root), [before[0], before[2], before[3]]);
 });

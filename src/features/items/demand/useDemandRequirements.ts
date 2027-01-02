@@ -1,5 +1,6 @@
 "use client";
 
+import { localPreview, previewCatalog } from "../../../lib/catalog/preview";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useShallow } from "zustand/react/shallow";
@@ -40,7 +41,10 @@ export function useDemandRequirements() {
 	const enabled = useGameDataEnabled(mode);
 	const query = useQuery({
 		queryKey: gameDataKey(mode, "uploader-requirements"),
-		queryFn: ({ signal }) => fetchJson<UploaderSummaryData>(`/api/page-data/uploader?mode=${mode}`, { signal }),
+		queryFn: async ({ signal, client }) =>
+			localPreview
+				? (await previewCatalog(client, mode)).requirements()
+				: fetchJson<UploaderSummaryData>(`/api/page-data/uploader?mode=${mode}`, { signal }),
 		enabled,
 		staleTime: 5 * 60 * 1000,
 		retry: false,

@@ -68,6 +68,7 @@ Paths omit the mode prefix where one applies.
 | `/settings` | [Settings](<../src/app/(data)/settings/page.tsx>) | [user state](user-state.md#player-progress-backups) |
 | `/sync` | [Companion sync](<../src/app/(data)/sync/page.tsx>) | [user state](user-state.md#companion-sync) |
 | `/news` | [News](../src/app/news/page.tsx) | — |
+| `/api/dev/catalog` | [Local catalog preview](../src/app/api/dev/catalog/route.ts) (development only) | [data layer](data-layer.md#local-catalog-preview) |
 | `/dev` | [Dataset status](../src/app/dev/page.tsx) (development only) | [operations](operations.md#current-dataset-dashboard) |
 | `/api/page-data/quests/items` | [Quest preview items](../src/app/api/page-data/quests/items/route.ts) | [data layer](data-layer.md) |
 

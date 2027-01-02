@@ -1,3 +1,5 @@
+import { generate } from "../../catalog-generator/src/generate";
+import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import { refreshCatalog } from "../../src/server/catalog/refresh-catalog";
@@ -14,7 +16,13 @@ import { flushMode } from "./flush";
 import { log, parseLogFormat, setLogFormat } from "./log";
 import { pollMode } from "./poll";
 import { loadRetention, retentionCutoff } from "./retention";
-import { catalogPassDomains, createSiteNotifier, DRAIN_TIMEOUT_MS, loadRevalidateConfig, type SiteNotifier } from "./revalidate";
+import {
+	catalogPassDomains,
+	createSiteNotifier,
+	DRAIN_TIMEOUT_MS,
+	loadRevalidateConfig,
+	type SiteNotifier,
+} from "./revalidate";
 import {
 	describeRunRequest,
 	mergeRunRequests,
@@ -73,6 +81,20 @@ class MarketWorker {
 	private readonly site: SiteNotifier = createSiteNotifier(loadRevalidateConfig());
 	/** How long superseded market observations are kept (clamped to a safe minimum); null when the purge is not opted in. */
 	private readonly retention = loadRetention();
+	private exportPending = process.env.CATALOG_EXPORT === "1";
+	private retryExportAt = 0;
+
+	async exportIfDue() {
+		if (this.stopping || !this.exportPending || Date.now() < this.retryExportAt) return;
+		try {
+			await generate(join(this.config.stateDirectory, "catalogs"), true);
+			this.exportPending = false;
+			log("catalog-exported", {});
+		} catch (error) {
+			this.retryExportAt = Date.now() + CATALOG_RETRY_MS;
+			log("catalog-export-failed", { error: describeError(error) });
+		}
+	}
 
 	/** Requests the mode's single warm once its pending revalidations have settled. */
 	warmSite(mode: TarkovDataMode): void {
@@ -216,6 +238,7 @@ class MarketWorker {
 			}
 			// Modes this worker does not run (a catalog pass notifies all three) and modes skipped above.
 			this.site.warmPending();
+			await this.exportIfDue();
 			this.keepStateDirectory();
 			const heartbeat: Omit<Heartbeat, "at"> = { modes: this.config.modes, failing: this.failing };
 			this.local.heartbeat(heartbeat);
@@ -245,6 +268,7 @@ class MarketWorker {
 			});
 			if (result) {
 				log("catalog-completed", result);
+				if (process.env.CATALOG_EXPORT === "1") this.exportPending = true;
 				// One write covers every mode, whichever modes this worker runs.
 				const changedModes = (result as { changedModes?: readonly string[] }).changedModes;
 				for (const mode of ALL_MODES) this.site.notify(mode, catalogPassDomains(mode, changedModes));
@@ -321,6 +345,7 @@ class MarketWorker {
 					const catalogUpdated = result.summary.catalogPriceStatus === "updated";
 					// Every completed flush, changed or not: the status page's "prices checked" time moves, and
 					// the database is awake for the flush anyway.
+					if (process.env.CATALOG_EXPORT === "1") this.exportPending = true;
 					this.site.notify(mode, catalogUpdated ? ["prices", "offers"] : ["prices"]);
 				}
 			} catch (error) {
@@ -359,6 +384,7 @@ class MarketWorker {
 			);
 			const { summary, ...fields } = run;
 			log("analysis", { ...fields, trend: summary.trend, confidence: summary.confidence, failed: summary.failed });
+			if (process.env.CATALOG_EXPORT === "1") this.exportPending = true;
 			this.site.notify(mode, ["analytics"]);
 			await this.purgeObservations(mode);
 		}
@@ -440,6 +466,10 @@ async function main() {
 	config.modes = modesArgument(args) ?? config.modes;
 	const local = new WorkerStateStore(config.stateDirectory);
 
+	if (command === "export") {
+		await generate(join(config.stateDirectory, "catalogs"));
+		return;
+	}
 	if (command === "health") {
 		process.exitCode = healthCheck(config) ? 0 : 1;
 		return;
@@ -462,7 +492,9 @@ async function main() {
 		return;
 	}
 	if (command !== "run" && command !== "once")
-		throw new UsageError(`Unknown command ${command}; use run, once, run-now, status, recheck-excluded or health`);
+		throw new UsageError(
+			`Unknown command ${command}; use run, once, export, run-now, status, recheck-excluded or health`,
+		);
 
 	const worker = new MarketWorker(config, local);
 	for (const signal of ["SIGINT", "SIGTERM"] as const)
@@ -485,6 +517,7 @@ async function main() {
 				// One warm per mode, after the push and analysis revalidations of this run.
 				worker.warmSite(mode);
 			}
+			await worker.exportIfDue();
 		} else {
 			const onStart = process.env.MARKET_RUN_ON_START?.trim();
 			if (onStart) worker.queueRun(parseRunSpec(onStart, config.modes), "MARKET_RUN_ON_START");

@@ -353,6 +353,10 @@ current revision internally. Multi-step stored reads pin that revision for their
 duration; if a catalog update changes it mid-read, the request fails transiently rather
 than mixing datasets or reporting a missing entity.
 
+### Local catalog preview
+
+In development a full navigation with `?catalog=local` selects [local reads](../src/lib/catalog/preview.ts) for the document lifetime. [The dev endpoint](../src/app/api/dev/catalog/route.ts) serves the newest completed run in the standalone or worker output roots and is disabled in production. [The browser adapter](../src/lib/catalog/local.ts) shares one mode-scoped download across search, inventory demand, prices, bulk market data and item projections. Reload to select a newer release. Unsupported routes and server rendering can still use the normal database path. Item history and per-item analysis are unavailable in this preview.
+
 ### Server read caching
 
 The catalog content_version changes through the

@@ -1,8 +1,4 @@
-import {
-	getQuestReferencedItemIds,
-	getRecipeGraphItemIds,
-	getStationItemIds,
-} from "../../src/server/queries/query-utils";
+import { getQuestReferencedItemIds, getRecipeGraphItemIds, getStationItemIds } from "../../src/lib/catalog/query-utils";
 import type { Catalog, Market } from "./source";
 
 function uniqueIds(label: string, rows: readonly { id: string }[]) {

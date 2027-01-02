@@ -91,6 +91,12 @@ function policy(entry: RoutePolicy): RoutePolicy {
 }
 
 export const ROUTE_CACHE_POLICY = {
+	"dev/catalog": policy({
+		reason: "Local catalog snapshots are development-only.",
+		domains: ["catalog", "prices", "offers", "analytics"],
+		complete: "privateNoStore",
+		uncachedBecause: "Local files can change on every generation.",
+	}),
 	// --- Page data (catalog-keyed payloads that embed independently refreshed trader offers) ---
 	"page-data/hideout": policy({
 		reason: "Catalog payload with trader offers; the CDN hour bounds how long a worker update goes unseen.",

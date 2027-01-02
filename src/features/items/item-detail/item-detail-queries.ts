@@ -1,3 +1,4 @@
+import { localPreview, previewCatalog } from "../../../lib/catalog/preview";
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { isPriceItemId } from "../../../lib/query/price-contract";
 import type { TarkovJsonGameMode } from "@/lib/game-mode";
@@ -34,7 +35,9 @@ function scopedItemViewQueryOptions<T>({
 			const params = new URLSearchParams({ mode });
 			if (inputVersion) params.set("inputs", inputVersion);
 			if (!onPricedPayload) params.set("prices", "none");
-			const payload = await fetchJson<T>(`/api/items/${encodeURIComponent(itemId)}/${path}?${params}`, { signal });
+			const payload = localPreview
+				? ((await (await previewCatalog(client, mode)).view(domain, itemId)) as T)
+				: await fetchJson<T>(`/api/items/${encodeURIComponent(itemId)}/${path}?${params}`, { signal });
 			requireComplete(payload, complete, partialMessage);
 			onPricedPayload?.(client, payload);
 			return payload;

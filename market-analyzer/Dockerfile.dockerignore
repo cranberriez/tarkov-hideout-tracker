@@ -11,3 +11,4 @@
 !market-analyzer/build.mjs
 !market-analyzer/tsconfig.json
 !market-analyzer/src/**
+!catalog-generator/src/**

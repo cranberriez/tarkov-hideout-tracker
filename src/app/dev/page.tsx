@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { GAME_MODE_CONFIG, GAME_MODES, type TarkovJsonGameMode } from "@/lib/game-mode";
+import { getGameModeForDataMode, GAME_MODE_CONFIG, GAME_MODES, type TarkovJsonGameMode } from "@/lib/game-mode";
 import { isDev } from "@/lib/is-dev";
 import { getCatalogDashboard, getMarketWorkerDashboard } from "@/server/db/postgres-dashboard";
 import { getSiteFeedback } from "@/server/site-rating/get-site-feedback";
@@ -59,6 +59,12 @@ export default async function DevPage({
 				<p className="text-sm leading-6 text-muted-foreground">
 					Current PostgreSQL catalog status for the selected game mode.
 				</p>
+				<a
+					className="inline-flex text-sm font-semibold text-brand"
+					href={`/${getGameModeForDataMode(mode.value).slug}/items/inventory?catalog=local`}
+				>
+					Preview local catalogs
+				</a>
 			</header>
 			<div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border bg-card px-5 py-3 text-sm">
 				<span className="font-semibold">Site feedback</span>

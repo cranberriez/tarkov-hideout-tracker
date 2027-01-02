@@ -14,7 +14,8 @@ await build({
 	target: "node22",
 	format: "cjs",
 	sourcemap: "linked",
-	external: ["pg-native"],
+	external: ["pg-native", "next/cache"],
+	alias: { "server-only": path.resolve(directory, "../node_modules/server-only/empty.js") },
 	plugins: [
 		{
 			name: "catalog-memory-repository-only",

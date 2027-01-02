@@ -1,3 +1,4 @@
+import { localPreview, previewCatalog } from "../catalog/preview";
 import { queryOptions } from "@tanstack/react-query";
 import type { TarkovJsonGameMode } from "../game-mode";
 import { PartialDataError, fetchJson, requireComplete } from "./request";
@@ -165,7 +166,13 @@ export function profitPageQueryOptions(mode: TarkovJsonGameMode) {
 export function marketPageQueryOptions(mode: TarkovJsonGameMode) {
 	return queryOptions({
 		queryKey: gameDataKey(mode, "market-page"),
-		queryFn: ({ signal }) => fetchJson<MarketPageData>(`/api/page-data/market?mode=${mode}`, { signal }),
+		queryFn: async ({ signal, client }): Promise<MarketPageData> => {
+			if (localPreview) {
+				const { market } = await previewCatalog(client, mode);
+				return { mode, items: market.analytics, latestRun: market.latestRun, invalidCount: 0, error: null };
+			}
+			return fetchJson<MarketPageData>(`/api/page-data/market?mode=${mode}`, { signal });
+		},
 		staleTime: PAGE_DATA_STALE_TIME,
 		meta: { retentionGroup: "page-data", inactiveQueryLimit: 12 },
 	});
