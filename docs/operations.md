@@ -61,6 +61,19 @@ Run `pnpm run dev` and open [localhost:3000](http://localhost:3000). A productio
 build uses pnpm run build followed by pnpm start. Database routes require initialized
 catalog data and bootstrapped offers/prices for every served mode.
 
+## Catalog delivery
+
+[Worker uploads](../market-analyzer/README.md#r2-publication) go to
+`tarkovhideout-catalog`. Its R2 custom domain `data.tarkovhideout.com` publicly
+serves every object by key. Only upload public mode snapshots and `latest.json`.
+Cloudflare manages the `data` DNS record through R2. Keep the Vercel records
+DNS-only and the development `r2.dev` endpoint disabled.
+
+Verify `/latest.json` and all three [release files](../src/lib/catalog/release.ts)
+over HTTPS. Scope cache rules to the data hostname, bypass the pointer and cache
+versioned JSON. The [Pages Function](../catalog-pages/_worker.js) remains available
+at `tarkovhideout-data.pages.dev` as a fallback for local testing.
+
 ## Measuring database activity locally
 
 Start a fresh server from PowerShell with logging enabled:

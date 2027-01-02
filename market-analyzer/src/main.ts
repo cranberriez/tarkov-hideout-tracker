@@ -1,3 +1,5 @@
+import { publishRelease, uploader } from "./publish";
+import { releases } from "../../catalog-generator/src/releases";
 import { generate } from "../../catalog-generator/src/generate";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -64,6 +66,14 @@ interface Heartbeat {
 	failing: Partial<Record<TarkovDataMode, { since: number; lastAttemptAt: number; error: string }>>;
 }
 
+async function exportCatalog(root: string, quiet = false) {
+	const release = await generate(root, quiet);
+	if (process.env.CATALOG_R2_BUCKET?.trim()) {
+		await publishRelease(root, release, uploader(process.env));
+		log("catalog-published", { release });
+	}
+}
+
 class MarketWorker {
 	private stopping = false;
 	private wake: (() => void) | null = null;
@@ -87,7 +97,7 @@ class MarketWorker {
 	async exportIfDue() {
 		if (this.stopping || !this.exportPending || Date.now() < this.retryExportAt) return;
 		try {
-			await generate(join(this.config.stateDirectory, "catalogs"), true);
+			await exportCatalog(join(this.config.stateDirectory, "catalogs"), true);
 			this.exportPending = false;
 			log("catalog-exported", {});
 		} catch (error) {
@@ -466,8 +476,16 @@ async function main() {
 	config.modes = modesArgument(args) ?? config.modes;
 	const local = new WorkerStateStore(config.stateDirectory);
 
+	if (command === "publish") {
+		const root = join(config.stateDirectory, "catalogs");
+		const release = (await releases(root)).at(-1);
+		if (!release) throw new UsageError("No completed catalog export");
+		await publishRelease(root, release, uploader(process.env));
+		log("catalog-published", { release });
+		return;
+	}
 	if (command === "export") {
-		await generate(join(config.stateDirectory, "catalogs"));
+		await exportCatalog(join(config.stateDirectory, "catalogs"));
 		return;
 	}
 	if (command === "health") {
@@ -493,7 +511,7 @@ async function main() {
 	}
 	if (command !== "run" && command !== "once")
 		throw new UsageError(
-			`Unknown command ${command}; use run, once, export, run-now, status, recheck-excluded or health`,
+			`Unknown command ${command}; use run, once, export, publish, run-now, status, recheck-excluded or health`,
 		);
 
 	const worker = new MarketWorker(config, local);

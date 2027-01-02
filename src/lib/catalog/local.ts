@@ -1,6 +1,7 @@
+import { readRemote } from "./remote";
 import { validateSnapshot } from "./validate";
 import { stationGraph } from "./station-graph";
-import { catalogUrl } from "./preview";
+import { catalogOrigin, catalogUrl } from "./preview";
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import type { Snapshot } from "../../../catalog-generator/src/model";
 import type { TarkovDataRepository } from "../../types/catalog-repository";
@@ -121,9 +122,11 @@ export function catalogOptions(mode: TarkovJsonGameMode) {
 		staleTime: Infinity,
 		gcTime: Infinity,
 		retry: false,
-		queryFn: async ({ signal }) => {
+		queryFn: async ({ signal, client }) => {
 			const start = performance.now();
-			const data = await fetchJson<Snapshot>(catalogUrl(mode), { signal });
+			const data = catalogOrigin
+				? await readRemote(catalogOrigin, mode, signal, client)
+				: await fetchJson<Snapshot>(catalogUrl(mode), { signal });
 			const catalog = indexSnapshot(data, mode);
 			return { ...catalog, loadMs: Math.round(performance.now() - start) };
 		},

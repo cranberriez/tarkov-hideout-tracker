@@ -360,7 +360,13 @@ See the [website cutover checklist](catalog-cutover.md) for remaining database r
 
 [Source selection](../src/lib/catalog/preview.ts) defaults to local snapshots in
 development. See [local setup](operations.md#local-setup) for generation and the API
-override. [The development endpoint](../src/app/api/dev/catalog/route.ts) reads the
+override. Set `NEXT_PUBLIC_CATALOG_ORIGIN` to the HTTPS bucket origin in development
+to test [remote snapshots](../src/lib/catalog/remote.ts). The browser pins one validated
+`latest.json` release across modes until reload. The sitemap reads the same source.
+[Direct R2 delivery](operations.md#catalog-delivery) uses bucket CORS for browser
+reads from the tracker and local development origins. Only versioned files are
+eligible for edge caching so the pointer always selects a completed upload.
+Without an origin, [the development endpoint](../src/app/api/dev/catalog/route.ts) reads the
 newest completed standalone or worker export. [The browser adapter](../src/lib/catalog/local.ts)
 shares one download per mode across search, hideout, station recipes, items, quests,
 games, prices, bulk market data, [status](../src/lib/query/status.ts) and
@@ -368,8 +374,7 @@ games, prices, bulk market data, [status](../src/lib/query/status.ts) and
 prefetch in local mode. Failed loads stay visible for retry. Reload to select a newer
 release. Item history and per-item analysis are unavailable locally. Other routes
 can still use the database. Local mode skips database cache warming. On indexable
-hosts the [sitemap](../src/app/sitemap.ts) reads the validated default-mode snapshot
-directly so missing files fail the request instead of publishing an incomplete list.
+hosts the [sitemap](../src/app/sitemap.ts) reads the validated default-mode snapshot so missing files fail the request instead of publishing an incomplete list.
 
 ### Server read caching
 

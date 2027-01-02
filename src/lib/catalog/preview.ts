@@ -4,6 +4,10 @@ import { isDev } from "../is-dev";
 // Server rendering and browser queries must agree before either starts reading.
 export const localPreview = isDev && process.env.NEXT_PUBLIC_CATALOG_SOURCE !== "api";
 
+export const catalogOrigin = localPreview
+	? process.env.NEXT_PUBLIC_CATALOG_ORIGIN?.trim().replace(/\/+$/, "")
+	: undefined;
+
 export function catalogUrl(mode: TarkovJsonGameMode) {
 	return "/api/dev/catalog?mode=" + mode;
 }

@@ -1,3 +1,4 @@
+import { RELEASE_NAME } from "../../src/lib/catalog/release";
 import { readFile, readdir, unlink, rmdir } from "node:fs/promises";
 import { join } from "node:path";
 import { TARKOV_JSON_GAME_MODES } from "../../src/lib/game-mode";
@@ -5,7 +6,7 @@ import type { Snapshot } from "./model";
 
 export async function releases(root: string) {
 	return (await readdir(root, { withFileTypes: true }))
-		.filter((entry) => entry.isDirectory() && /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z$/.test(entry.name))
+		.filter((entry) => entry.isDirectory() && RELEASE_NAME.test(entry.name))
 		.map((entry) => entry.name)
 		.sort();
 }

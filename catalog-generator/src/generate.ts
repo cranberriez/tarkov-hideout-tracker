@@ -66,4 +66,5 @@ export async function generate(root: string, quiet = false) {
 	await prune(root);
 	if (!quiet) console.log(markdown);
 	console.log("Local snapshot:", output);
+	return release;
 }

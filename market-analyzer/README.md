@@ -180,7 +180,13 @@ Without registry access, build and load an image by hand, and do not run `update
 
 ### Worker commands
 
-The existing image, service name and updater also run the optional [catalog exporter](../catalog-generator/README.md). Run `docker compose exec market-analyzer node dist/worker.cjs export` to write all modes under `/data/catalogs` without starting a market cycle. For scheduled generation, set `CATALOG_EXPORT=1` in the worker environment and recreate the container. [The scheduler](src/main.ts) exports on startup and once after cycles containing successful catalog, flush or analysis work. Failed exports retry independently. Generation uses a separate read-only database snapshot and does not publish files. The two most recent marked releases are retained.
+The existing image, service name and updater also run the optional [catalog exporter](../catalog-generator/README.md). Run `docker compose exec market-analyzer node dist/worker.cjs export` to write all modes under `/data/catalogs` without starting a market cycle. For scheduled generation, set `CATALOG_EXPORT=1` in the worker environment and recreate the container. [The scheduler](src/main.ts) exports on startup and once after cycles containing successful catalog, flush or analysis work. Failed exports retry independently. Generation uses a separate read-only database snapshot. The two most recent marked releases are retained on disk.
+
+#### R2 publication
+
+Set `CATALOG_R2_BUCKET=tarkovhideout-catalog` alongside `CATALOG_EXPORT=1` to upload after each scheduled export. In the VPS worker environment set `CATALOG_R2_ACCOUNT_ID`, `CATALOG_R2_ACCESS_KEY_ID` and `CATALOG_R2_SECRET_ACCESS_KEY` using an R2 Object Read & Write key scoped to that bucket. Recreate the container after changing its environment. Never send credentials to Next.js. On a workstation with a logged-in Cloudflare CLI, use `CATALOG_R2_TRANSPORT=cf` instead of S3 credentials.
+
+[The publisher](src/publish.ts) validates all modes before writing versioned JSON and updates `latest.json` last. A failed upload leaves the prior pointer intact and the scheduler retries. Run `node dist/worker.cjs publish` from the worker directory to upload the newest completed local export without querying Postgres. Use one publisher per bucket. Local pruning does not delete R2 objects. Retain the active release and allow time for open sessions before pruning older objects.
 
 
 With the deployment filename, use

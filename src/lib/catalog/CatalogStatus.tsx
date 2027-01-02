@@ -2,6 +2,7 @@
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Database } from "lucide-react";
 import { getGameModeForDataMode, TARKOV_JSON_GAME_MODES } from "../game-mode";
+import { catalogOrigin } from "./preview";
 import { catalogOptions } from "./local";
 
 export default function CatalogStatus() {
@@ -19,7 +20,7 @@ export default function CatalogStatus() {
 		<details className="fixed bottom-4 right-4 z-50 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-card text-sm text-foreground shadow-xl">
 			<summary className="flex cursor-pointer items-center gap-2 px-4 py-2 font-semibold">
 				<Database size={15} className="text-brand" />
-				Local catalogs{" "}
+				{catalogOrigin ? "R2 catalogs" : "Local catalogs"}{" "}
 				<span aria-live="polite" className="ml-auto text-muted-foreground">
 					{label}
 				</span>
@@ -68,7 +69,8 @@ export default function CatalogStatus() {
 					);
 				})}
 				<p className="text-xs text-muted-foreground">
-					Hideout, items, quests and market data share one snapshot per mode. Reload to pick up a newer export.
+					{catalogOrigin ? "Source · " + catalogOrigin.replace("https://", "") : "Local files"} · One snapshot per mode.
+					Reload to pick up a newer export.
 				</p>
 				<button type="button" className="mt-3 text-brand" onClick={() => location.reload()}>
 					Reload snapshots
