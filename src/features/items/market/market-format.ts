@@ -14,10 +14,7 @@ export function formatPercent(value: number | null, { signed = true } = {}) {
 export function formatSignedRoubles(value: number | null, compact = false) {
 	if (value === null) return EMPTY;
 	const amount = Math.abs(Math.round(value));
-	// Values just under a million would otherwise round to "1000k".
-	const text = compact
-		? `${amount >= 999_500 && amount < 1_000_000 ? "1.0m" : formatCompactRoubles(amount)} ₽`
-		: formatRoubles(amount);
+	const text = compact ? `${formatCompactRoubles(amount)} ₽` : formatRoubles(amount);
 	return `${value > 0 ? "+" : value < 0 ? "−" : ""}${text}`;
 }
 

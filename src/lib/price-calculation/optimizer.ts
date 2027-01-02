@@ -88,7 +88,10 @@ function sumDisplayPlanCost(plans: AcquisitionPlan[]) {
 	return total;
 }
 
-function ownedInputPlan({ itemId, count: quantity }: ItemAmountRef, context: PriceCalculationContext): AcquisitionPlan {
+export function ownedInputPlan(
+	{ itemId, count: quantity }: ItemAmountRef,
+	context: Omit<PriceCalculationContext, "craftsByItemId" | "bartersByItemId">,
+): AcquisitionPlan {
 	const item = context.itemsById[itemId];
 	const empty = emptyIngredientPlan(item, quantity, context.overrides, context);
 	if (empty) return empty;

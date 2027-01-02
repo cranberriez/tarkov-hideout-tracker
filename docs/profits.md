@@ -28,7 +28,14 @@ pass over the graphs using the shared [price-calculation engine](../src/lib/pric
 [optimizer.ts](../src/lib/price-calculation/optimizer.ts) chooses recursive
 acquisition routes; [prices.ts](../src/lib/price-calculation/prices.ts) resolves
 buy/sell inputs. Rows and item-modal recipe views consume completed evaluations
-rather than selecting routes independently.
+rather than selecting routes independently. The [recipe breakdown](../src/features/items/item-detail/recipe-route-choices.ts)
+applies manual choices by ingredient position and ancestor route so repeated items can
+differ across branches. Both views share the recalculated totals. Marking an input
+owned uses its net sale value without changing inventory or optimizer eligibility.
+The [whole-recipe ranking](../src/features/items/item-detail/recipe-routes.ts) merges
+ingredient combinations in cost order for a fixed output sale, including locked
+estimates and excluding hypothetical ownership. Only the requested prefix is
+materialized because nested alternatives multiply across ingredients.
 
 - Flea purchase and flea sale estimates share the robust minimum and stability
   model in [data layer](data-layer.md). Unstable mutable flea values remain usable

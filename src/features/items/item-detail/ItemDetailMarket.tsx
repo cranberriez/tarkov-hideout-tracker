@@ -92,7 +92,7 @@ export function ItemDetailMarket({
 					</div>
 					<div className="flex min-w-0 flex-wrap items-end justify-between gap-x-2">
 						<div
-							className={`mt-1 flex-col items-start font-mono text-2xl font-semibold ${unstable ? "text-warning" : "text-foreground"}`}
+							className={`flex flex-col items-start font-mono text-2xl font-semibold lg:text-xl ${unstable ? "text-warning" : "text-foreground"}`}
 						>
 							<div className="wrap-anywhere">{formatRoubles(fleaPrice)}</div>
 							{unstable && <span className="text-[10px] font-normal">value unstable</span>}
@@ -107,31 +107,36 @@ export function ItemDetailMarket({
 			{unstable && <ItemDetailPriceStability marketPrice={marketPrice} />}
 
 			{fleaPrice != null && details.length > 0 && !isFiat && (
-				<div className="mt-4 grid grid-cols-2">
+				<div className="mt-4 grid grid-cols-2 lg:mt-2 lg:gap-2">
 					{details.map((detail) => (
-						<div key={detail.label} className="px-3 py-2.5">
+						<div key={detail.label} className="px-3 py-2.5 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-1.5 lg:p-0">
 							<div className="text-[10px] uppercase tracking-wide text-muted-foreground">{detail.label}</div>
-							<div className="mt-1 wrap-anywhere font-mono text-sm text-foreground">{detail.value}</div>
+							<div className="mt-1 wrap-anywhere font-mono text-sm text-foreground lg:mt-0 lg:text-xs">
+								{detail.value}
+							</div>
 						</div>
 					))}
 				</div>
 			)}
 
 			{topTraderValuations.length > 0 && (
-				<div className="mt-3">
+				<div className="mt-3 lg:mt-2">
 					{fleaPrice != null && (
-						<div className="mb-2 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+						<div className="mb-2 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground lg:mb-1">
 							<Store size={12} /> Trader value
 						</div>
 					)}
-					<div className="space-y-1.5">
+					<div className="space-y-1.5 lg:space-y-1">
 						{topTraderValuations.map((offer) => {
 							return (
-								<div key={offer.traderId} className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1 text-xs">
+								<div
+									key={offer.traderId}
+									className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1 text-xs lg:p-0"
+								>
 									<img
 										src={traderImageUrl(offer.traderId)}
 										alt=""
-										className="size-7 shrink-0 rounded-full object-cover"
+										className="size-7 shrink-0 rounded-full object-cover lg:size-5"
 									/>
 									<span className="min-w-0 flex-1 truncate text-muted-foreground">
 										{traderInfo(offer.traderId).name}

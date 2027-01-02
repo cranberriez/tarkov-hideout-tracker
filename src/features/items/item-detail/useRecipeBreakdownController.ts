@@ -12,12 +12,15 @@ import { useUserStore } from "@/lib/stores/useUserStore";
 import { useModeRoute } from "@/lib/useModeRoute";
 import { useManualPriceOverrides } from "@/features/profit-pages/useManualPriceOverrides";
 import { useProfitOptions } from "@/features/profit-pages/useProfitOptions";
-import { withRequiredItemRoute } from "@/features/profit-pages/utils/recipes";
+import { applyRecipeChoices, changeRoute, type RouteChoices } from "./recipe-route-choices";
 import type { ProfitStationSource, RouteContext } from "@/features/profit-pages/types";
 import type { ItemSummary } from "@/types/items";
 import type { Trader } from "@/types/traders";
 import { useItemPrices } from "../useItemPrices";
 import { itemAcquisitionQueryOptions } from "./item-detail-queries";
+import { rankedRecipeRoutes } from "./recipe-routes";
+
+export type IngredientMode = "Best" | "Accessible" | "Buy all" | "Owned";
 
 function evaluate(input: RecipeCalculatorInput, target: RecipeBreakdownTarget): RecipeEvaluation | undefined {
 	const calculator = createRecipeCalculator(input);
@@ -51,10 +54,16 @@ export function useRecipeBreakdownController(target: RecipeBreakdownTarget) {
 		craftingSkillLevel,
 		hideoutManagementSkillLevel,
 		useTraderSaleForLockedOutputs,
-		allowCrafts,
-		allowBarters,
+		allowCrafts: craftsEnabled,
+		allowBarters: bartersEnabled,
+		valueOwnedInputs: ownedByDefault,
 		ignorePlayerLevel,
 	} = useProfitOptions(user.gameMode);
+	const [selectedMode, setSelectedMode] = useState<IngredientMode>();
+	const ingredientMode = selectedMode ?? (ownedByDefault ? "Owned" : "Accessible");
+	const valueOwnedInputs = ingredientMode === "Owned";
+	const allowCrafts = ingredientMode === "Best" || (craftsEnabled && ingredientMode !== "Buy all");
+	const allowBarters = ingredientMode === "Best" || (bartersEnabled && ingredientMode !== "Buy all");
 	const pricingPlayerLevel = ignorePlayerLevel ? undefined : user.playerLevel;
 	const treeQuery = useQuery(itemAcquisitionQueryOptions(mode, target.outputItem.id, { withPrices: true }));
 	const tree = treeQuery.data;
@@ -114,15 +123,32 @@ export function useRecipeBreakdownController(target: RecipeBreakdownTarget) {
 		[calculatorInput, overrides, target],
 	);
 	// Route choices are local to this view, like the profit table's per-row selections.
-	const [routeSelections, setRouteSelections] = useState<Record<number, string>>({});
-	const applyRoutes = (evaluation: RecipeEvaluation | undefined) =>
-		evaluation &&
-		Object.entries(routeSelections).reduce(
-			(current, [index, routeKey]) => withRequiredItemRoute(current, Number(index), routeKey),
-			evaluation,
-		);
-	const evaluation = applyRoutes(baseEvaluation);
-	const originalEvaluation = applyRoutes(baselineEvaluation);
+	const [routeLimit, setRouteLimit] = useState(0);
+	const routes = useMemo(() => {
+		if (!calculatorInput || !baseEvaluation || (!routeLimit && ingredientMode !== "Best")) return [];
+		const fullInput = { ...calculatorInput, overrides, allowCrafts: true, allowBarters: true };
+		const full = allowCrafts && allowBarters ? baseEvaluation : evaluate(fullInput, target);
+		return full ? rankedRecipeRoutes(full, fullInput, routeLimit + 1) : [];
+	}, [calculatorInput, baseEvaluation, overrides, allowCrafts, allowBarters, target, routeLimit, ingredientMode]);
+	const [manualChoices, setRouteSelections] = useState<RouteChoices>();
+	const routeSelections = useMemo(
+		() => manualChoices ?? (ingredientMode === "Best" ? routes[0]?.choices : undefined) ?? {},
+		[manualChoices, ingredientMode, routes],
+	);
+	const selected = useMemo(
+		() =>
+			baseEvaluation && calculatorInput
+				? applyRecipeChoices(baseEvaluation, { ...calculatorInput, overrides }, routeSelections, valueOwnedInputs)
+				: undefined,
+		[baseEvaluation, calculatorInput, overrides, routeSelections, valueOwnedInputs],
+	);
+	const originalEvaluation = useMemo(
+		() =>
+			baselineEvaluation && calculatorInput
+				? applyRecipeChoices(baselineEvaluation, calculatorInput, routeSelections, valueOwnedInputs).evaluation
+				: undefined,
+		[baselineEvaluation, calculatorInput, routeSelections, valueOwnedInputs],
+	);
 
 	const routeContext = useMemo<RouteContext>(
 		() => ({
@@ -136,6 +162,7 @@ export function useRecipeBreakdownController(target: RecipeBreakdownTarget) {
 	);
 	const pricingContext = useMemo(
 		() => ({
+			valueOwnedInputs,
 			playerLevel: pricingPlayerLevel,
 			useTraderSaleForLockedOutputs,
 			stationLevels: user.stationLevels,
@@ -148,6 +175,7 @@ export function useRecipeBreakdownController(target: RecipeBreakdownTarget) {
 			},
 		}),
 		[
+			valueOwnedInputs,
 			pricingPlayerLevel,
 			useTraderSaleForLockedOutputs,
 			user.stationLevels,
@@ -173,11 +201,19 @@ export function useRecipeBreakdownController(target: RecipeBreakdownTarget) {
 				: null;
 
 	return {
+		ingredientMode,
+		setIngredientMode(next: IngredientMode) {
+			setRouteLimit(0);
+			if (next === ingredientMode && !manualChoices) return;
+			setRouteSelections(undefined);
+			setSelectedMode(next);
+		},
 		loading,
 		error,
 		retry: () => void treeQuery.refetch(),
 		warning: tree?.presentationError ?? null,
-		evaluation,
+		evaluation: selected?.evaluation,
+		options: selected?.options,
 		originalEvaluation,
 		output: itemById[target.outputItem.id] ?? target.outputItem,
 		source,
@@ -187,8 +223,18 @@ export function useRecipeBreakdownController(target: RecipeBreakdownTarget) {
 		onPriceChange: setItemOverride,
 		/** Before local route choices, so ingredient rows can mark a switched route. */
 		baseEvaluation,
-		onRouteChange: (index: number, routeKey: string) =>
-			setRouteSelections((current) => ({ ...current, [index]: routeKey })),
+		onRouteChange: (path: string, routeKey: string) =>
+			setRouteSelections((current) => changeRoute(current ?? routeSelections, path, routeKey)),
+		hasChanges: Boolean(manualChoices),
+		routes,
+		routeLimit,
+		setRouteLimit,
+		selectRoute(choices: RouteChoices) {
+			setSelectedMode("Best");
+			setRouteSelections(choices === routes[0]?.choices ? undefined : choices);
+			setRouteLimit(0);
+		},
+		resetRoutes: () => setRouteSelections(undefined),
 		profitHref: profitRecipeHref(routeMode, target.kind, target.recipeId),
 		/** Nested recipes in the chain open their own breakdown, pushing dialog history. */
 		goToRecipe(kind: "barter" | "craft", recipeId: string) {

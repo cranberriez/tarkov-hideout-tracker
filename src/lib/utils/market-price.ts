@@ -57,8 +57,8 @@ export function formatRoubles(value: number | null | undefined): string {
 
 export function formatCompactRoubles(value: number | null | undefined): string {
 	if (value == null || Number.isNaN(value)) return "-";
-	if (value >= 1_000_000) {
-		return `${(value / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 1)}m`;
+	if (value >= 999_500) {
+		return `${Math.round(value / 10_000) / 100}M`;
 	}
 	if (value >= 1_000) {
 		return `${(value / 1_000).toFixed(value >= 100_000 ? 0 : 1)}k`;

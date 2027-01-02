@@ -25,7 +25,7 @@ import { InlineItemPrice } from "./InlineItemPrice";
 import { preloadHoverImage, useHoverPreview } from "@/components/ui/hover-preview-provider";
 import { RecipeItemHoverCard } from "./RecipeItemHoverCard";
 import { RouteIcon } from "./RouteIcon";
-import { RouteSelector } from "./RouteSelector";
+import { RouteSelector, type RouteChoice } from "./RouteSelector";
 import { itemImageUrl } from "@/lib/utils/item-images";
 
 export function RecipeItem({
@@ -47,6 +47,7 @@ export function RecipeItem({
 	recipePreview,
 	onRouteChange,
 	baseRouteKey,
+	choice,
 	recipeCost,
 	lockReasons = [],
 	sellValueIsEstimate,
@@ -70,6 +71,7 @@ export function RecipeItem({
 	recipePreview?: RecipePreviewData;
 	onRouteChange?: (routeKey: string) => void;
 	baseRouteKey?: string;
+	choice?: RouteChoice;
 	recipeCost?: number | null;
 	lockReasons?: LockReason[];
 	sellValueIsEstimate?: boolean;
@@ -192,8 +194,9 @@ export function RecipeItem({
 						{showRouteIcon &&
 						plan &&
 						onRouteChange &&
-						(plan.alternatives.length > 0 || (plan.lockedAlternatives ?? []).length > 0) ? (
+						(choice || plan.alternatives.length > 0 || (plan.lockedAlternatives ?? []).length > 0) ? (
 							<RouteSelector
+								choice={choice}
 								plan={plan}
 								item={item}
 								routeContext={routeContext}

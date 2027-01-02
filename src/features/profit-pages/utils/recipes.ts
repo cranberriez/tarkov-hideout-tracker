@@ -309,6 +309,10 @@ export function withRequiredItemRoute(
 	const requiredItems = evaluation.requiredItems.map((plan, index) =>
 		index === requirementIndex ? selectAcquisitionRoute(plan, routeKey) : plan,
 	);
+	return withRecipeInputs(evaluation, requiredItems);
+}
+
+export function withRecipeInputs(evaluation: RecipeEvaluation, requiredItems: AcquisitionPlan[]): RecipeEvaluation {
 	let cost = 0;
 	for (const plan of requiredItems) {
 		if (plan.isTool) continue;
@@ -318,7 +322,8 @@ export function withRequiredItemRoute(
 		}
 		cost += plan.totalCost;
 	}
-	const resolvedCost = Number.isNaN(cost) ? null : cost;
+	const resolvedCost =
+		Number.isNaN(cost) || !requiredItems.length || evaluation.craft?.requiredQuestItems.length ? null : cost;
 	const profit = resolvedCost === null || evaluation.sellValue === null ? null : evaluation.sellValue - resolvedCost;
 	const durationSeconds =
 		(evaluation.kind === "craft" ? (evaluation.craft?.duration ?? 0) : 0) +

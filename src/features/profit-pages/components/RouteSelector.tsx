@@ -8,6 +8,13 @@ import type { RouteContext } from "../types";
 import { acquisitionRouteKey, getAcquisitionRoutes, hasCheaperLockedRoute } from "../utils/recipes";
 import { AcquisitionRouteOption, routeLabels } from "./AcquisitionRouteOption";
 import { RouteIcon } from "./RouteIcon";
+import { formatRoundedRoubles } from "../utils/formatters";
+
+export interface RouteChoice {
+	base: AcquisitionPlan;
+	owned: boolean;
+	ownedCost: number | null;
+}
 
 export function RouteSelector({
 	plan,
@@ -17,6 +24,7 @@ export function RouteSelector({
 	onOpen,
 	changedFromBase = false,
 	bestRouteKey,
+	choice,
 }: {
 	plan: AcquisitionPlan;
 	item?: ItemSummary;
@@ -25,6 +33,7 @@ export function RouteSelector({
 	onOpen?: () => void;
 	changedFromBase?: boolean;
 	bestRouteKey?: string;
+	choice?: RouteChoice;
 }) {
 	const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
 	const buttonRef = useRef<HTMLButtonElement>(null);
@@ -33,15 +42,18 @@ export function RouteSelector({
 	// events outside its own DOM and closes on outside presses.
 	const [portalContainer, setPortalContainer] = useState<Element | null>(null);
 	const descriptionId = useId();
-	const routes = getAcquisitionRoutes(plan);
-	const alternativeCount = plan.alternatives.length;
-	const lockedCount = plan.lockedAlternatives?.length ?? 0;
+	const base = choice?.base ?? plan;
+	const routes = getAcquisitionRoutes(base).filter((route) => !choice || route.method !== "sell");
+	const alternativeCount = base.alternatives.length;
+	const lockedCount = base.lockedAlternatives?.length ?? 0;
 	const automaticFallback = !changedFromBase && hasCheaperLockedRoute(plan);
 	const recommendedRouteKey = bestRouteKey ?? acquisitionRouteKey(plan);
 	const routeDescription = [
-		plan.method === "unavailable"
-			? "No available route"
-			: `${routeLabels[plan.method]} · ${changedFromBase ? "selected manually" : "recommended"}`,
+		choice?.owned
+			? "Already owned"
+			: plan.method === "unavailable"
+				? "No available route"
+				: `${routeLabels[plan.method]} · ${changedFromBase ? "selected manually" : "recommended"}`,
 		alternativeCount > 0
 			? `${alternativeCount} alternative${alternativeCount === 1 ? "" : "s"} available`
 			: "No other available routes",
@@ -113,9 +125,7 @@ export function RouteSelector({
 							8,
 							Math.min(
 								rect.top,
-								window.innerHeight -
-									Math.max(160, routes.length * 42 + (plan.lockedAlternatives ?? []).length * 84) -
-									16,
+								window.innerHeight - Math.max(160, routes.length * 42 + lockedCount * 84 + (choice ? 60 : 0)) - 16,
 							),
 						),
 					});
@@ -156,31 +166,58 @@ export function RouteSelector({
 								maxHeight: `calc(100dvh - ${position.top + 8}px)`,
 							}}
 						>
-							{[...routes, ...(plan.lockedAlternatives ?? [])].map((route, index) => {
-								const locked = "lockReasons" in route;
+							{choice && (
+								<button
+									type="button"
+									aria-pressed={choice.owned}
+									className="flex w-full items-center gap-2 rounded px-2 py-2 text-left text-xs hover:bg-highlight/10 aria-pressed:bg-brand/15"
+									onClick={() => {
+										onSelect(choice.owned ? acquisitionRouteKey(base) : "owned");
+										setPosition(null);
+									}}
+								>
+									<RouteIcon method="sell" inline title="Already owned" />
+									<span className="flex-1 font-semibold">
+										I own this
+										<span className="block text-[10px] font-normal text-muted-foreground">
+											{plan.isTool ? "Reusable tool · excluded from cost" : "Use net sale value for the full quantity"}
+										</span>
+									</span>
+									{!plan.isTool && (
+										<span className="font-mono text-brand">
+											{choice.ownedCost === null ? "Unpriced" : formatRoundedRoubles(choice.ownedCost)}
+										</span>
+									)}
+								</button>
+							)}
+							{[...routes, ...(base.lockedAlternatives ?? [])].map((route, index) => {
 								const key = acquisitionRouteKey(route);
+								const selected = !choice?.owned && key === acquisitionRouteKey(plan);
+								const current = selected && choice;
+								const locks = current ? plan.lockReasons : "lockReasons" in route ? route.lockReasons : undefined;
+								const unitPrice = current
+									? plan.totalCost === null || plan.quantity <= 0
+										? null
+										: plan.totalCost / plan.quantity
+									: "lockReasons" in route
+										? (route.estimatedUnitPrice ?? null)
+										: plan.quantity > 0
+											? route.totalCost / plan.quantity
+											: null;
 								return (
 									<AcquisitionRouteOption
 										key={`${key}:${index}`}
-										route={route}
-										unitPrice={
-											locked
-												? (route.estimatedUnitPrice ?? null)
-												: plan.quantity > 0
-													? route.totalCost / plan.quantity
-													: null
-										}
+										route={{ ...route, lockReasons: locks?.length ? locks : undefined }}
+										unitPrice={unitPrice}
 										priceTitle={
-											locked && route.estimatedUnitPrice !== undefined
-												? "Estimated unit price; route is locked"
-												: undefined
+											locks?.length && unitPrice !== null ? "Estimated unit price; route is locked" : undefined
 										}
 										item={item}
 										routeContext={routeContext}
-										selected={key === acquisitionRouteKey(plan)}
+										selected={selected}
 										best={key === recommendedRouteKey}
 										onSelect={() => {
-											onSelect(key);
+											if (!selected) onSelect(key);
 											setPosition(null);
 										}}
 									/>

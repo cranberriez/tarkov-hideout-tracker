@@ -4,8 +4,8 @@ import type { ItemDetailEntry } from "./item-detail-navigation";
 import { itemImageUrl } from "@/lib/utils/item-images";
 
 /** Height the Back button takes from the dialog panel (full width on mobile, floating on desktop). */
-export const BACK_PANEL_HEIGHT_CLASS = "min-h-[calc(100dvh-3rem)] lg:max-h-[calc(92vh-3rem)]";
-export const PANEL_HEIGHT_CLASS = "min-h-dvh lg:max-h-[92vh]";
+export const BACK_PANEL_HEIGHT_CLASS = "max-lg:min-h-[calc(100dvh-3rem)] lg:max-h-[calc(92dvh-3rem)]";
+export const PANEL_HEIGHT_CLASS = "max-lg:min-h-dvh lg:max-h-[92dvh]";
 
 /** Returns to the previous dialog view: an item, or a recipe breakdown (shown by its output). */
 export function ItemDetailBackButton({

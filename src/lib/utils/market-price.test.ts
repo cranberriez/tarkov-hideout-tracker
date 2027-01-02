@@ -6,8 +6,17 @@ import {
 	getFleaPrice,
 	describeFleaPrice,
 	formatFleaPriceState,
+	formatCompactRoubles,
 	itemPriceOverlay,
 } from "./market-price";
+
+test("compact millions avoid 1000k and trim trailing zeroes", () => {
+	assert.equal(formatCompactRoubles(999_499), "999k");
+	assert.equal(formatCompactRoubles(999_500), "1M");
+	assert.equal(formatCompactRoubles(1_000_000), "1M");
+	assert.equal(formatCompactRoubles(1_234_000), "1.23M");
+	assert.equal(formatCompactRoubles(12_300_000), "12.3M");
+});
 
 test("item overlays only show numeric flea or trader quotes", () => {
 	for (const marketPrice of [null, {}, { fleaStability: "unavailable" } as const, euroTraderPrice({})])

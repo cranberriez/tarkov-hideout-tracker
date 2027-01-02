@@ -1,5 +1,9 @@
 "use client";
 
+import { useState } from "react";
+import { List, Network, Route } from "lucide-react";
+import { RecipeRouteList, ROUTE_PAGE_SIZE } from "./RecipeRouteList";
+import { RecipeTree } from "./RecipeTree";
 import { toolsFirst } from "@/lib/price-calculation/recipe-input";
 import Link from "next/link";
 import { ArrowUpRight, RefreshCw, Wrench, X } from "lucide-react";
@@ -105,6 +109,8 @@ function Breakdown({
 	evaluation: RecipeEvaluation;
 }) {
 	const { routeContext, overrides, originalEvaluation } = vm;
+	const [showTree, setShowTree] = useState(false);
+	const owned = vm.ingredientMode === "Owned";
 	const sellSourceNote = useSellSourceNote(vm.output, evaluation.outputCount, evaluation.sellSourceLabel, overrides);
 	const unpricedNames = unpricedIngredientIds(evaluation).map(
 		(itemId) => routeContext.itemById[itemId]?.shortName ?? routeContext.itemById[itemId]?.name ?? itemId,
@@ -114,94 +120,173 @@ function Breakdown({
 	return (
 		<>
 			{vm.warning && <p className="text-xs text-warning">{vm.warning}</p>}
-			<section className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(240px,32%)]">
-				<div className="relative min-w-0">
-					<span aria-hidden="true" className="pointer-events-none absolute left-0 top-0 size-20 sm:size-24">
-						<span className={`${headerStyles.preview} block size-full`} />
-					</span>
-					<RecipeItem
-						featured
-						item={vm.output}
-						count={evaluation.outputCount}
-						method={evaluation.kind}
-						totalPrice={evaluation.grossSellValue === undefined ? evaluation.sellValue : evaluation.grossSellValue}
-						priceKind="sell"
-						sellValueIsEstimate={evaluation.sellValueIsEstimate ?? false}
-						showRouteIcon={false}
-						overrides={overrides}
-						onPriceChange={vm.onPriceChange}
-						routeContext={routeContext}
-						detail={
-							evaluation.barter
-								? `Barter with ${sourceName ?? "unknown trader"} at LL${evaluation.barter.minTraderLevel}`
-								: `Craft at ${sourceName ?? "unknown station"} level ${evaluation.craft?.level ?? "?"} · ${formatDuration(evaluation.craft?.duration ?? 0)}`
-						}
+			<div className="flex gap-4 border-b border-border-color" role="group" aria-label="Recipe view">
+				{[
+					{ label: "Breakdown", icon: List, tree: false },
+					{ label: "Acquisition tree", icon: Network, tree: true },
+				].map(({ label, icon: Icon, tree }) => (
+					<button
+						type="button"
+						key={label}
+						aria-pressed={showTree === tree}
+						onClick={() => {
+							vm.setRouteLimit(0);
+							setShowTree(tree);
+						}}
+						className="flex items-center gap-2 border-b-2 border-transparent pb-2 text-sm font-medium text-muted-foreground hover:text-foreground aria-pressed:border-brand aria-pressed:text-brand"
+					>
+						<Icon size={16} />
+						{label}
+					</button>
+				))}
+			</div>
+			{!showTree && !vm.routeLimit && (
+				<section className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(240px,32%)]">
+					<div className="relative min-w-0">
+						<span aria-hidden="true" className="pointer-events-none absolute left-0 top-0 size-20 sm:size-24">
+							<span className={`${headerStyles.preview} block size-full`} />
+						</span>
+						<RecipeItem
+							featured
+							item={vm.output}
+							count={evaluation.outputCount}
+							method={evaluation.kind}
+							totalPrice={evaluation.grossSellValue === undefined ? evaluation.sellValue : evaluation.grossSellValue}
+							priceKind="sell"
+							sellValueIsEstimate={evaluation.sellValueIsEstimate ?? false}
+							showRouteIcon={false}
+							overrides={overrides}
+							onPriceChange={vm.onPriceChange}
+							routeContext={routeContext}
+							detail={
+								evaluation.barter
+									? `Barter with ${sourceName ?? "unknown trader"} at LL${evaluation.barter.minTraderLevel}`
+									: `Craft at ${sourceName ?? "unknown station"} level ${evaluation.craft?.level ?? "?"} · ${formatDuration(evaluation.craft?.duration ?? 0)}`
+							}
+						/>
+						<RecipeRequirements inline evaluation={evaluation} source={vm.source} itemById={routeContext.itemById} />
+					</div>
+					<MetricList
+						warning={unpricedNames.length ? `No price: ${unpricedNames.join(", ")}` : undefined}
+						rows={[
+							{
+								label: owned ? "Input value" : "Cost",
+								value: evaluation.cost,
+								originalValue: originalEvaluation?.cost,
+							},
+							{ label: "Sale proceeds", note: sellSourceNote, value: evaluation.sellValue },
+							{
+								label: "Profit",
+								note: evaluation.durationSeconds > 0 ? formatDuration(evaluation.durationSeconds) : undefined,
+								value: evaluation.profit,
+								signed: true,
+								originalValue: originalEvaluation?.profit,
+							},
+							...(evaluation.kind === "craft"
+								? [
+										{
+											label: "Profit / hour",
+											value: evaluation.profitPerHour,
+											signed: true,
+											originalValue: originalEvaluation?.profitPerHour,
+										},
+									]
+								: []),
+						]}
 					/>
-					<RecipeRequirements inline evaluation={evaluation} source={vm.source} itemById={routeContext.itemById} />
-				</div>
-				<MetricList
-					warning={unpricedNames.length ? `No price: ${unpricedNames.join(", ")}` : undefined}
-					rows={[
-						{ label: "Cost", value: evaluation.cost, originalValue: originalEvaluation?.cost },
-						{ label: "Sale proceeds", note: sellSourceNote, value: evaluation.sellValue },
-						{
-							label: "Profit",
-							note: evaluation.durationSeconds > 0 ? formatDuration(evaluation.durationSeconds) : undefined,
-							value: evaluation.profit,
-							signed: true,
-							originalValue: originalEvaluation?.profit,
-						},
-						...(evaluation.kind === "craft"
-							? [
-									{
-										label: "Profit / hour",
-										value: evaluation.profitPerHour,
-										signed: true,
-										originalValue: originalEvaluation?.profitPerHour,
-									},
-								]
-							: []),
-					]}
-				/>
-			</section>
+				</section>
+			)}
 
-			<ItemDetailSection title="Ingredients">
-				<div className="@container/ingredients space-y-1.5">
-					{toolsFirst(evaluation.requiredItems).map(({ plan, index }) => (
-						<div
-							key={`${plan.itemId}:${plan.isTool === true}:${index}`}
-							className="rounded-lg bg-highlight/[0.035] px-2 py-1.5"
-						>
-							<RecipeItem
-								item={routeContext.itemById[plan.itemId]}
-								count={plan.quantity}
-								method={plan.method}
-								totalPrice={plan.totalCost}
-								plan={plan}
-								lockReasons={ingredientLockReasons(plan)}
-								priceKind="buy"
-								overrides={overrides}
-								onPriceChange={vm.onPriceChange}
-								routeContext={routeContext}
-								compactLine
-								onGoToRecipe={vm.goToRecipe}
-								onRouteChange={(routeKey) => vm.onRouteChange(index, routeKey)}
-								baseRouteKey={
-									vm.baseEvaluation?.requiredItems[index]
-										? acquisitionRouteKey(vm.baseEvaluation.requiredItems[index])
-										: undefined
-								}
-								recipeCost={evaluation.cost}
-							/>
-							{/* Below lg the ingredient row expands its own chain on tap, as on the profit pages. */}
-							{(plan.method === "barter" || plan.method === "craft") && (
-								<div className="max-lg:hidden">
-									<RecipeChainBranch plan={plan} routeContext={routeContext} onGoToRecipe={vm.goToRecipe} />
-								</div>
-							)}
+			<ItemDetailSection
+				title={vm.routeLimit ? (vm.output.shortName ?? vm.output.name) : "Ingredients"}
+				className="[&>div:first-child]:flex-wrap"
+				aside={
+					<div className="ml-auto flex items-center gap-2">
+						<div role="group" aria-label="Ingredient pricing" className="flex rounded-lg bg-shadow/25 p-0.5">
+							{(["Best", "Accessible", "Buy all", "Owned"] as const).map((mode) => (
+								<button
+									type="button"
+									key={mode}
+									title={mode === "Best" ? "Highest profit including locked sources" : undefined}
+									aria-pressed={vm.ingredientMode === mode && !vm.hasChanges}
+									onClick={() => vm.setIngredientMode(mode)}
+									className="rounded-md px-2 py-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground aria-pressed:bg-brand/15 aria-pressed:text-brand sm:px-3 sm:text-xs"
+								>
+									{mode}
+								</button>
+							))}
 						</div>
-					))}
-				</div>
+						<button
+							type="button"
+							aria-label="Compare recipe routes"
+							title="Compare recipe routes"
+							aria-expanded={vm.routeLimit > 0}
+							className="flex size-8 items-center justify-center rounded-lg bg-highlight/5 text-muted-foreground hover:text-foreground aria-expanded:bg-brand/15 aria-expanded:text-brand"
+							onClick={() => vm.setRouteLimit(vm.routeLimit ? 0 : ROUTE_PAGE_SIZE)}
+						>
+							<Route size={16} />
+						</button>
+					</div>
+				}
+			>
+				{vm.routeLimit ? (
+					<RecipeRouteList vm={vm} />
+				) : showTree ? (
+					<RecipeTree
+						evaluation={evaluation}
+						context={routeContext}
+						owned={owned}
+						options={vm.options}
+						onRouteChange={vm.onRouteChange}
+					/>
+				) : (
+					<div className="@container/ingredients space-y-1.5">
+						{toolsFirst(evaluation.requiredItems).map(({ plan, index }) => (
+							<div
+								key={`${plan.itemId}:${plan.isTool === true}:${index}`}
+								className="rounded-lg bg-highlight/[0.035] px-2 py-1.5"
+							>
+								<RecipeItem
+									item={routeContext.itemById[plan.itemId]}
+									count={plan.quantity}
+									method={plan.method}
+									totalPrice={plan.totalCost}
+									plan={plan}
+									lockReasons={ingredientLockReasons(plan)}
+									priceKind={vm.options?.get(plan)?.owned && !plan.isTool ? "sell" : "buy"}
+									choice={vm.options?.get(plan)}
+									overrides={overrides}
+									onPriceChange={vm.onPriceChange}
+									routeContext={routeContext}
+									compactLine
+									onGoToRecipe={vm.goToRecipe}
+									onRouteChange={(routeKey) => vm.onRouteChange(String(index), routeKey)}
+									baseRouteKey={
+										vm.baseEvaluation?.requiredItems[index]
+											? acquisitionRouteKey(vm.baseEvaluation.requiredItems[index])
+											: undefined
+									}
+									recipeCost={evaluation.cost}
+								/>
+								{/* Below lg the ingredient row expands its own chain on tap, as on the profit pages. */}
+								{(plan.method === "barter" || plan.method === "craft") && (
+									<div className="max-lg:hidden">
+										<RecipeChainBranch plan={plan} routeContext={routeContext} onGoToRecipe={vm.goToRecipe} />
+									</div>
+								)}
+							</div>
+						))}
+					</div>
+				)}
+				{vm.hasChanges && (
+					<button
+						className="mt-2 text-xs font-medium text-brand hover:underline"
+						type="button"
+						onClick={vm.resetRoutes}
+					>
+						Reset ingredient choices
+					</button>
+				)}
 			</ItemDetailSection>
 		</>
 	);
