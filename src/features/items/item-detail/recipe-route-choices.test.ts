@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createRecipeCalculator, type RecipeCalculatorInput } from "../../../lib/price-calculation";
 import { applyRecipeChoices, changeRoute } from "./recipe-route-choices";
 import { rankedRecipeRoutes } from "./recipe-routes";
+import { applyRowRoutes, ownedIngredient } from "../../profit-pages/utils/ingredient-choices";
 import type { CraftRecord } from "@/types/recipes";
 
 function craft(id: string, ingredient: string): CraftRecord {
@@ -61,7 +62,31 @@ test("edits through a craft and barter propagate to root metrics without modifyi
 	const edited = applyRecipeChoices(base, input, choices, false);
 	assert.equal(edited.evaluation.cost, 100_000);
 	assert.equal(edited.evaluation.requiredItems[0].children[0].children.length, 0);
-	assert.equal(edited.options.get(edited.evaluation.requiredItems[0].children[1])?.owned, true);
+	const tool = edited.evaluation.requiredItems[0].children[1];
+	assert.equal(edited.options.get(tool)?.owned, false);
+	assert.equal(tool.method, "flea");
+});
+
+test("craft row ownership applies only to the selected consumed ingredient and never to tools", () => {
+	const recipe = createRecipeCalculator(input).evaluateCraft(fabric);
+	assert.equal(ownedIngredient(recipe.requiredItems[1], input), undefined);
+	assert.equal(applyRowRoutes(recipe, { 1: "owned" }, input), recipe);
+	const edited = applyRowRoutes(recipe, { 0: "owned", 1: "owned" }, input);
+	assert.equal(edited.cost, 50);
+	assert.equal(edited.requiredItems[0].method, "sell");
+	assert.equal(edited.requiredItems[1], recipe.requiredItems[1]);
+	assert.equal(recipe.cost, 200);
+	assert.equal(applyRowRoutes(recipe, { 0: "flea:direct" }, input).cost, 100_000);
+});
+
+test("barter rows start with purchase costs and support local ownership without changing the original", () => {
+	const recipe = createRecipeCalculator(input).evaluateBarter(input.barters[0]);
+	assert.equal(applyRowRoutes(recipe, {}, input).cost, 200);
+	const edited = applyRowRoutes(recipe, { 0: "owned" }, input);
+	assert.equal(edited.cost, 100);
+	assert.equal(edited.profit, recipe.profit! + 100);
+	assert.equal(applyRowRoutes(recipe, { 0: "flea:direct" }, input).cost, 200);
+	assert.equal(recipe.cost, 200);
 });
 
 test("owned preset matches the calculator, and an individual purchase can replace it", () => {

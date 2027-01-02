@@ -43,7 +43,7 @@ export function RouteSelector({
 	const [portalContainer, setPortalContainer] = useState<Element | null>(null);
 	const descriptionId = useId();
 	const base = choice?.base ?? plan;
-	const routes = getAcquisitionRoutes(base).filter((route) => !choice || route.method !== "sell");
+	const routes = getAcquisitionRoutes(base).filter((route) => route.method !== "sell" || (!choice && !plan.isTool));
 	const alternativeCount = base.alternatives.length;
 	const lockedCount = base.lockedAlternatives?.length ?? 0;
 	const automaticFallback = !changedFromBase && hasCheaperLockedRoute(plan);
@@ -166,7 +166,7 @@ export function RouteSelector({
 								maxHeight: `calc(100dvh - ${position.top + 8}px)`,
 							}}
 						>
-							{choice && (
+							{choice && !plan.isTool && (
 								<button
 									type="button"
 									aria-pressed={choice.owned}
@@ -180,14 +180,12 @@ export function RouteSelector({
 									<span className="flex-1 font-semibold">
 										I own this
 										<span className="block text-[10px] font-normal text-muted-foreground">
-											{plan.isTool ? "Reusable tool · excluded from cost" : "Use net sale value for the full quantity"}
+											Use net sale value for the full quantity
 										</span>
 									</span>
-									{!plan.isTool && (
-										<span className="font-mono text-brand">
-											{choice.ownedCost === null ? "Unpriced" : formatRoundedRoubles(choice.ownedCost)}
-										</span>
-									)}
+									<span className="font-mono text-brand">
+										{choice.ownedCost === null ? "Unpriced" : formatRoundedRoubles(choice.ownedCost)}
+									</span>
 								</button>
 							)}
 							{[...routes, ...(base.lockedAlternatives ?? [])].map((route, index) => {

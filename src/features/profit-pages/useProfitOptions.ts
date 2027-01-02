@@ -58,8 +58,6 @@ export function useProfitOptions(gameMode: GameMode) {
 	return {
 		...options,
 		...seasonalCrafting,
-		valueOwnedInputs: options.valueOwnedInputs ?? scope === "KORD:season-2",
-		setValueOwnedInputs: (value: boolean) => setOption("valueOwnedInputs", value),
 		setIncludeRef: (value: boolean) => setOption("includeRef", value),
 		setCraftingSkillLevel: (value: number) => {
 			if (!seasonalCrafting.craftingSkillForced) setOption("craftingSkillLevel", value);

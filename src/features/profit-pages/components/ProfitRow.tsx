@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { ListTree, Pin } from "lucide-react";
 import type { ManualPriceOverride, RecipeEvaluation } from "@/lib/price-calculation";
 import type { BarterRecord, CraftRecord } from "@/types/recipes";
@@ -10,7 +10,8 @@ import type { Trader } from "@/types/traders";
 import type { GoToRecipeHandler, PriceChangeHandler, RouteContext } from "../types";
 import { formatDuration, formatRoundedRoubles, formatSignedRoubles } from "../utils/formatters";
 import { toolsFirst } from "@/lib/price-calculation/recipe-input";
-import { acquisitionRouteKey, hasRecipeRoute, withRequiredItemRoute } from "../utils/recipes";
+import { acquisitionRouteKey, hasRecipeRoute } from "../utils/recipes";
+import { applyRowRoutes, ownedIngredient } from "../utils/ingredient-choices";
 import { ingredientLockReasons, unpricedIngredientIds } from "../utils/lock-summary";
 import { useProfitPricingContext } from "./ProfitPricingContext";
 import styles from "./ProfitTable.module.css";
@@ -56,27 +57,13 @@ export function ProfitRow({
 	routeSelections: Record<number, string>;
 	onRouteChange: (requirementIndex: number, routeKey: string) => void;
 }) {
-	const { valueOwnedInputs } = useProfitPricingContext();
-	const costLabel = valueOwnedInputs ? "Input value" : "Cost";
+	const pricing = useProfitPricingContext();
+	const input = { ...pricing, itemsById: itemById, overrides };
 	const [expanded, setExpanded] = useState(false);
-	const evaluation = useMemo(
-		() =>
-			Object.entries(routeSelections).reduce(
-				(current, [index, routeKey]) => withRequiredItemRoute(current, Number(index), routeKey),
-				baseEvaluation,
-			),
-		[baseEvaluation, routeSelections],
-	);
-	const originalEvaluation = useMemo(
-		() =>
-			baselineEvaluation
-				? Object.entries(routeSelections).reduce(
-						(current, [index, routeKey]) => withRequiredItemRoute(current, Number(index), routeKey),
-						baselineEvaluation,
-					)
-				: undefined,
-		[baselineEvaluation, routeSelections],
-	);
+	const evaluation = applyRowRoutes(baseEvaluation, routeSelections, input);
+	const originalEvaluation = baselineEvaluation
+		? applyRowRoutes(baselineEvaluation, routeSelections, { ...pricing, itemsById: itemById })
+		: undefined;
 	const output = itemById[evaluation.outputItemId];
 	const routeContext: RouteContext = {
 		itemById,
@@ -177,38 +164,44 @@ export function ProfitRow({
 					<RecipeRequirements evaluation={evaluation} source={source} itemById={itemById} />
 				</div>
 				<div className={`@container/ingredients ${styles.ingredients}`}>
-					{inputs.map(({ plan, index }) => (
-						<div key={`${plan.itemId}:${plan.isTool === true}:${index}`}>
-							<RecipeItem
-								item={itemById[plan.itemId]}
-								count={plan.quantity}
-								method={plan.method}
-								totalPrice={plan.totalCost}
-								plan={plan}
-								lockReasons={ingredientLockReasons(plan)}
-								priceKind={valueOwnedInputs && !plan.isTool && plan.method !== "empty" ? "sell" : "buy"}
-								overrides={overrides}
-								onPriceChange={onPriceChange}
-								routeContext={routeContext}
-								compactLine
-								rowClassName="lg:pl-2.5"
-								onGoToRecipe={onGoToRecipe}
-								onRouteChange={(routeKey) => onRouteChange(index, routeKey)}
-								baseRouteKey={acquisitionRouteKey(baseEvaluation.requiredItems[index])}
-								recipeCost={evaluation.cost}
-							/>
-							{/* Compact cards expand each ingredient from its own row instead. */}
-							{expanded && (plan.method === "barter" || plan.method === "craft") && (
-								<div className="max-lg:hidden">
-									<RecipeChainBranch plan={plan} routeContext={routeContext} onGoToRecipe={onGoToRecipe} />
-								</div>
-							)}
-						</div>
-					))}
+					{inputs.map(({ plan, index }) => {
+						const base = baseEvaluation.requiredItems[index];
+						const ownedPlan = ownedIngredient(base, input);
+						const owned = !!ownedPlan && routeSelections[index] === "owned";
+						return (
+							<div key={`${plan.itemId}:${plan.isTool === true}:${index}`}>
+								<RecipeItem
+									item={itemById[plan.itemId]}
+									count={plan.quantity}
+									method={plan.method}
+									totalPrice={plan.totalCost}
+									plan={plan}
+									lockReasons={ingredientLockReasons(plan)}
+									choice={ownedPlan ? { base, owned, ownedCost: ownedPlan.totalCost } : undefined}
+									priceKind={owned ? "sell" : "buy"}
+									overrides={overrides}
+									onPriceChange={onPriceChange}
+									routeContext={routeContext}
+									compactLine
+									rowClassName="lg:pl-2.5"
+									onGoToRecipe={onGoToRecipe}
+									onRouteChange={(routeKey) => onRouteChange(index, routeKey)}
+									baseRouteKey={acquisitionRouteKey(base)}
+									recipeCost={evaluation.cost}
+								/>
+								{/* Compact cards expand each ingredient from its own row instead. */}
+								{expanded && (plan.method === "barter" || plan.method === "craft") && (
+									<div className="max-lg:hidden">
+										<RecipeChainBranch plan={plan} routeContext={routeContext} onGoToRecipe={onGoToRecipe} />
+									</div>
+								)}
+							</div>
+						);
+					})}
 				</div>
 				<div className={styles.metrics}>
 					<ProfitCell
-						label={costLabel}
+						label="Cost"
 						detail={unpricedNames.length ? `No price: ${unpricedNames.join(", ")}` : undefined}
 						detailTone="danger"
 					>
@@ -247,7 +240,7 @@ export function ProfitRow({
 					<MetricList
 						warning={unpricedNames.length ? `No price: ${unpricedNames.join(", ")}` : undefined}
 						rows={[
-							{ label: costLabel, value: evaluation.cost },
+							{ label: "Cost", value: evaluation.cost },
 							{ label: "Sale proceeds", note: sellSourceNote, value: evaluation.sellValue },
 							{
 								label: "Profit",

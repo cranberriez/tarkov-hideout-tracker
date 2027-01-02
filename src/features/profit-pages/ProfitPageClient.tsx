@@ -75,8 +75,6 @@ export function ProfitPageClient({ kind, data }: ProfitPageClientProps) {
 		hideoutManagementSkillLevel,
 		includeRef,
 		setIncludeRef,
-		valueOwnedInputs,
-		setValueOwnedInputs,
 		craftingSkillForced,
 		craftingSkillNote,
 		setCraftingSkillLevel,
@@ -119,7 +117,6 @@ export function ProfitPageClient({ kind, data }: ProfitPageClientProps) {
 			craftingSkillLevel,
 			hideoutManagementSkillLevel,
 			playerLevel: pricingPlayerLevel,
-			valueOwnedInputs,
 			stationLevels,
 			useTraderSaleForLockedOutputs,
 			itemsById: itemById,
@@ -134,7 +131,6 @@ export function ProfitPageClient({ kind, data }: ProfitPageClientProps) {
 			craftingSkillLevel,
 			hideoutManagementSkillLevel,
 			pricingPlayerLevel,
-			valueOwnedInputs,
 			stationLevels,
 			useTraderSaleForLockedOutputs,
 			allowBarters,
@@ -385,7 +381,6 @@ export function ProfitPageClient({ kind, data }: ProfitPageClientProps) {
 	return (
 		<ProfitPricingContext.Provider
 			value={{
-				valueOwnedInputs,
 				playerLevel: pricingPlayerLevel,
 				stationLevels,
 				hideoutManagementSkillLevel,
@@ -401,17 +396,6 @@ export function ProfitPageClient({ kind, data }: ProfitPageClientProps) {
 		>
 			<main className="container mx-auto px-4 py-8 sm:px-6">
 				<ProfitPageHeader kind={kind} />
-				<div className="mb-4 text-sm">
-					<label className="inline-flex items-center gap-2 font-medium cursor-pointer">
-						<input type="checkbox" checked={valueOwnedInputs} onChange={(e) => setValueOwnedInputs(e.target.checked)} />
-						I already own the ingredients
-					</label>
-					<p className="text-xs text-muted-foreground">
-						{valueOwnedInputs
-							? "Profit compares selling the output with selling the ingredients separately. Without flea prices, trader offers determine sale value."
-							: "Profit is the output’s sale proceeds minus the cost of acquiring the ingredients."}
-					</p>
-				</div>
 				{data.errors.taskUnlocks && (
 					<p role="status" className="mb-4 text-xs text-warning">
 						Quest unlock details are partially unavailable: {data.errors.taskUnlocks}

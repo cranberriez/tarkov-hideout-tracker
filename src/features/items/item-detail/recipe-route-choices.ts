@@ -1,12 +1,11 @@
 import {
 	getRecipeLockReasons,
-	ownedInputPlan,
 	type AcquisitionPlan,
 	type RecipeCalculatorInput,
 	type RecipeEvaluation,
 } from "../../../lib/price-calculation";
 import { acquisitionRouteKey, selectAcquisitionRoute, withRecipeInputs } from "../../profit-pages/utils/recipes";
-import { inputAttributes } from "../../../lib/price-calculation/recipe-input";
+import { ownedIngredient } from "../../profit-pages/utils/ingredient-choices";
 import { ingredientLockReasons } from "../../profit-pages/utils/lock-summary";
 
 export type RouteChoices = Record<string, string>;
@@ -78,28 +77,10 @@ export function applyRecipeChoices(
 		defaultOwned: boolean,
 	): { plan: AcquisitionPlan; changed: boolean } {
 		if (base.method === "empty" || !input.itemsById[base.itemId]) return { plan: base, changed: false };
-		const ownedPlan: AcquisitionPlan = base.isTool
-			? {
-					...base,
-					method: "sell" as const,
-					sourceId: undefined,
-					traderOffer: undefined,
-					lockReasons: undefined,
-					totalCost: 0,
-					durationSeconds: 0,
-					children: [],
-					alternatives: [],
-					lockedAlternatives: undefined,
-				}
-			: ownedInputPlan({ itemId: base.itemId, count: base.quantity }, input);
-		const key = choices[path] ?? (defaultOwned && !base.isTool ? "owned" : acquisitionRouteKey(base));
-		const owned = key === "owned";
-		let plan = owned
-			? {
-					...ownedPlan,
-					...inputAttributes(base),
-				}
-			: selectAcquisitionRoute(base, key);
+		const ownedPlan = ownedIngredient(base, input);
+		const key = choices[path] ?? (defaultOwned && ownedPlan ? "owned" : acquisitionRouteKey(base));
+		const owned = key === "owned" && !!ownedPlan;
+		let plan = owned ? ownedPlan : selectAcquisitionRoute(base, key);
 		let changed = plan !== base;
 		// The optimizer may share a memoized child between branches. Each occurrence needs its own picker.
 		plan = { ...plan };
@@ -112,7 +93,7 @@ export function applyRecipeChoices(
 				changed = true;
 			} else plan.children = children;
 		}
-		options.set(plan, { path, base, owned, ownedCost: ownedPlan.totalCost });
+		options.set(plan, { path, base, owned, ownedCost: ownedPlan?.totalCost ?? null });
 		return { plan, changed };
 	}
 	const visits = evaluation.requiredItems.map((plan, index) => visit(plan, String(index), ownedByDefault));

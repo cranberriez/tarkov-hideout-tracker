@@ -11,7 +11,6 @@ import type { Trader } from "@/types/traders";
 import type { GoToRecipeHandler, PriceChangeHandler, ProfitPageKind, SortDirection, SortKey } from "../types";
 import { estimateProfitRowHeight } from "../utils/recipes";
 import { PROFIT_KINDS } from "../profit-kinds";
-import { useProfitPricingContext } from "./ProfitPricingContext";
 import styles from "./ProfitTable.module.css";
 import { ProfitRow } from "./ProfitRow";
 import { ClearSearchAndFilters } from "@/components/ui/active-filters";
@@ -65,7 +64,6 @@ export function ProfitTable({
 	onIngredientRouteChange: (recipeId: string, requirementIndex: number, routeKey: string) => void;
 }) {
 	const { supportsPinning } = PROFIT_KINDS[kind];
-	const { valueOwnedInputs } = useProfitPricingContext();
 	const listRef = useRef<HTMLDivElement>(null);
 	const lastScrollRequestRef = useRef<string | null>(null);
 	const [scrollMargin, setScrollMargin] = useState(0);
@@ -108,7 +106,7 @@ export function ProfitTable({
 					onSortChange={onSortChange}
 				/>
 				<SortableHeader
-					label={valueOwnedInputs ? "Input value" : "Cost"}
+					label="Cost"
 					sortKey="cost"
 					activeSortKey={sortKey}
 					direction={sortDirection}

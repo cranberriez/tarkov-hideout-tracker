@@ -56,11 +56,9 @@ export function useRecipeBreakdownController(target: RecipeBreakdownTarget) {
 		useTraderSaleForLockedOutputs,
 		allowCrafts: craftsEnabled,
 		allowBarters: bartersEnabled,
-		valueOwnedInputs: ownedByDefault,
 		ignorePlayerLevel,
 	} = useProfitOptions(user.gameMode);
-	const [selectedMode, setSelectedMode] = useState<IngredientMode>();
-	const ingredientMode = selectedMode ?? (ownedByDefault ? "Owned" : "Accessible");
+	const [ingredientMode, setSelectedMode] = useState<IngredientMode>("Accessible");
 	const valueOwnedInputs = ingredientMode === "Owned";
 	const allowCrafts = ingredientMode === "Best" || (craftsEnabled && ingredientMode !== "Buy all");
 	const allowBarters = ingredientMode === "Best" || (bartersEnabled && ingredientMode !== "Buy all");
@@ -162,7 +160,6 @@ export function useRecipeBreakdownController(target: RecipeBreakdownTarget) {
 	);
 	const pricingContext = useMemo(
 		() => ({
-			valueOwnedInputs,
 			playerLevel: pricingPlayerLevel,
 			useTraderSaleForLockedOutputs,
 			stationLevels: user.stationLevels,
@@ -175,7 +172,6 @@ export function useRecipeBreakdownController(target: RecipeBreakdownTarget) {
 			},
 		}),
 		[
-			valueOwnedInputs,
 			pricingPlayerLevel,
 			useTraderSaleForLockedOutputs,
 			user.stationLevels,
