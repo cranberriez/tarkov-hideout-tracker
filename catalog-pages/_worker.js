@@ -3,6 +3,7 @@ const snapshot = /^releases\/\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z\/(regular|pve
 const origins = new Set([
 	"http://localhost:3000",
 	"http://127.0.0.1:3000",
+	"https://dev.tarkovhideout.com",
 	"https://tarkovhideout.com",
 	"https://www.tarkovhideout.com",
 ]);

@@ -32,7 +32,12 @@ test("read the pointer fresh and isolate browser origins on cached downloads", a
 		assert.equal(response.headers.get("cache-control"), "no-store");
 		assert.equal(await response.text(), String(n));
 	}
-	for (const origin of ["http://localhost:3000", "https://tarkovhideout.com", "https://example.org"]) {
+	for (const origin of [
+		"http://localhost:3000",
+		"https://dev.tarkovhideout.com",
+		"https://tarkovhideout.com",
+		"https://example.org",
+	]) {
 		const response = await fetchFile(key, origin);
 		assert.equal(response.headers.get("access-control-allow-origin"), origin === "https://example.org" ? null : origin);
 		assert.equal(await response.text(), "3");

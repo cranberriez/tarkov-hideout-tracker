@@ -79,7 +79,9 @@ DNS-only and the development `r2.dev` endpoint disabled.
 Verify `/latest.json` and all three [release files](../src/lib/catalog/release.ts)
 over HTTPS. Scope cache rules to the data hostname, bypass the pointer and cache
 versioned JSON. The [Pages Function](../catalog-pages/_worker.js) remains available
-at `tarkovhideout-data.pages.dev` as a fallback for local testing.
+at `tarkovhideout-data.pages.dev`. The [reader](../src/lib/catalog/remote.ts)
+retries the same key there on network failures, timeouts and 5xx responses
+from the custom domain. Keep browser origins allowed on both endpoints.
 
 ## Measuring database activity locally
 

@@ -55,3 +55,38 @@ for (const failure of ["404", "cors", "unchanged", "aborted", "500", "twice"]) {
 		assert.equal(reads.length, failure === "twice" ? 2 : ["404", "cors"].includes(failure) ? 3 : 1);
 	});
 }
+
+const primary = "https://data.tarkovhideout.com";
+const pages = "https://tarkovhideout-data.pages.dev";
+const version = "2027-01-02T12-30-20-359Z";
+
+test("DNS failure retries both manifest and exact mode key on Pages", async (t) => {
+	const requests: string[] = [];
+	t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+		requests.push(url);
+		if (url.endsWith("latest.json")) assert.equal(init.cache, "no-store");
+		if (url.startsWith(primary)) throw new TypeError("Failed to fetch");
+		return Response.json(url.endsWith("latest.json") ? { format: 1, release: version } : { ok: true });
+	});
+	assert.deepEqual(await readRemote(primary, "pve"), { ok: true });
+	const path = "/releases/" + version + "/pve.json";
+	assert.deepEqual(requests, [primary + "/latest.json", pages + "/latest.json", primary + path, pages + path]);
+});
+
+test("failover is bounded and never masks cancellation or invalid manifests", async (t) => {
+	const controller = new AbortController();
+	let calls = 0;
+	t.mock.method(globalThis, "fetch", async () => {
+		calls++;
+		if (calls <= 2) return new Response(null, { status: 503 });
+		if (calls === 3) return Response.json({ format: 1, release: "../bad" });
+		controller.abort();
+		throw new TypeError("cancelled");
+	});
+	await assert.rejects(readRemote(primary, "regular"), /503/);
+	assert.equal(calls, 2);
+	await assert.rejects(readRemote(primary, "regular"), /Invalid catalog release/);
+	assert.equal(calls, 3);
+	await assert.rejects(readRemote(primary, "regular", controller.signal), /cancelled/);
+	assert.equal(calls, 4);
+});
