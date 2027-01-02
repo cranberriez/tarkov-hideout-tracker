@@ -24,54 +24,43 @@
 	mask-image: radial-gradient(ellipse, black 25%, transparent 72%);
 }
 
-@media (width < 64rem) {
-	.wideTitle .identity {
-		grid-column: 1 / -1;
-		grid-row: 1;
-	}
-
-	.wideTitle .preview {
-		grid-row: 2;
-	}
-}
-
 @media (min-width: 64rem) {
 	.summary {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
+		grid-template-columns: minmax(0, 1fr) 22rem;
+	}
+
+	.summary,
+	.marketSummary {
 		min-height: 0;
 		overflow-y: auto;
 	}
 
-	.summary.wideTitle {
-		grid-template-columns: 7rem minmax(0, 1fr) var(--sidebar-width);
-		align-items: center;
-		padding: 1.25rem 0 1rem 1.5rem;
-		row-gap: 1rem;
-		background: radial-gradient(
-			ellipse at top left,
-			color-mix(in oklab, var(--brand) 11%, transparent),
-			transparent 48%
-		);
+	.marketSummary .hero {
+		grid-template-columns: 6rem minmax(0, 1fr) auto;
+		padding: 1rem 4.5rem 1rem 1.5rem;
+		column-gap: 1.25rem;
 	}
 
-	.wideTitle > header,
-	.wideTitle .hero {
-		display: contents;
+	.marketSummary .preview {
+		grid-row: auto;
+		height: 5rem;
 	}
 
-	.wideTitle .identity {
-		grid-column: 2 / -1;
-		padding: 0 4rem 0 1.5rem;
+	.marketSummary .preview img {
+		height: 100%;
 	}
 
-	.wideTitle .metadata {
-		align-self: start;
-		padding: 0 1rem 0 1.5rem;
+	.marketSummary .identity,
+	.marketSummary .metadata {
+		align-self: first baseline;
 	}
 
-	.wideTitle > aside {
-		padding-block: 0;
-		align-self: start;
+	.marketSummary .identity {
+		padding-right: 0;
+	}
+
+	.marketSummary .metadata {
+		max-width: 16rem;
 	}
 }

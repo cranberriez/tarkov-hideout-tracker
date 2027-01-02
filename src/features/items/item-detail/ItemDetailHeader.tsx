@@ -1,6 +1,5 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
 import type { ItemSummary } from "@/types/items";
 import { ExternalLink, PackageOpen } from "lucide-react";
 import { itemImageUrl, itemTarkovDevUrl } from "@/lib/utils/item-images";
@@ -23,28 +22,6 @@ export function ItemDetailHeader({
 	headingLevel: Heading = "h2",
 	demand,
 }: ItemDetailHeaderProps) {
-	const title = useRef<HTMLHeadingElement>(null);
-	useLayoutEffect(() => {
-		const heading = title.current;
-		const summary = heading?.closest(`.${styles.summary}`);
-		if (!inlineInventory || !heading || !summary) return;
-		// Measure at the normal column width, independently of the expanded layout.
-		const measure = () => {
-			summary.classList.remove(styles.wideTitle);
-			const lineHeight = parseFloat(getComputedStyle(heading).lineHeight);
-			summary.classList.toggle(styles.wideTitle, heading.offsetHeight > 2 * lineHeight + 1);
-		};
-		measure();
-		const observer = new ResizeObserver(measure);
-		observer.observe(summary, { box: "border-box" });
-		document.fonts.addEventListener("loadingdone", measure);
-		return () => {
-			observer.disconnect();
-			document.fonts.removeEventListener("loadingdone", measure);
-			summary.classList.remove(styles.wideTitle);
-		};
-	}, [inlineInventory, item.name]);
-
 	const imageLink = itemImageUrl(item, "512");
 	const categoryLabel = item.category?.normalizedName !== "item" ? item.category?.name.replace(/\s+item$/i, "") : null;
 
@@ -72,10 +49,7 @@ export function ItemDetailHeader({
 							</span>
 						</div>
 					)}
-					<Heading
-						ref={title}
-						className="text-balance text-base wrap-anywhere font-semibold leading-tight sm:text-2xl text-foreground"
-					>
+					<Heading className="text-balance text-base wrap-anywhere font-semibold leading-tight sm:text-2xl text-foreground">
 						{item.name}
 					</Heading>
 				</div>

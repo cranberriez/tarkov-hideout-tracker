@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Minus, Plus, RotateCcw } from "lucide-react";
+import { Minus, Package, Plus, RotateCcw } from "lucide-react";
 import type { NeedBreakdown } from "@/lib/utils/item-needs";
 import { ItemDetailSection } from "./ItemDetailSection";
 
@@ -26,6 +26,7 @@ export function ItemDetailInventory({ owned, needs, disabled, onSave, onReset }:
 	return (
 		<ItemDetailSection
 			title="Inventory"
+			icon={Package}
 			aside={
 				<div className="flex h-4 min-w-0 items-center gap-2 text-xs">
 					<span

@@ -25,7 +25,7 @@ export function ItemDetailPriceStability({ marketPrice }: { marketPrice: Current
 	const reasons = [...new Set(marketPrice.fleaPriceReasons ?? [])];
 
 	return (
-		<div className="mt-2 space-y-2 rounded-md bg-warning/[0.04] px-2.5 py-2" aria-label="Price stability details">
+		<div className="space-y-2 rounded-md bg-warning/[0.04] px-2.5 py-2" aria-label="Price stability details">
 			<div className="flex flex-wrap gap-x-2 gap-y-1 text-[10px] text-warning/90">
 				{reasons.length ? (
 					reasons.map((reason) => <span key={reason}>{reasonLabels[reason]}</span>)

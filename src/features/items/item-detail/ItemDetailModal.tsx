@@ -30,16 +30,12 @@ export function ItemDetailModalContent(props: ItemDetailModalProps) {
 	const loading = vm.initialDetailLoading;
 	const { layout } = vm.presentation;
 	const compact = layout === "compact";
-	const inventoryInHeader = !compact && vm.showSidebar;
-	const columns = !inventoryInHeader
-		? ""
-		: vm.showMarket
-			? "lg:[--sidebar-width:36rem] xl:[--sidebar-width:40rem]"
-			: "lg:[--sidebar-width:22rem]";
-	const rows = layout === "full" ? "lg:min-h-0 lg:flex-1 lg:grid-rows-[fit-content(45%)_minmax(0,1fr)]" : "";
+	const inventoryInHeader = !compact && vm.showSidebar && !vm.showMarket;
+	const summaryClass = vm.showMarket ? styles.marketSummary : inventoryInHeader ? styles.summary : undefined;
+	const rows = layout === "full" ? "lg:min-h-0 lg:flex-1 lg:grid-rows-[fit-content(58%)_minmax(0,1fr)]" : "";
 	const width = compact
 		? vm.showMarket
-			? "lg:max-w-3xl"
+			? "lg:max-w-4xl"
 			: "lg:max-w-md"
 		: layout === "single"
 			? "lg:max-w-5xl"
@@ -57,7 +53,7 @@ export function ItemDetailModalContent(props: ItemDetailModalProps) {
 				<>
 					{vm.previousEntry && <ItemDetailBackButton previousEntry={vm.previousEntry} onBack={vm.back} />}
 					<div
-						className={`flex w-full flex-col bg-card ${layout === "full" || vm.showDebug ? "lg:h-[min(86dvh,43rem)] lg:overflow-hidden" : "lg:overflow-y-auto"} lg:min-h-0 lg:rounded-2xl lg:shadow-2xl ${vm.previousEntry ? BACK_PANEL_HEIGHT_CLASS : PANEL_HEIGHT_CLASS}`}
+						className={`flex w-full flex-col bg-card ${layout === "full" || vm.showDebug ? "lg:h-[min(90dvh,49rem)] lg:overflow-hidden" : "lg:overflow-y-auto"} lg:min-h-0 lg:rounded-2xl lg:shadow-2xl ${vm.previousEntry ? BACK_PANEL_HEIGHT_CLASS : PANEL_HEIGHT_CLASS}`}
 					>
 						{vm.showDebug && vm.isDevelopment ? (
 							<section className="flex min-h-0 flex-1 min-w-0 flex-col overflow-hidden bg-[var(--background)]">
@@ -81,7 +77,7 @@ export function ItemDetailModalContent(props: ItemDetailModalProps) {
 							</section>
 						) : (
 							<div className={`relative grid min-w-0 grid-cols-1 ${rows}`}>
-								<div className={inventoryInHeader ? `${styles.summary} ${columns}` : undefined}>
+								<div className={summaryClass}>
 									<header
 										className={
 											inventoryInHeader
@@ -108,7 +104,8 @@ export function ItemDetailModalContent(props: ItemDetailModalProps) {
 									{vm.showSidebar && (
 										<ItemDetailSidebar
 											inHeader={inventoryInHeader}
-											compact={compact}
+											marketRow={vm.showMarket}
+
 											key={vm.selectedItemId}
 											itemId={vm.selectedItemId}
 											owned={vm.owned}

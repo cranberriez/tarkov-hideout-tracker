@@ -8,8 +8,8 @@ import { ItemDetailInventory } from "./ItemDetailInventory";
 import { ItemDetailMarket } from "./ItemDetailMarket";
 
 interface ItemDetailSidebarProps {
-	compact?: boolean;
 	inHeader?: boolean;
+	marketRow?: boolean;
 	itemId: string;
 	priceLoadState?: "pending" | "error" | "ready";
 	owned: { have: number; haveFir: number };
@@ -24,8 +24,8 @@ interface ItemDetailSidebarProps {
 }
 
 export const ItemDetailSidebar = memo(function ItemDetailSidebar({
-	compact,
 	inHeader,
+	marketRow,
 	itemId,
 	priceLoadState,
 	owned,
@@ -43,9 +43,11 @@ export const ItemDetailSidebar = memo(function ItemDetailSidebar({
 	return (
 		<aside
 			className={
-				inHeader
-					? `grid min-w-0 gap-5 px-4 pb-4 lg:min-h-0 lg:max-h-full lg:self-center lg:overflow-y-auto lg:py-4 lg:pl-0 lg:pr-16 ${showMarket ? "sm:grid-cols-2" : ""}`
-					: `min-w-0 p-5 lg:min-h-0 lg:overflow-y-auto lg:p-6 ${compact && showMarket ? "grid gap-7 sm:grid-cols-2" : "space-y-7"}`
+				marketRow
+					? "grid min-w-0 gap-5 px-4 pb-4 sm:grid-cols-2 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none lg:gap-8 lg:px-6 lg:pb-5 lg:[&>section]:min-w-0"
+					: inHeader
+						? "grid min-w-0 gap-5 px-4 pb-4 lg:min-h-0 lg:max-h-full lg:self-center lg:overflow-y-auto lg:py-4 lg:pl-0 lg:pr-16"
+						: "min-w-0 space-y-7 p-5 lg:min-h-0 lg:overflow-y-auto lg:p-6"
 			}
 		>
 			<ItemDetailInventory owned={owned} needs={needs} onSave={save} onReset={reset} disabled={!profileReady} />
@@ -58,6 +60,7 @@ export const ItemDetailSidebar = memo(function ItemDetailSidebar({
 			)}
 			{showMarket && marketPrice && (
 				<ItemDetailMarket
+					separateTraders={marketRow}
 					marketPrice={marketPrice}
 					relativeUpdatedAt={relativeUpdatedAt}
 					valuationCount={owned.have + owned.haveFir}

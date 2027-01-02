@@ -12,6 +12,10 @@ const jiti = createJiti(import.meta.url, {
 });
 const { ItemDetailMarket } = await jiti.import<typeof import("./ItemDetailMarket")>("./ItemDetailMarket.tsx");
 
+const { ItemDetailPriceStability } = await jiti.import<typeof import("./ItemDetailPriceStability")>(
+	"./ItemDetailPriceStability.tsx",
+);
+
 test("stable and unstable market UI shows distinct price semantics and raw context", () => {
 	const props = {
 		relativeUpdatedAt: "2 hours ago",
@@ -32,7 +36,9 @@ test("stable and unstable market UI shows distinct price semantics and raw conte
 	const unstable = renderToStaticMarkup(
 		createElement(ItemDetailMarket, { ...props, marketPrice: { ...marketPrice, fleaStability: "unstable" } }),
 	);
-	assert.match(unstable, /value unstable/);
+	assert.match(unstable, /~120,000/);
+	assert.match(unstable, /Why is this flea estimate approximate/);
+	assert.doesNotMatch(unstable, /value unstable|Price stability details/);
 	assert.match(unstable, /text-warning/);
 	assert.doesNotMatch(unstable, /excluded from automatic|Signals:/);
 	assert.doesNotMatch(unstable, /role="tooltip"|aria-label="Value unstable"/);
@@ -46,13 +52,10 @@ test("stable and unstable market UI shows distinct price semantics and raw conte
 	assert.match(unstable, /100,000/);
 	assert.match(unstable, /24h high/);
 	assert.match(unstable, /150,000/);
-	assert.match(unstable, /mt-4 grid grid-cols-2/);
-	assert.match(unstable, /px-3 py-2\.5/);
-	assert.doesNotMatch(unstable, /gap-px overflow-hidden rounded-lg border/);
 	const stable = renderToStaticMarkup(
 		createElement(ItemDetailMarket, { ...props, marketPrice: { ...marketPrice, fleaStability: "stable" } }),
 	);
-	assert.doesNotMatch(stable, /value unstable/);
+	assert.doesNotMatch(stable, /~120,000|Why is this flea estimate approximate/);
 	assert.match(stable, /Flea estimate/);
 	const reference = renderToStaticMarkup(
 		createElement(ItemDetailMarket, { ...props, marketPrice: { avg24hPrice: 120_000, fleaStability: "reference" } }),
@@ -80,7 +83,6 @@ test("stable and unstable market UI shows distinct price semantics and raw conte
 });
 
 test("unstable market shows compact evidence without inventing missing observations", () => {
-	const props = { relativeUpdatedAt: null, valuationCount: 1, isFiat: false, playerLevel: 15, minLevelForFlea: 15 };
 	const marketPrice = {
 		price: 100_000,
 		lastLowPrice: 100_000,
@@ -90,7 +92,7 @@ test("unstable market shows compact evidence without inventing missing observati
 		fleaSampleCount: 2,
 	};
 	const render = (price: import("@/types/prices").CurrentPrice) =>
-		renderToStaticMarkup(createElement(ItemDetailMarket, { ...props, marketPrice: price }));
+		renderToStaticMarkup(createElement(ItemDetailPriceStability, { marketPrice: price }));
 	const markup = render({ ...marketPrice, fleaPriceReasons: [...marketPrice.fleaPriceReasons] });
 	assert.match(markup, /Thin offers/);
 	assert.match(markup, /Recent prices disagree/);
@@ -107,6 +109,4 @@ test("unstable market shows compact evidence without inventing missing observati
 	});
 	assert.match(missing, /Offer count unknown/);
 	assert.doesNotMatch(missing, /Price comparison|NaN|observations/);
-	const stable = render({ ...marketPrice, fleaPriceReasons: [], fleaStability: "stable" });
-	assert.doesNotMatch(stable, /Price stability details|Reported price/);
 });
