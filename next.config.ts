@@ -9,7 +9,19 @@ const SEASON_PREVIEW_BOTS =
 
 const SEASON_PREVIEWS_DISABLED = process.env.SEASON_PREVIEWS_DISABLED === "true";
 
+// Inline one decision for both server rendering and hydration. Never opt production in.
+const r2Preview =
+	process.env.VERCEL_ENV === "preview" &&
+	process.env.VERCEL_GIT_COMMIT_REF === "development" &&
+	process.env.NEXT_PUBLIC_CATALOG_SOURCE === "r2";
+if (r2Preview) {
+	const origin = process.env.NEXT_PUBLIC_CATALOG_ORIGIN?.trim().replace(/\/+$/, "");
+	if (!origin || !origin.startsWith("https://") || new URL(origin).origin !== origin)
+		throw new Error("Set NEXT_PUBLIC_CATALOG_ORIGIN to the HTTPS catalog origin for R2 previews");
+}
+
 const nextConfig: NextConfig = {
+	env: { CATALOG_R2_PREVIEW: String(r2Preview) },
 	images: {
 		// 31 days to limit image optimization transformations
 		minimumCacheTTL: 2678400,

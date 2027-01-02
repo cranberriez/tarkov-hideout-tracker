@@ -361,7 +361,9 @@ See the [website cutover checklist](catalog-cutover.md) for remaining database r
 [Source selection](../src/lib/catalog/preview.ts) defaults to local snapshots in
 development. See [local setup](operations.md#local-setup) for generation and the API
 override. Set `NEXT_PUBLIC_CATALOG_ORIGIN` to the HTTPS bucket origin in development
-to test [remote snapshots](../src/lib/catalog/remote.ts). The browser pins one validated
+to test [remote snapshots](../src/lib/catalog/remote.ts). The development branch
+can also [opt in on Vercel Preview](operations.md#catalog-delivery). Production stays
+on the API. The browser pins one validated
 `latest.json` release across modes. If a file disappears, it checks the pointer
 again and retries once only if the release changed. Already loaded modes stay
 in memory until reload. The sitemap reads the same source.

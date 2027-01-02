@@ -63,6 +63,13 @@ catalog data and bootstrapped offers/prices for every served mode.
 
 ## Catalog delivery
 
+On Vercel, scope `NEXT_PUBLIC_CATALOG_SOURCE=r2` and
+`NEXT_PUBLIC_CATALOG_ORIGIN=https://data.tarkovhideout.com` to Preview on the
+`development` branch before deploying. [Next config](../next.config.ts) checks
+`VERCEL_ENV` and `VERCEL_GIT_COMMIT_REF` at build time. Keep Vercel system variables
+enabled and allow `https://dev.tarkovhideout.com` in R2 GET/HEAD CORS. Rebuild with
+source `api` to roll back. Keep database settings for the remaining API routes.
+
 [Worker uploads](../market-analyzer/README.md#r2-publication) go to
 `tarkovhideout-catalog`. Its R2 custom domain `data.tarkovhideout.com` publicly
 serves every object by key. Only upload public mode snapshots and `latest.json`.

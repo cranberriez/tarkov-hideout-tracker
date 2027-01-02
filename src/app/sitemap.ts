@@ -9,11 +9,11 @@ import { getSitemapPaths, sitemapPaths } from "@/server/queries/getSitemapPaths"
 
 async function loadPaths() {
 	const mode = DEFAULT_TARKOV_JSON_GAME_MODE;
+	if (catalogOrigin) {
+		const { readRemote } = await import("@/lib/catalog/remote");
+		return sitemapPaths(validateSnapshot(await readRemote(catalogOrigin, mode), mode));
+	}
 	if (process.env.NODE_ENV === "development" && localPreview) {
-		if (catalogOrigin) {
-			const { readRemote } = await import("@/lib/catalog/remote");
-			return sitemapPaths(validateSnapshot(await readRemote(catalogOrigin, mode), mode));
-		}
 		const { readPreview } = await import("../../catalog-generator/src/read-preview");
 		return sitemapPaths(validateSnapshot(JSON.parse(await readPreview(mode)), mode));
 	}
