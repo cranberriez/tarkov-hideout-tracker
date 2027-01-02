@@ -25,6 +25,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { RAID_MAPS_ENABLED } from "../quest-routes";
 import { useQuestWorkspace, type QuestListMode, type QuestFilterSection } from "./QuestWorkspaceContext";
 
 type FilterSection = Exclude<QuestFilterSection, null>;
@@ -32,7 +33,7 @@ type MenuView = QuestListMode | "board" | "visualizer";
 
 const VIEWS: { view: MenuView; label: string; icon: LucideIcon }[] = [
 	{ view: "quests", label: "Quest log", icon: List },
-	{ view: "maps", label: "Raid maps", icon: Map },
+	...(RAID_MAPS_ENABLED ? [{ view: "maps" as const, label: "Raid maps", icon: Map }] : []),
 	{ view: "events", label: "Events & seasons", icon: CalendarDays },
 	{ view: "lines", label: "Questlines", icon: Route },
 	{ view: "history", label: "History", icon: History },

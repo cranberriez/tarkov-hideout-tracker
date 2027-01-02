@@ -20,6 +20,7 @@ import { decodeRouteParam } from "@/lib/utils/route-param";
 import {
 	QUEST_VIEW_PARAM,
 	QUEST_VIEWS,
+	RAID_MAPS_ENABLED,
 	questTabs,
 	questTabFromPath,
 	pushQuestUrl,
@@ -201,8 +202,9 @@ export function QuestWorkspaceProvider({
 	const pathname = usePathname();
 	const selectedQuestId = selectedQuestIdFromPath(pathname);
 	const tab = questTabFromPath(pathname) ?? "quests";
-	const origin =
+	const requestedTab =
 		selectedQuestId && hydrated ? (questTabs.find((t) => t === window.history.state?.questOrigin) ?? "quests") : tab;
+	const origin = requestedTab === "maps" && !RAID_MAPS_ENABLED ? "quests" : requestedTab;
 	const params = useParams<{ questId?: string }>();
 	const routedQuestId = params?.questId ? decodeRouteParam(params.questId) : null;
 	const internalSelection = useRef<{ questId: string | null } | null>(null);

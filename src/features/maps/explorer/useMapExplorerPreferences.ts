@@ -20,6 +20,7 @@ interface MapExplorerPreferences {
 	split: boolean;
 	/** Loose loot dots show their most valuable possible item (loads prices). */
 	valuableLoot: boolean;
+	extractRequirements: boolean;
 	set: (patch: Partial<Omit<MapExplorerPreferences, "set">>) => void;
 }
 
@@ -37,13 +38,14 @@ export const useMapExplorerPreferences = create<MapExplorerPreferences>()(
 			art: "svg",
 			split: false,
 			valuableLoot: false,
+			extractRequirements: true,
 			set: (patch) => set(patch),
 		}),
 		{
 			name: MAP_EXPLORER_PREFERENCES_KEY,
 			version: 1,
 			storage: createJSONStorage(() => localStorage),
-			partialize: ({ filters, slots, layersOpen, collapsed, floorsOpen, art, split, valuableLoot }) => ({
+			partialize: ({
 				filters,
 				slots,
 				layersOpen,
@@ -52,10 +54,21 @@ export const useMapExplorerPreferences = create<MapExplorerPreferences>()(
 				art,
 				split,
 				valuableLoot,
+				extractRequirements,
+			}) => ({
+				filters,
+				slots,
+				layersOpen,
+				collapsed,
+				floorsOpen,
+				art,
+				split,
+				valuableLoot,
+				extractRequirements,
 			}),
 			merge: (persisted, current) => {
 				const saved = isRecord(persisted) ? persisted : {};
-				const flag = (key: "layersOpen" | "floorsOpen" | "split" | "valuableLoot") =>
+				const flag = (key: "layersOpen" | "floorsOpen" | "split" | "valuableLoot" | "extractRequirements") =>
 					typeof saved[key] === "boolean" ? (saved[key] as boolean) : current[key];
 				return {
 					...current,
@@ -69,6 +82,7 @@ export const useMapExplorerPreferences = create<MapExplorerPreferences>()(
 					floorsOpen: flag("floorsOpen"),
 					split: flag("split"),
 					valuableLoot: flag("valuableLoot"),
+					extractRequirements: flag("extractRequirements"),
 				};
 			},
 		},

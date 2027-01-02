@@ -22,6 +22,7 @@ import { useUIStore } from "@/lib/stores/useUIStore";
 import { Tooltip } from "@/components/ui/floating-preview";
 import { Button } from "@/components/ui/button";
 import { QuestLogImportDialog } from "../import/QuestLogImportDialog";
+import { RAID_MAPS_ENABLED } from "../quest-routes";
 import { QuestMapAccess } from "./QuestMapAccess";
 import { useQuestWorkspace } from "./QuestWorkspaceContext";
 
@@ -65,6 +66,7 @@ export function QuestActionBar({ quests, fullDetail }: { quests: QuestWorkspaceQ
 							["board", "Trader board", Columns3],
 						] as const
 					).map(([id, label, Icon]) => {
+						if (id === "maps" && !RAID_MAPS_ENABLED) return null;
 						const secondary = id === "board";
 						const active = mode === "details" ? listMode === id : mode === id;
 						return (

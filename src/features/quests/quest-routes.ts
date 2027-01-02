@@ -14,6 +14,9 @@ export function getLegacyQuestHashId(hash: string): string | null {
 	return match ? decodeURIComponent(match[1]) : null;
 }
 
+// Keep the route reserved so old Raid Maps links never become quest IDs.
+export const RAID_MAPS_ENABLED = false;
+
 export const questTabs = ["quests", "maps", "events", "lines", "board"] as const;
 export type QuestTab = (typeof questTabs)[number];
 export function questTabFromPath(pathname: string) {

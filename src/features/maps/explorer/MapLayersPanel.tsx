@@ -30,6 +30,8 @@ export function MapLayersPanel({
 	open,
 	onOpen,
 	onChange,
+	extractRequirements,
+	onExtractRequirements,
 	collapsed,
 	onCollapse,
 	questPanel,
@@ -46,6 +48,8 @@ export function MapLayersPanel({
 	open: boolean;
 	onOpen: (open: boolean) => void;
 	onChange: (filters: Filters) => void;
+	extractRequirements?: boolean;
+	onExtractRequirements: (show: boolean) => void;
 	collapsed: Record<string, boolean>;
 	onCollapse: (collapsed: Record<string, boolean>) => void;
 	questPanel: "quests" | "kills" | null;
@@ -269,6 +273,16 @@ export function MapLayersPanel({
 														);
 													})
 												: present.map((group) => groupRow(layer.key, state, group, false))}
+											{layer.key === "extracts" && extractRequirements !== undefined && (
+												<label className="extract-requirements">
+													<input
+														type="checkbox"
+														checked={extractRequirements}
+														onChange={(e) => onExtractRequirements(e.target.checked)}
+													/>
+													Extract requirements
+												</label>
+											)}
 										</div>
 									)}
 								</div>

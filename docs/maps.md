@@ -42,6 +42,10 @@ for six hours and keeps serving the previous good set if a refresh fails. Respon
 are browser-cached for an hour and CDN-cached for six; the browser query is keyed by
 mode in the game-data scope.
 
+[UNTAR requirements](../src/features/maps/explorer/extract-requirements.ts) supplement provider rows only for
+Season 2 PMC exits. [Marker merging](../src/features/maps/tarkov-map/markers.ts) retains the PMC source ID
+because the first record may be a Scav exit. Missing coverage is unknown and delays are elapsed raid time.
+
 Loose loot spawns get handbook categories (two levels, posters split out) from the
 committed [loot category table](../src/lib/data/map-loot-categories.json), refreshed with
 `pnpm run pull-map-loot-categories`; items missing from it stay uncategorised. Item names

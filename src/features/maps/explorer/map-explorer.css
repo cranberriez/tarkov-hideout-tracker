@@ -530,6 +530,41 @@
 		0 1px 2px var(--map-marker-ink);
 	pointer-events: none;
 }
+.map-explorer .overlay-label.hinted {
+	position: relative;
+	pointer-events: inherit;
+}
+.map-explorer .hint-name {
+	display: none;
+	position: absolute;
+	bottom: 100%;
+	left: 0;
+}
+.map-explorer .overlay-marker:is(:hover, .selected) .hint-name {
+	display: block;
+}
+.map-explorer .overlay-marker:is(:hover, .selected) :is(.hint-name, .hinted, .overlay-hint) {
+	background: var(--map-panel);
+	border-radius: 2px;
+	box-shadow: 0 0 0 2px var(--map-panel);
+	text-shadow: none;
+}
+.map-explorer .overlay-hint {
+	display: block;
+	font-size: 10px;
+	line-height: 1.2;
+	color: var(--me-text);
+}
+.map-explorer .extract-requirements {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 5px 8px 5px 23px;
+	font-size: 12px;
+	color: var(--me-muted);
+	cursor: pointer;
+	accent-color: var(--me-accent);
+}
 .map-explorer .overlay-marker.selected img:not(.document-icon img) {
 	border-radius: 50%;
 	outline: 1.5px solid var(--me-accent);

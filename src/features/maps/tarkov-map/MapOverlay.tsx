@@ -94,8 +94,13 @@ export const MapOverlay = memo(function MapOverlay({ markers, filters, preset = 
           <img src={icon(lootItem ? `item:${lootItem}` : markerIcon(marker, filters, preset)) ?? mapIcons.container_crate} alt="" draggable={false}
             className={tint && marker.layer !== "documents" ? "tinted" : undefined} style={tint && marker.layer !== "documents" ? { "--tint": tint } as CSSProperties : undefined} />)}
         {side && <span className="floor-caret" aria-hidden="true" />}
-        {named && <span className="overlay-label">{marker.label}</span>}
-        {hover && <span className={`overlay-label overlay-hover ${named ? "replaces" : ""}`}>{hover}</span>}
+        {marker.hint ? <span className="overlay-label hinted">
+          {named ? marker.label : <span className="hint-name">{marker.label}</span>}
+          <small className="overlay-hint">{marker.hint}</small>
+        </span> : <>
+          {named && <span className="overlay-label">{marker.label}</span>}
+          {hover && <span className={`overlay-label overlay-hover ${named ? "replaces" : ""}`}>{hover}</span>}
+        </>}
       </div>;
     })}
   </>;

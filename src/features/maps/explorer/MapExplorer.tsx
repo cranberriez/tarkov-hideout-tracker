@@ -23,6 +23,7 @@ import {
 	floorById,
 	floorOf,
 	floorsOf,
+	groupOn,
 	isVisible,
 	layersFor,
 	MapAssetsContext,
@@ -39,6 +40,7 @@ import {
 	type TarkovMapHandle,
 } from "../tarkov-map";
 import { CoinIcon, CrosshairIcon, LayersIcon, MinusIcon, PlusIcon, SplitIcon, TerrainIcon } from "./icons";
+import { hasUntarRules, withExtractRequirements } from "./extract-requirements";
 import { MapLayersPanel } from "./MapLayersPanel";
 import { QuestPreview } from "./quests/QuestPreview";
 import { MapMarkerCard } from "./MapMarkerCard";
@@ -102,6 +104,7 @@ export function MapExplorer({
 }) {
 	const gameMode = useUserStore((state) => state.gameMode);
 	const mode = toTarkovJsonGameMode(gameMode);
+	const season = useUserStore((state) => state.selectedSeasonId);
 	const profileScope = useProfileStorageScope(gameMode);
 	const enabled = useGameDataEnabled(mode);
 	const query = useQuery({ ...mapExplorerQueryOptions(mode, mapKey), enabled });
@@ -131,7 +134,6 @@ export function MapExplorer({
 		[data, documents],
 	);
 	const overlay = useMemo(() => [...quests.markers, ...mapMarkers], [quests.markers, mapMarkers]);
-	const overlayById = useMemo(() => new Map(overlay.map((marker) => [marker.id, marker])), [overlay]);
 	const priced = useMemo(
 		() => (preferences.valuableLoot ? looseItemIds(overlay) : []),
 		[preferences.valuableLoot, overlay],
@@ -164,6 +166,24 @@ export function MapExplorer({
 		},
 		[setPreferences],
 	);
+	const pmcVisible = groupOn(filters.extracts, "pmc", "extracts", explorerPreset);
+	const annotated = useMemo(
+		() =>
+			withExtractRequirements(
+				mapMarkers,
+				gameMode,
+				season,
+				mapKey,
+				pmcVisible,
+				preferences.extractRequirements,
+				items.get,
+			),
+		[mapMarkers, gameMode, season, mapKey, pmcVisible, preferences.extractRequirements, items.get],
+	);
+	const overlayById = useMemo(
+		() => new Map([...quests.markers, ...annotated].map((marker) => [marker.id, marker])),
+		[quests.markers, annotated],
+	);
 	const [pinned, setPinned] = useState<string | null>(null);
 	const forcedQuest = questFocus?.questId ?? overlayById.get(pinned ?? "")?.quest?.questId;
 	const shownOverlay = useMemo(() => {
@@ -171,8 +191,8 @@ export function MapExplorer({
 		const objectives = quests.markers.filter(
 			(marker) => (forcedQuest && marker.quest?.questId === forcedQuest) || visible(marker),
 		);
-		return [...(split ? objectives : separateQuestMarkers(objectives)), ...mapMarkers.filter(visible)];
-	}, [quests.markers, mapMarkers, filters, forcedQuest, split]);
+		return [...(split ? objectives : separateQuestMarkers(objectives)), ...annotated.filter(visible)];
+	}, [quests.markers, annotated, filters, forcedQuest, split]);
 
 	// Legacy links temporarily override visibility without replacing remembered layers.
 	useEffect(() => {
@@ -402,6 +422,8 @@ export function MapExplorer({
 							setPreferences({ layersOpen });
 						}}
 						onChange={setFilters}
+						extractRequirements={hasUntarRules(gameMode, season) ? preferences.extractRequirements : undefined}
+						onExtractRequirements={(extractRequirements) => setPreferences({ extractRequirements })}
 						collapsed={preferences.collapsed}
 						onCollapse={(collapsed) => setPreferences({ collapsed })}
 						questPanel={questPanel}

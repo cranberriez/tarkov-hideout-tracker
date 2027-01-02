@@ -34,6 +34,10 @@ export type MapMarker = {
   outline?: Vec3[];
   /** Name; drawn beside extract icons when zoomed in, otherwise shown on hover. */
   label?: string;
+  /** Original PMC-side ID even when a Scav marker was created first. */
+  pmcExtractId?: string;
+  /** Optional compact second line beside the marker. */
+  hint?: string;
   /** What it is and extra detail, shown on hover after the label, e.g. "Container", "Flare", "Paid". */
   tags: string[];
   /** Everything else known about it, shown on the detail card. */
@@ -157,11 +161,13 @@ function extractMarkers(data: GameMapData, lookups: Lookups): MapMarker[] {
     const groups = extract.faction === "pmc" ? ["pmc"] : extract.faction === "scav" ? ["scav"] : ["pmc", "scav"];
     const twin = extracts.find((other) => other.label === extract.name && distance(other.position, extract.position) < 10);
     if (twin) {
+      if (groups.includes("pmc")) twin.pmcExtractId = extract.id;
       twin.groups = [...new Set([...twin.groups, ...groups])];
       continue;
     }
     const marker: MapMarker = { id: `extract:${extract.id}`, layer: "extracts", groups, position: extract.position,
       label: extract.name, tags: extractTags(extract.name, extract.transferItem) };
+    if (groups.includes("pmc")) marker.pmcExtractId = extract.id;
     sources.set(marker, extract);
     extracts.push(marker);
   }
