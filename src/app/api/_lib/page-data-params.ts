@@ -1,1 +1,1 @@
-export { getCurrentPageRepository, getVersionedPageRepository } from "@/server/queries/currentPageRepository";
+export { withPageRepository } from "@/server/queries/currentPageRepository";

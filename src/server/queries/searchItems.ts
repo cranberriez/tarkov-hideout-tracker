@@ -3,7 +3,7 @@ import { ITEM_SEARCH_MAX_QUERY_LENGTH } from "../../types/contracts";
 import type { TarkovJsonGameMode } from "../../lib/game-mode";
 import type { ItemSearchPayload } from "../../types/contracts";
 import { searchItemPreviews } from "../db/item-search";
-import { getCatalogVersion } from "../db/postgres-read";
+import { getCatalogVersion, withCatalogVersion } from "../db/postgres-read";
 import type { PostgresDatabase } from "@/server/postgres/connection";
 
 export function isValidItemSearchQuery(query: string): boolean {
@@ -21,6 +21,7 @@ export async function searchItems(
 	resultLimit: number,
 	database?: PostgresDatabase,
 ): Promise<ItemSearchPayload> {
+	if (!database) return withCatalogVersion(mode, (version) => searchItemPreviews(query, mode, version, resultLimit));
 	const contentVersion = await getCatalogVersion(mode, database);
 	return searchItemPreviews(query, mode, contentVersion, resultLimit, database);
 }

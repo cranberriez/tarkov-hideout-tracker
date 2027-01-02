@@ -3,7 +3,7 @@ import { SHOW_REMOVED_QUESTS } from "@/features/quests/quest-feature-flags";
 import { DEV_QUEST_FIXTURES, DEV_QUEST_QUERY } from "@/features/quests/dev-quest-fixture";
 import { isDev } from "@/lib/is-dev";
 import { getQuestDetailsData } from "@/server/queries/getQuestDetailsData";
-import { getVersionedPageRepository } from "@/app/api/_lib/page-data-params";
+import { withPageRepository } from "@/app/api/_lib/page-data-params";
 import { cacheHeaders } from "@/app/api/_lib/cache-policy";
 import { readModeParam } from "@/app/api/_lib/mode-params";
 
@@ -27,11 +27,13 @@ export async function GET(request: NextRequest) {
 	const showDevQuest = isDev && request.nextUrl.searchParams.get("q") === DEV_QUEST_QUERY;
 
 	try {
-		const { repository, catalogVersion } = await getVersionedPageRepository(modeParam.mode);
-		const data = await getQuestDetailsData(modeParam.mode, ids, repository, {
-			showRemovedQuests: SHOW_REMOVED_QUESTS,
-			displayQuestAdditions: showDevQuest ? DEV_QUEST_FIXTURES : [],
-		});
+		const { data, catalogVersion } = await withPageRepository(modeParam.mode, async (repository, catalogVersion) => ({
+			data: await getQuestDetailsData(modeParam.mode, ids, repository, {
+				showRemovedQuests: SHOW_REMOVED_QUESTS,
+				displayQuestAdditions: showDevQuest ? DEV_QUEST_FIXTURES : [],
+			}),
+			catalogVersion,
+		}));
 		const complete =
 			data.errors.quests === null &&
 			data.errors.items === null &&

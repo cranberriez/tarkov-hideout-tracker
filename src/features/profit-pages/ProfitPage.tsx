@@ -3,7 +3,7 @@ import { getProfitPageData } from "@/server/queries/getProfitPageData";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { isCompleteProfitPageData, PAGE_DATA_STALE_TIME, profitPageQueryOptions } from "@/lib/query/page-data";
 import { prefetchPageData } from "@/server/queries/prefetchPageData";
-import { getCurrentPageRepository } from "@/server/queries/currentPageRepository";
+import { withPageRepository } from "@/server/queries/currentPageRepository";
 import { ProfitQueryPage } from "./ProfitQueryPage";
 import type { ProfitPageKind } from "./types";
 
@@ -14,7 +14,7 @@ export async function ProfitPage({ kind, params }: { kind: ProfitPageKind; param
 	const { state, fallbackData } = await prefetchPageData(
 		options.queryKey,
 		PAGE_DATA_STALE_TIME,
-		async () => getProfitPageData(mode, await getCurrentPageRepository(mode), { includePrices: false }),
+		() => withPageRepository(mode, (repository) => getProfitPageData(mode, repository, { includePrices: false })),
 		isCompleteProfitPageData,
 	);
 	return (

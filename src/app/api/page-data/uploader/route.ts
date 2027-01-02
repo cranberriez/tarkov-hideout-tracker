@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUploaderSummaryData } from "@/server/queries/getUploaderSummaryData";
-import { getCurrentPageRepository } from "@/app/api/_lib/page-data-params";
+import { withPageRepository } from "@/app/api/_lib/page-data-params";
 import { readModeParam } from "@/app/api/_lib/mode-params";
 import { cacheHeaders } from "@/app/api/_lib/cache-policy";
 
@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
 	if (!modeParam.ok) return modeParam.response;
 	try {
 		return NextResponse.json(
-			await getUploaderSummaryData(modeParam.mode, await getCurrentPageRepository(modeParam.mode)),
+			await withPageRepository(modeParam.mode, (repository) => getUploaderSummaryData(modeParam.mode, repository)),
 			{
 				headers: cacheHeaders("page-data/uploader", "complete"),
 			},

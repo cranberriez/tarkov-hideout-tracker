@@ -60,6 +60,8 @@ async function revalidateCatalogVersionTags(modes: readonly TarkovDataMode[]): P
 export async function getCatalogVersion(mode: TarkovDataMode, db?: PostgresDatabase): Promise<string> {
 	if (db) return readCatalogVersion(mode, db);
 	return memoizedRead(`catalog-version:${mode}`, VERSION_MEMO_MS, async () => {
+		// The worker targets the deployed site, not each developer's persistent Next cache.
+		if (process.env.NODE_ENV === "development") return readCatalogVersion(mode, getPostgresDb());
 		const stale = staleCatalogVersions();
 		if (stale.has(mode)) {
 			if (await revalidateCatalogVersionTags([mode])) stale.delete(mode);
@@ -76,11 +78,33 @@ export async function getCatalogVersion(mode: TarkovDataMode, db?: PostgresDatab
 	});
 }
 
+/**
+ * Retry the complete operation, outside version-keyed caches. Some queries turn rejected
+ * domains into partial payloads, so check the memo again even when the callback resolves.
+ * A closing mismatch evicts that memo; normal reads share the original promise.
+ */
+export async function withCatalogVersion<T>(mode: TarkovDataMode, read: (version: string) => Promise<T>): Promise<T> {
+	const version = await getCatalogVersion(mode);
+	let result: T;
+	try {
+		result = await read(version);
+	} catch (error) {
+		if (!(error instanceof DatabaseTransientReadError)) throw error;
+		const current = await getCatalogVersion(mode);
+		if (current === version) throw error;
+		return read(current);
+	}
+	const current = await getCatalogVersion(mode);
+	return current === version ? result : read(current);
+}
+
 /** Drop cached version identities so the next read observes the committed catalog. */
 export async function invalidateCatalogVersion(mode?: TarkovDataMode): Promise<void> {
-	evictMemoizedReads((key) => (mode ? key === `catalog-version:${mode}` : key.startsWith("catalog-version:")));
 	const modes = mode ? [mode] : TARKOV_JSON_GAME_MODES;
 	if (!(await revalidateCatalogVersionTags(modes))) for (const stale of modes) staleCatalogVersions().add(stale);
+	// Keep the old memo until the tag is invalidated or marked stale. Otherwise a concurrent
+	// request can refill it from the old tagged entry while revalidation is pending.
+	evictMemoizedReads((key) => (mode ? key === `catalog-version:${mode}` : key.startsWith("catalog-version:")));
 }
 
 /** Assert that a composed read still belongs to the catalog version selected by its caller. */

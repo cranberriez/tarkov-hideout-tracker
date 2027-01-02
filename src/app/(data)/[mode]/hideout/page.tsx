@@ -5,7 +5,7 @@ import { hideoutPageQueryOptions, isCompleteHideoutPageData, PAGE_DATA_STALE_TIM
 import { modeCanonical, readRouteGameMode, type ModeRouteParams } from "@/server/route-game-mode";
 import { getHideoutPageData } from "@/server/queries/getHideoutPageData";
 import { prefetchPageData } from "@/server/queries/prefetchPageData";
-import { getCurrentPageRepository } from "@/server/queries/currentPageRepository";
+import { withPageRepository } from "@/server/queries/currentPageRepository";
 
 export const revalidate = 7200;
 
@@ -13,7 +13,8 @@ export async function generateMetadata({ params }: { params: ModeRouteParams }):
 	const { gameMode } = await readRouteGameMode(params);
 	return {
 		title: "Escape from Tarkov Hideout Upgrades & Requirements",
-		description: "Track Escape from Tarkov hideout upgrades, required items, station levels, and prerequisites. Plan your next upgrades for PVP, PVE, and KORD.",
+		description:
+			"Track Escape from Tarkov hideout upgrades, required items, station levels, and prerequisites. Plan your next upgrades for PVP, PVE, and KORD.",
 		alternates: modeCanonical(gameMode, "/hideout"),
 	};
 }
@@ -24,7 +25,8 @@ export default async function HideoutPage({ params }: { params: ModeRouteParams 
 	const { state, fallbackData } = await prefetchPageData(
 		options.queryKey,
 		PAGE_DATA_STALE_TIME,
-		async () => getHideoutPageData(gameMode, await getCurrentPageRepository(gameMode), { includePrices: false }),
+		() =>
+			withPageRepository(gameMode, (repository) => getHideoutPageData(gameMode, repository, { includePrices: false })),
 		isCompleteHideoutPageData,
 	);
 

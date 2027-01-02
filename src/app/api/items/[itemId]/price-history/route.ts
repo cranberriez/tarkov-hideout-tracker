@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { readItemRouteParams } from "@/app/api/_lib/item-params";
 import { cacheHeaders } from "@/app/api/_lib/cache-policy";
 import { getCachedCatalogItems } from "@/server/db/catalog-cache";
-import { getCatalogVersion } from "@/server/db/postgres-read";
+import { withCatalogVersion } from "@/server/db/postgres-read";
 import { fetchCachedJsonPriceHistory } from "@/server/prices/live-price-history";
 
 export const revalidate = 7200;
@@ -14,7 +14,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ ite
 
 	try {
 		// Only catalog items reach the provider; unknown IDs are answered locally and cached.
-		const catalog = await getCachedCatalogItems(mode, await getCatalogVersion(mode));
+		const catalog = await withCatalogVersion(mode, (version) => getCachedCatalogItems(mode, version));
 		if (!catalog.data[itemId]) {
 			return NextResponse.json(
 				{ error: "Price history is not available for this item" },

@@ -12,7 +12,7 @@ import { decodeRouteParam } from "@/lib/utils/route-param";
 import { modeCanonical, readRouteGameMode } from "@/server/route-game-mode";
 import { getHideoutPageData } from "@/server/queries/getHideoutPageData";
 import { prefetchPageData } from "@/server/queries/prefetchPageData";
-import { getCurrentPageRepository } from "@/server/queries/currentPageRepository";
+import { withPageRepository } from "@/server/queries/currentPageRepository";
 
 interface StationPageProps {
 	params: Promise<{ mode: string; stationId: string }>;
@@ -28,7 +28,9 @@ export function generateStaticParams() {
 /** Metadata and the page share one request-scoped Hideout read. */
 const loadHideout = cache(async (gameMode: TarkovJsonGameMode, stationId: string) => {
 	const load = async () =>
-		getHideoutPageData(gameMode, await getCurrentPageRepository(gameMode), { includePrices: false, stationId });
+		withPageRepository(gameMode, (repository) =>
+			getHideoutPageData(gameMode, repository, { includePrices: false, stationId }),
+		);
 	return { gameMode, data: await load() };
 });
 

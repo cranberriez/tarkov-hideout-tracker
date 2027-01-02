@@ -11,7 +11,7 @@ import type {
 import type { ItemIdentity } from "@/types/items";
 import { catalogStatus, itemPrices, itemPriceSync } from "@/server/postgres/schema";
 import { getPostgresDb } from "@/server/postgres/connection";
-import { getCatalogVersion } from "./postgres-read";
+import { withCatalogVersion } from "./postgres-read";
 import { getCachedItemsByIds, getCachedStations } from "./catalog-cache";
 import { DatabaseConfigurationError } from "./errors";
 import { cachedModeRead } from "./mode-read-cache";
@@ -31,7 +31,7 @@ function domainStatus(freshness: Record<string, unknown>, key: string, label: st
 
 export async function getLegacyProfileConversionView(mode: TarkovDataMode): Promise<LegacyProfileConversionData> {
 	try {
-		const stations = await getCachedStations(mode, await getCatalogVersion(mode));
+		const stations = await withCatalogVersion(mode, (version) => getCachedStations(mode, version));
 		return {
 			stations: stations.data.map((station): LegacyConversionStation => ({
 				id: station.id,
@@ -51,7 +51,13 @@ export async function getLegacyProfileConversionView(mode: TarkovDataMode): Prom
 }
 
 export async function getCompletedItemsConversionView(mode: TarkovDataMode): Promise<CompletedItemsConversionData> {
-	const contentVersion = await getCatalogVersion(mode);
+	return withCatalogVersion(mode, (version) => readCompletedItemsConversion(mode, version));
+}
+
+async function readCompletedItemsConversion(
+	mode: TarkovDataMode,
+	contentVersion: string,
+): Promise<CompletedItemsConversionData> {
 	let stations: Awaited<ReturnType<typeof getCachedStations>>;
 	try {
 		stations = await getCachedStations(mode, contentVersion);

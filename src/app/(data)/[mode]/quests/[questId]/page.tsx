@@ -11,7 +11,7 @@ import { DEV_QUEST_FIXTURES, DEV_QUEST_QUERY } from "@/features/quests/dev-quest
 import { SHOW_REMOVED_QUESTS } from "@/features/quests/quest-feature-flags";
 import { modeCanonical, readRouteGameMode } from "@/server/route-game-mode";
 import { getQuestDetailsData } from "@/server/queries/getQuestDetailsData";
-import { getCurrentPageRepository } from "@/server/queries/currentPageRepository";
+import { withPageRepository } from "@/server/queries/currentPageRepository";
 import { prefetchPageData } from "@/server/queries/prefetchPageData";
 import { questDetailQueryOptions, selectQuestDetailData } from "@/lib/query/quest-details";
 
@@ -28,10 +28,12 @@ export function generateStaticParams() {
 }
 
 const loadQuest = cache(async (mode: TarkovJsonGameMode, questId: string, devQuery: string | null) => {
-	const batch = await getQuestDetailsData(mode, [questId], await getCurrentPageRepository(mode), {
-		showRemovedQuests: SHOW_REMOVED_QUESTS,
-		displayQuestAdditions: devQuery ? DEV_QUEST_FIXTURES : [],
-	});
+	const batch = await withPageRepository(mode, (repository) =>
+		getQuestDetailsData(mode, [questId], repository, {
+			showRemovedQuests: SHOW_REMOVED_QUESTS,
+			displayQuestAdditions: devQuery ? DEV_QUEST_FIXTURES : [],
+		}),
+	);
 	return { mode, data: selectQuestDetailData(batch, questId) };
 });
 

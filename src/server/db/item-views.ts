@@ -7,7 +7,7 @@ import type { ItemSummary } from "@/types/items";
 import type { CurrentPrice } from "@/types/prices";
 import { itemDetails, catalogStatus } from "@/server/postgres/schema";
 import { getCurrentPriceData } from "./price-data";
-import { getCatalogVersion, withStableCatalogRead } from "./postgres-read";
+import { withCatalogVersion, withStableCatalogRead } from "./postgres-read";
 import { DatabaseDataIntegrityError, DatabaseRecordNotFoundError } from "./errors";
 import { boundedReadCache } from "./read-cache";
 import {
@@ -50,7 +50,16 @@ export async function getItemView<ViewType extends ItemViewType>(
 	viewType: ViewType,
 	includePrices = true,
 ): Promise<ItemViewPayloads[ViewType]> {
-	const expectedVersion = await getCatalogVersion(mode);
+	return withCatalogVersion(mode, (version) => readItemView(mode, itemId, viewType, includePrices, version));
+}
+
+async function readItemView<ViewType extends ItemViewType>(
+	mode: TarkovDataMode,
+	itemId: string,
+	viewType: ViewType,
+	includePrices: boolean,
+	expectedVersion: string,
+): Promise<ItemViewPayloads[ViewType]> {
 	// Catalog views are versioned; usage is derived from indexed recipes, other views remain stored.
 	// Mutable offers, prices and source labels are layered on below.
 	const payload = await boundedReadCache(

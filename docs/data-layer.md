@@ -358,15 +358,18 @@ than mixing datasets or reporting a missing entity.
 The catalog content_version changes through the
 [market analyzer](../market-analyzer/README.md) or `db:update`.
 [postgres-read](../src/server/db/postgres-read.ts) serves the current version from
-a 60-second per-instance memo backed by a Next data cache under the per-mode
+a 60-second per-instance memo. Development refills it directly from PostgreSQL because
+the worker targets a deployed site. Other environments back it with the per-mode
 `catalog-version:${mode}` tag ([cache-tags](../src/server/db/cache-tags.ts)). The worker's
 revalidate call (below) clears it after a catalog pass, and any read that observes a newer
 version clears it too; the 24-hour TTL only covers a lost call. Next rejects
 tag revalidation during render and inside cached functions (where closing checks usually
 run), so a mismatch seen there marks the mode stale: its version reads bypass the data
 cache and read PostgreSQL until a request scope that allows revalidation clears the tag.
-Explicit
-database arguments (tests, scripts) always read PostgreSQL directly. Version updates
+`withCatalogVersion` rechecks the memo even after a partial result and retries the entire
+operation once if the version changed. [Page reads](../src/server/queries/currentPageRepository.ts)
+must reacquire the repository on retry so no result combines versions or populates an old key.
+Explicit database arguments (tests, scripts) always read PostgreSQL directly. Version updates
 commit atomically with their rows and versions only increase, so
 `withStableCatalogRead` with a caller-pinned version needs only its closing check.
 

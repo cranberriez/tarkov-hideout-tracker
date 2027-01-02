@@ -5,7 +5,7 @@ import { isDev } from "@/lib/is-dev";
 import { SHOW_REMOVED_QUESTS } from "@/features/quests/quest-feature-flags";
 import { DEV_QUEST_FIXTURES, DEV_QUEST_QUERY } from "@/features/quests/dev-quest-fixture";
 import { getQuestWorkspaceIndex } from "@/server/queries/getQuestWorkspaceIndex";
-import { getVersionedPageRepository } from "@/app/api/_lib/page-data-params";
+import { withPageRepository } from "@/app/api/_lib/page-data-params";
 import { readModeParam } from "@/app/api/_lib/mode-params";
 import { cacheHeaders, completeOr } from "@/app/api/_lib/cache-policy";
 
@@ -21,11 +21,13 @@ export async function GET(request: NextRequest) {
 		);
 	const showDevQuest = isDev && request.nextUrl.searchParams.get("q") === DEV_QUEST_QUERY;
 	try {
-		const { repository, catalogVersion } = await getVersionedPageRepository(mode);
-		const data = await getQuestWorkspaceIndex(mode, repository, {
-			showRemovedQuests: SHOW_REMOVED_QUESTS,
-			displayQuestAdditions: showDevQuest ? DEV_QUEST_FIXTURES : [],
-		});
+		const { data, catalogVersion } = await withPageRepository(mode, async (repository, catalogVersion) => ({
+			data: await getQuestWorkspaceIndex(mode, repository, {
+				showRemovedQuests: SHOW_REMOVED_QUESTS,
+				displayQuestAdditions: showDevQuest ? DEV_QUEST_FIXTURES : [],
+			}),
+			catalogVersion,
+		}));
 		if (rootId) {
 			const rows = data.quests ? selectQuestProgress(data.quests, rootId) : null;
 			return NextResponse.json(

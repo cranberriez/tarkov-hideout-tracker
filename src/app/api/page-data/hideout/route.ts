@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isCompleteHideoutPageData } from "@/lib/query/page-data";
 import { getHideoutPageData } from "@/server/queries/getHideoutPageData";
-import { getCurrentPageRepository } from "@/app/api/_lib/page-data-params";
+import { withPageRepository } from "@/app/api/_lib/page-data-params";
 import { readModeParam } from "@/app/api/_lib/mode-params";
 import { cacheHeaders, completeOr } from "@/app/api/_lib/cache-policy";
 
@@ -10,7 +10,9 @@ export async function GET(request: NextRequest) {
 	if (!modeParam.ok) return modeParam.response;
 	const { mode } = modeParam;
 	try {
-		const data = await getHideoutPageData(mode, await getCurrentPageRepository(mode), { includePrices: false });
+		const data = await withPageRepository(mode, (repository) =>
+			getHideoutPageData(mode, repository, { includePrices: false }),
+		);
 		return NextResponse.json(data, {
 			headers: cacheHeaders("page-data/hideout", completeOr(isCompleteHideoutPageData(data))),
 		});

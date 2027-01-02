@@ -9,7 +9,7 @@ import {
 	PAGE_DATA_STALE_TIME,
 } from "@/lib/query/page-data";
 import { prefetchPageData } from "@/server/queries/prefetchPageData";
-import { getCurrentPageRepository } from "@/server/queries/currentPageRepository";
+import { withPageRepository } from "@/server/queries/currentPageRepository";
 
 export const revalidate = 7200;
 
@@ -17,7 +17,8 @@ export async function generateMetadata({ params }: { params: ModeRouteParams }):
 	const { gameMode } = await readRouteGameMode(params);
 	return {
 		title: "Kappa Collector Item Checklist",
-		description: "Track Escape from Tarkov Collector quest items for the Kappa container, including Found in Raid items and your collection progress.",
+		description:
+			"Track Escape from Tarkov Collector quest items for the Kappa container, including Found in Raid items and your collection progress.",
 		alternates: modeCanonical(gameMode, "/items/kappa-checklist"),
 	};
 }
@@ -28,7 +29,10 @@ export default async function KappaChecklistPage({ params }: { params: ModeRoute
 	const { state, fallbackData } = await prefetchPageData(
 		options.queryKey,
 		PAGE_DATA_STALE_TIME,
-		async () => getKappaChecklistPageData(gameMode, await getCurrentPageRepository(gameMode), { includePrices: false }),
+		() =>
+			withPageRepository(gameMode, (repository) =>
+				getKappaChecklistPageData(gameMode, repository, { includePrices: false }),
+			),
 		isCompleteKappaChecklistPageData,
 	);
 

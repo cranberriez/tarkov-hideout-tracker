@@ -4,7 +4,7 @@ import { HydrationBoundary } from "@tanstack/react-query";
 import { CraftPlannerQueryPage } from "@/features/profit-pages/ProfitQueryPage";
 import { isCompleteProfitPageData, PAGE_DATA_STALE_TIME, profitPageQueryOptions } from "@/lib/query/page-data";
 import { prefetchPageData } from "@/server/queries/prefetchPageData";
-import { getCurrentPageRepository } from "@/server/queries/currentPageRepository";
+import { withPageRepository } from "@/server/queries/currentPageRepository";
 
 export const revalidate = 3600;
 
@@ -14,7 +14,7 @@ export default async function CraftPlannerPage({ params }: { params: ModeRoutePa
 	const { state, fallbackData } = await prefetchPageData(
 		options.queryKey,
 		PAGE_DATA_STALE_TIME,
-		async () => getProfitPageData(mode, await getCurrentPageRepository(mode), { includePrices: false }),
+		() => withPageRepository(mode, (repository) => getProfitPageData(mode, repository, { includePrices: false })),
 		isCompleteProfitPageData,
 	);
 	return (

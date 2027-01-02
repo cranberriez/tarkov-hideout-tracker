@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isCompleteHideoutPageData, isCompleteProfitPageData } from "@/lib/query/page-data";
 import { getHideoutPageData } from "@/server/queries/getHideoutPageData";
 import { getStationRecipePageData } from "@/server/queries/getStationRecipePageData";
-import { getCurrentPageRepository } from "@/app/api/_lib/page-data-params";
+import { withPageRepository } from "@/app/api/_lib/page-data-params";
 import { readModeParam } from "@/app/api/_lib/mode-params";
 import { cacheHeaders, completeOr } from "@/app/api/_lib/cache-policy";
 
@@ -20,13 +20,16 @@ export async function GET(request: NextRequest) {
 		);
 	}
 	try {
-		const repository = await getCurrentPageRepository(mode);
 		if (view === "recipes") {
-			const data = await getStationRecipePageData(mode, stationId, repository);
+			const data = await withPageRepository(mode, (repository) =>
+				getStationRecipePageData(mode, stationId, repository),
+			);
 			// Catalog inputs are version-keyed; trader offers are the only volatile input and prices are excluded.
 			return NextResponse.json(data, { headers: cacheHeaders(routeId, completeOr(isCompleteProfitPageData(data))) });
 		}
-		const data = await getHideoutPageData(mode, repository, { includePrices: false, stationId });
+		const data = await withPageRepository(mode, (repository) =>
+			getHideoutPageData(mode, repository, { includePrices: false, stationId }),
+		);
 		return NextResponse.json(data, { headers: cacheHeaders(routeId, completeOr(isCompleteHideoutPageData(data))) });
 	} catch (error) {
 		console.error("Station data could not be loaded", error);

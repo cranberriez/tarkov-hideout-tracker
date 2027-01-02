@@ -8,7 +8,7 @@ import { itemPath } from "@/lib/entity-routes";
 import { decodeRouteParam } from "@/lib/utils/route-param";
 import { modeCanonical, readRouteGameMode } from "@/server/route-game-mode";
 import { getItemDetailPageData } from "@/server/queries/getItemDetailPageData";
-import { getCurrentPageRepository } from "@/server/queries/currentPageRepository";
+import { withPageRepository } from "@/server/queries/currentPageRepository";
 
 interface ItemPageProps {
 	params: Promise<{ mode: string; itemId: string }>;
@@ -23,7 +23,7 @@ export function generateStaticParams() {
 
 // Shared by generateMetadata and the page within one render.
 const loadItem = cache(async (gameMode: TarkovJsonGameMode, itemId: string) => {
-	return getItemDetailPageData(gameMode, itemId, await getCurrentPageRepository(gameMode));
+	return withPageRepository(gameMode, (repository) => getItemDetailPageData(gameMode, itemId, repository));
 });
 
 export async function generateMetadata({ params }: ItemPageProps): Promise<Metadata> {
