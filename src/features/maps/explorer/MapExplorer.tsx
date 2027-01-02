@@ -40,6 +40,7 @@ import {
 } from "../tarkov-map";
 import { CoinIcon, CrosshairIcon, LayersIcon, MinusIcon, PlusIcon, SplitIcon, TerrainIcon } from "./icons";
 import { MapLayersPanel } from "./MapLayersPanel";
+import { QuestPreview } from "./quests/QuestPreview";
 import { MapMarkerCard } from "./MapMarkerCard";
 import { MapFloorPanel, MapSwitcher } from "./MapPanels";
 import { bestLooseItems, looseItemIds, useMapItems } from "./useMapItems";
@@ -51,6 +52,7 @@ import { openQuest } from "../../quests/quest-routes";
 import type { QuestFocus } from "./quests/MapQuestDrawer";
 import { CATEGORY_TYPES, explorerPreset, questLayerFor, QUEST_LAYER } from "./quests/quest-map-markers";
 import { QuestMarkerGlyph, questColors } from "./quests/QuestMarkerGlyph";
+import { separateQuestMarkers } from "./quests/map-objectives";
 import { useMapQuests } from "./quests/useMapQuests";
 
 type MapExplorerData = { map: GameMapData; lookups: Lookups };
@@ -82,10 +84,7 @@ const MapQuestDrawer = lazy(() => import("./quests/MapQuestDrawer"));
 /** Legend rows of the quest layer show the objective type's icon on a neutral disc. */
 const legendGlyph = (layer: string, group: string) =>
 	layer === QUEST_LAYER ? (
-		<QuestMarkerGlyph
-			type={CATEGORY_TYPES[group as keyof typeof CATEGORY_TYPES] ?? "other"}
-			color="var(--map-category)"
-		/>
+		<QuestMarkerGlyph type={CATEGORY_TYPES[group as keyof typeof CATEGORY_TYPES] ?? "other"} color="var(--map-text)" />
 	) : undefined;
 
 /**
@@ -123,9 +122,10 @@ export function MapExplorer({
 
 	const documents = useMemo(() => documentLocations(mapKey), [mapKey]);
 	const [questFocus, setQuestFocus] = useState<QuestFocus>(null);
-	const [drawerOpen, setDrawerOpen] = useState(openQuests);
+	const [questPanel, setQuestPanel] = useState<"quests" | "kills" | null>(openQuests ? "quests" : null);
+	const drawerOpen = questPanel !== null;
 	const [anyMap, setAnyMap] = useState(false);
-	const quests = useMapQuests(mode, mapKey, drawerOpen, anyMap);
+	const quests = useMapQuests(mode, mapKey, drawerOpen, anyMap || questPanel === "kills");
 	const mapMarkers = useMemo(
 		() => (data ? buildMarkers(data.map, data.lookups, explorerPreset, documents) : []),
 		[data, documents],
@@ -149,11 +149,13 @@ export function MapExplorer({
 	);
 	const defaults = useMemo(() => defaultFilters("unknown", explorerPreset), []);
 	const [linkPreset, setLinkPreset] = useState(initialPreset);
-	const filters = useMemo(() => {
+	const filters = useMemo<typeof defaults>(() => {
 		const preset = MAP_VISIBILITY_PRESETS.find((candidate) => candidate.key === linkPreset);
-		return preset
+		const layers = preset
 			? presetFilters(preset, layerDefs)
 			: withDefaults(preferences.filters ?? undefined, "unknown", explorerPreset);
+		// Old saved preferences may still turn off cross-floor quest markers.
+		return { ...layers, [QUEST_LAYER]: { ...layers[QUEST_LAYER], allFloors: true } };
 	}, [linkPreset, layerDefs, preferences.filters]);
 	const setFilters = useCallback(
 		(next: typeof filters) => {
@@ -164,14 +166,13 @@ export function MapExplorer({
 	);
 	const [pinned, setPinned] = useState<string | null>(null);
 	const forcedQuest = questFocus?.questId ?? overlayById.get(pinned ?? "")?.quest?.questId;
-	const shownOverlay = useMemo(
-		() =>
-			overlay.filter(
-				(marker) =>
-					(forcedQuest && marker.quest?.questId === forcedQuest) || isVisible(marker, filters, explorerPreset),
-			),
-		[overlay, filters, forcedQuest],
-	);
+	const shownOverlay = useMemo(() => {
+		const visible = (marker: MapMarker) => isVisible(marker, filters, explorerPreset);
+		const objectives = quests.markers.filter(
+			(marker) => (forcedQuest && marker.quest?.questId === forcedQuest) || visible(marker),
+		);
+		return [...(split ? objectives : separateQuestMarkers(objectives)), ...mapMarkers.filter(visible)];
+	}, [quests.markers, mapMarkers, filters, forcedQuest, split]);
 
 	// Legacy links temporarily override visibility without replacing remembered layers.
 	useEffect(() => {
@@ -222,6 +223,22 @@ export function MapExplorer({
 			? hoverTarget
 			: (pinTarget ?? hoverTarget ?? overlayById.get(stickyDoc ?? ""));
 
+	const previewMarker = questFocus
+		? questFocus.objectiveId
+			? quests.markers.find(
+					(m) => m.quest?.questId === questFocus.questId && m.quest.objectiveId === questFocus.objectiveId,
+				)
+			: undefined
+		: cardMarker?.quest
+			? cardMarker
+			: undefined;
+	const previewId = questFocus?.questId ?? previewMarker?.quest?.questId;
+	const previewQuest = previewId
+		? (quests.detailsById.get(previewId) ??
+			quests.active.find((q) => q.id === previewId) ??
+			quests.any.find((q) => q.id === previewId))
+		: null;
+
 	// Nav and full screen (like F11) controls; the nav's hidden flag is shared with the quest workspace.
 	const navHidden = useUIStore((state) => state.isMainNavHidden);
 	const setNavHidden = useUIStore((state) => state.setMainNavHidden);
@@ -240,7 +257,7 @@ export function MapExplorer({
 
 	// Quest drawer: a quest hovered there dims every other quest's markers (an objective, every other objective);
 	// a quest marker hovered on the map marks its row; clicking either opens that quest's details.
-	const focusQuest = forcedQuest;
+	const focusQuest = questFocus?.questId;
 	const focusObjective = questFocus?.objectiveId;
 	const dimmed = useMemo(() => {
 		if (!focusQuest) return undefined;
@@ -280,12 +297,10 @@ export function MapExplorer({
 		const next = spots[(current + 1) % spots.length];
 		setQuestFocus(null);
 		setPinned(next.id);
+		setFollow(false);
+		if (window.matchMedia("(max-width: 940px)").matches) setQuestPanel(null);
 		map.current?.panToWorld(next.position);
 	};
-	const showObjective = (questId: string, category: string) =>
-		focusSpots(
-			quests.markers.filter((marker) => marker.quest?.questId === questId && marker.groups.includes(category)),
-		);
 	const colors = useMemo(
 		() => questColors([...quests.active, ...quests.any].map((quest) => quest.id)),
 		[quests.active, quests.any],
@@ -382,16 +397,16 @@ export function MapExplorer({
 						counts={counts}
 						open={preferences.layersOpen && !drawerOpen}
 						onOpen={(layersOpen) => {
-							setDrawerOpen(false);
+							setQuestPanel(null);
 							setQuestFocus(null);
 							setPreferences({ layersOpen });
 						}}
 						onChange={setFilters}
 						collapsed={preferences.collapsed}
 						onCollapse={(collapsed) => setPreferences({ collapsed })}
-						questsOpen={drawerOpen}
-						onQuests={() => {
-							setDrawerOpen(!drawerOpen);
+						questPanel={questPanel}
+						onQuests={(panel) => {
+							setQuestPanel(questPanel === panel ? null : panel);
 							setQuestFocus(null);
 							if (preferences.layersOpen) setPreferences({ layersOpen: false });
 						}}
@@ -404,7 +419,10 @@ export function MapExplorer({
 								<MapQuestDrawer
 									mapKey={mapKey}
 									mapLabel={label}
-									quests={anyMap ? quests.any : quests.active}
+									quests={
+										questPanel === "kills" ? [...quests.active, ...quests.any] : anyMap ? quests.any : quests.active
+									}
+									killsOnly={questPanel === "kills"}
 									anyMap={anyMap}
 									onScope={setAnyMap}
 									localCount={quests.active.length}
@@ -414,12 +432,12 @@ export function MapExplorer({
 									catalog={quests.catalog}
 									devQuery={quests.devQuery}
 									markers={quests.markers}
-									onShowObjective={showObjective}
+									onShowObjective={focusSpots}
 									onSelect={selectQuest}
 									highlighted={hoveredQuest}
 									onHover={setQuestFocus}
 									onClose={() => {
-										setDrawerOpen(false);
+										setQuestPanel(null);
 										setQuestFocus(null);
 									}}
 									pending={quests.pending}
@@ -517,19 +535,36 @@ export function MapExplorer({
 					</div>
 				</div>
 
-				{cardMarker && (
-					<MapMarkerCard
-						marker={cardMarker}
-						filters={filters}
-						preset={explorerPreset}
-						glyph={markerGlyph(cardMarker)}
-						get={items.get}
-						quest={cardMarker.quest ? quests.detailsById.get(cardMarker.quest.questId) : undefined}
-						questItems={quests.items}
-						pinned={pinTarget === cardMarker || stickyShown}
-						onClose={closeCard}
-						floorName={calibration && floors.length ? floorAt(calibration, cardMarker.position).name : undefined}
+				{previewQuest ? (
+					<QuestPreview
+						key={previewQuest.id}
+						quest={previewQuest}
+						mapKey={mapKey}
+						items={quests.items}
+						color={colors.get(previewQuest.id) ?? "var(--me-faint)"}
+						objectiveId={questFocus?.objectiveId ?? previewMarker?.quest?.objectiveId}
+						objectiveType={questFocus?.objectiveType}
+						fromList={!!questFocus}
+						tags={previewMarker?.tags}
+						floorName={
+							previewMarker && calibration && floors.length
+								? floorAt(calibration, previewMarker.position).name
+								: undefined
+						}
 					/>
+				) : (
+					cardMarker && (
+						<MapMarkerCard
+							marker={cardMarker}
+							filters={filters}
+							preset={explorerPreset}
+							glyph={markerGlyph(cardMarker)}
+							get={items.get}
+							pinned={pinTarget === cardMarker || stickyShown}
+							onClose={closeCard}
+							floorName={calibration && floors.length ? floorAt(calibration, cardMarker.position).name : undefined}
+						/>
+					)
 				)}
 
 				<MapSwitcher

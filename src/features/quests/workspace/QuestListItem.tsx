@@ -178,6 +178,7 @@ export const QuestListItem = memo(function QuestListItem({
 	mapRowKey,
 	onToggleMap,
 	actions,
+	showTooltip = true,
 }: {
 	questId: string;
 	selected: boolean;
@@ -192,6 +193,7 @@ export const QuestListItem = memo(function QuestListItem({
 	mapOpen?: boolean;
 	mapRowKey?: string;
 	actions?: React.ReactNode;
+	showTooltip?: boolean;
 	onToggleMap?: (key: string | null) => void;
 }) {
 	const {
@@ -266,7 +268,7 @@ export const QuestListItem = memo(function QuestListItem({
 						<img
 							src={traderImage}
 							alt={quest.trader.name}
-							title={quest.trader.name}
+							title={showTooltip ? quest.trader.name : undefined}
 							className={cn("rounded-full object-cover", singleLine ? "size-5" : "size-7")}
 						/>
 					)}
@@ -305,7 +307,7 @@ export const QuestListItem = memo(function QuestListItem({
 			>
 				<div className={compact ? "contents" : "flex min-w-0 items-start gap-2 @min-[750px]:contents"}>
 					<h3
-						title={quest.name}
+						title={showTooltip ? quest.name : undefined}
 						className={cn(
 							"min-w-0 flex-1 truncate text-[13px] font-semibold leading-5 text-foreground",
 							resolved && "text-subtle-foreground",
@@ -315,7 +317,11 @@ export const QuestListItem = memo(function QuestListItem({
 						<Link
 							prefetch={false}
 							data-quest-row-link
-							title={[`${quest.name} - ${quest.trader.name}`, items, objective].filter(Boolean).join("\n")}
+							title={
+								showTooltip
+									? [`${quest.name} - ${quest.trader.name}`, items, objective].filter(Boolean).join("\n")
+									: undefined
+							}
 							href={questHref(quest.id)}
 							scroll={false}
 							aria-current={selected ? "page" : undefined}
@@ -421,7 +427,7 @@ export const QuestListItem = memo(function QuestListItem({
 						<img
 							src={traderImage}
 							alt={quest.trader.name}
-							title={quest.trader.name}
+							title={showTooltip ? quest.trader.name : undefined}
 							className="relative size-5 shrink-0 rounded-full object-cover"
 						/>
 					)}
@@ -429,7 +435,9 @@ export const QuestListItem = memo(function QuestListItem({
 						<span
 							role="img"
 							aria-label={essential ? "Essential quest" : "Trader loyalty level " + traderLoyaltyLevel}
-							title={essential ? "Essential quest" : "Trader loyalty level " + traderLoyaltyLevel}
+							title={
+								showTooltip ? (essential ? "Essential quest" : "Trader loyalty level " + traderLoyaltyLevel) : undefined
+							}
 							className="relative flex size-4 shrink-0 items-center justify-center text-[11px] font-bold text-brand"
 						>
 							{essential ? (
@@ -488,7 +496,12 @@ export const QuestListItem = memo(function QuestListItem({
 					{("objectives" in quest
 						? quest.objectives.some((objective) => objective.requiredKeyIds?.length)
 						: quest.hasRequiredKeys) && (
-						<span className="relative shrink-0 text-warning" title="Key required" aria-label="Key required" role="img">
+						<span
+							className="relative shrink-0 text-warning"
+							title={showTooltip ? "Key required" : undefined}
+							aria-label="Key required"
+							role="img"
+						>
 							<KeyRound size={14} />
 						</span>
 					)}
@@ -526,7 +539,7 @@ export const QuestListItem = memo(function QuestListItem({
 				{compact && !singleLine && (
 					<span
 						className="hidden truncate pr-3 text-xs text-subtle-foreground @min-[850px]:block"
-						title={itemLine ? undefined : objective}
+						title={showTooltip && !itemLine ? objective : undefined}
 					>
 						{itemLine || objective}
 					</span>

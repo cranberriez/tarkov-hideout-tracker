@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { QuestObjectiveIcon } from "../../../quests/objectives/QuestObjectiveIcon";
 
 /*
- * Map-only quest colours: mid-bright so white icons stay legible, told apart by hue, and clear of the extract
+ * Map-only quest colours: mid-bright so symbols stay legible on dark backgrounds, told apart by hue, and clear of the extract
  * greens, transit amber and hazard reds drawn on the same map. Unlike the theme's chart colours, they carry no
  * status meaning.
  */
@@ -29,7 +29,18 @@ export function questColors(questIds: readonly string[]) {
 	return new Map(questIds.map((id, index) => [id, QUEST_COLORS[index % QUEST_COLORS.length]]));
 }
 
-/** A quest objective marker: the objective type's icon on a disc in the quest's colour. */
+export function QuestMapIcon({
+	type,
+	size = 12,
+	className = "text-current",
+}: {
+	type: string;
+	size?: number;
+	className?: string;
+}) {
+	return <QuestObjectiveIcon type={type} size={size} className={className} />;
+}
+
 export function QuestMarkerGlyph({ type, color, className }: { type: string; color: string; className?: string }) {
 	return (
 		<span
@@ -37,7 +48,7 @@ export function QuestMarkerGlyph({ type, color, className }: { type: string; col
 			style={{ "--quest-color": color } as CSSProperties}
 			aria-hidden="true"
 		>
-			<QuestObjectiveIcon type={type} size={11} className="text-artwork-ink" />
+			<QuestMapIcon type={type} />
 		</span>
 	);
 }

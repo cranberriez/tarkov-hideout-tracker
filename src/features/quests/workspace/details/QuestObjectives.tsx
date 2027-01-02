@@ -5,9 +5,8 @@ import { QuestMapContext } from "../../QuestMapContext";
 import { CheckCircle2, Map as MapIcon } from "lucide-react";
 import { SectionLabel } from "@/components/ui/detail-section";
 import { cn } from "@/lib/utils";
-import { QuestObjectiveIcon } from "../../objectives/QuestObjectiveIcon";
 import { ObjectiveRow } from "../../objectives/QuestObjectiveRows";
-import { FIRST_QUEST_COLOR } from "@/features/maps/explorer/quests/QuestMarkerGlyph";
+import { FIRST_QUEST_COLOR, QuestMapIcon } from "@/features/maps/explorer/quests/QuestMarkerGlyph";
 import { getPositionedObjectiveMaps } from "../quest-detail-markers";
 import type { ObjectivePresentation } from "../quest-objective-presentation";
 
@@ -106,9 +105,17 @@ function QuestObjectiveDisplay({
 						<>
 							<span
 								className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-shadow/70"
-								style={{ backgroundColor: explorer?.color ?? FIRST_QUEST_COLOR }}
+								style={
+									explorer
+										? {
+												color: explorer.color ?? FIRST_QUEST_COLOR,
+												borderColor: "currentColor",
+												backgroundColor: "var(--map-panel)",
+											}
+										: { backgroundColor: FIRST_QUEST_COLOR }
+								}
 							>
-								<QuestObjectiveIcon type={objective.type} size={11} className="text-artwork-ink" />
+								<QuestMapIcon type={objective.type} className={explorer ? "text-current" : "text-artwork-ink"} />
 							</span>
 							<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
 								{positionedMaps.map((map) => (

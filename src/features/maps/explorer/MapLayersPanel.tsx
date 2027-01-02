@@ -14,6 +14,7 @@ import {
 	type LayerFilter,
 	type MarkerPreset,
 } from "../tarkov-map";
+import { QUEST_LAYER } from "./quests/quest-map-markers";
 import { AllFloorsIcon, CaretIcon, PinIcon, ResetIcon } from "./icons";
 
 /**
@@ -31,7 +32,7 @@ export function MapLayersPanel({
 	onChange,
 	collapsed,
 	onCollapse,
-	questsOpen,
+	questPanel,
 	onQuests,
 	questCount,
 	children,
@@ -47,8 +48,8 @@ export function MapLayersPanel({
 	onChange: (filters: Filters) => void;
 	collapsed: Record<string, boolean>;
 	onCollapse: (collapsed: Record<string, boolean>) => void;
-	questsOpen: boolean;
-	onQuests: () => void;
+	questPanel: "quests" | "kills" | null;
+	onQuests: (panel: "quests" | "kills") => void;
 	questCount: number;
 	children?: ReactNode;
 	preset?: MarkerPreset;
@@ -103,7 +104,7 @@ export function MapLayersPanel({
 	};
 
 	return (
-		<div className={`map-layers ${questsOpen ? "with-quests" : ""} ${open ? "open" : ""}`}>
+		<div className={`map-layers ${questPanel ? "with-quests" : ""} ${open ? "open" : ""}`}>
 			<div className="layers-bar">
 				<button
 					type="button"
@@ -116,12 +117,21 @@ export function MapLayersPanel({
 				</button>
 				<button
 					type="button"
-					className={questsOpen ? "panel-toggle active" : "panel-toggle"}
-					aria-expanded={questsOpen}
+					className={questPanel === "quests" ? "panel-toggle active" : "panel-toggle"}
+					aria-expanded={questPanel === "quests"}
 					aria-controls="map-quest-drawer"
-					onClick={onQuests}
+					onClick={() => onQuests("quests")}
 				>
 					Quests {questCount > 0 && <span className="quest-drawer-count">{questCount}</span>}
+				</button>
+				<button
+					type="button"
+					className={questPanel === "kills" ? "panel-toggle active" : "panel-toggle"}
+					aria-expanded={questPanel === "kills"}
+					aria-controls="map-quest-drawer"
+					onClick={() => onQuests("kills")}
+				>
+					Kills
 				</button>
 				{open && (
 					<button
@@ -188,15 +198,17 @@ export function MapLayersPanel({
 											<span className="layer-name">{layer.label}</span>
 											<span className="faint">{counts[layer.key]}</span>
 										</button>
-										<button
-											type="button"
-											className={`layer-floors ${floorsOn ? "on" : ""}`}
-											aria-pressed={floorsOn}
-											title={floorsOn ? "Only on the shown floor" : "Show on all floors"}
-											onClick={() => onChange({ ...filters, [layer.key]: { ...state, allFloors: !floorsOn } })}
-										>
-											<AllFloorsIcon />
-										</button>
+										{layer.key !== QUEST_LAYER && (
+											<button
+												type="button"
+												className={`layer-floors ${floorsOn ? "on" : ""}`}
+												aria-pressed={floorsOn}
+												title={floorsOn ? "Only on the shown floor" : "Show on all floors"}
+												onClick={() => onChange({ ...filters, [layer.key]: { ...state, allFloors: !floorsOn } })}
+											>
+												<AllFloorsIcon />
+											</button>
+										)}
 									</div>
 									{!folded && (
 										<div className="layer-groups">

@@ -53,7 +53,8 @@ Quest objectives are the explorer's own layer, added to the library preset in
 per objective type present on the map. [useMapQuests](../src/features/maps/explorer/quests/useMapQuests.ts)
 observes the mode-scoped workspace index but only requests it while the quest list is open.
 A cached index keeps active, non-ignored quest markers available with the list closed.
-Map-specific details supply unfinished objectives. Any-map details load only while browsing that group.
+Map-specific details supply unfinished objectives. Any-map details load for that group and the kill checklist.
+[MapExplorer](../src/features/maps/explorer/MapExplorer.tsx) keeps quest markers visible across floors even when older preferences disabled that behavior.
 The [map list](../src/features/maps/explorer/quests/MapQuestDrawer.tsx) keeps filters local and uses the shared
 [quest drawer host](../src/features/quests/GlobalQuestDrawer.tsx). The explorer owns that host on map
 routes so objective actions resolve against its live markers without mounting a second map.
