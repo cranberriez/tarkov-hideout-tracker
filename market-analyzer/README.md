@@ -186,7 +186,7 @@ The existing image, service name and updater also run the optional [catalog expo
 
 Set `CATALOG_R2_BUCKET=tarkovhideout-catalog` alongside `CATALOG_EXPORT=1` to upload after each scheduled export. In the VPS worker environment set `CATALOG_R2_ACCOUNT_ID`, `CATALOG_R2_ACCESS_KEY_ID` and `CATALOG_R2_SECRET_ACCESS_KEY` using an R2 Object Read & Write key scoped to that bucket. Recreate the container after changing its environment. Never send credentials to Next.js. On a workstation with a logged-in Cloudflare CLI, use `CATALOG_R2_TRANSPORT=cf` instead of S3 credentials.
 
-[The publisher](src/publish.ts) validates all modes before writing versioned JSON and updates `latest.json` last. A failed upload leaves the prior pointer intact and the scheduler retries. Run `node dist/worker.cjs publish` from the worker directory to upload the newest completed local export without querying Postgres. Use one publisher per bucket. Local pruning does not delete R2 objects. Retain the active release and allow time for open sessions before pruning older objects.
+[The publisher](src/publish.ts) validates all modes before writing versioned JSON and updates `latest.json` last. A failed upload leaves the prior pointer intact and the scheduler retries. Run `node dist/worker.cjs publish` from the worker directory to upload the newest completed local export without querying Postgres. Use one publisher per bucket. After the pointer succeeds, the publisher lists the releases prefix and deletes only older versioned mode files. A cleanup failure leaves the new release live and the next publish retries cleanup. Keep list and delete permissions enabled for both [upload transports](src/bucket.ts).
 
 
 With the deployment filename, use

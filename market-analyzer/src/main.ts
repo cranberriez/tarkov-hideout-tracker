@@ -1,4 +1,5 @@
-import { publishRelease, uploader } from "./publish";
+import { uploader } from "./bucket";
+import { publishRelease } from "./publish";
 import { releases } from "../../catalog-generator/src/releases";
 import { generate } from "../../catalog-generator/src/generate";
 import { join } from "node:path";
