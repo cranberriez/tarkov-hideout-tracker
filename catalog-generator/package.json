@@ -1,0 +1,11 @@
+{
+	"name": "tarkov-catalog-generator",
+	"private": true,
+	"scripts": {
+		"verify": "node run.mjs verify",
+		"once": "node run.mjs once",
+		"start": "node run.mjs once",
+		"typecheck": "tsc --noEmit -p .",
+		"test": "node --test --import jiti/register src/model.test.ts"
+	}
+}
