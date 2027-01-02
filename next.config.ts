@@ -9,9 +9,11 @@ const SEASON_PREVIEW_BOTS =
 
 const SEASON_PREVIEWS_DISABLED = process.env.SEASON_PREVIEWS_DISABLED === "true";
 
-// Inline one decision for both server rendering and hydration. Never opt production in.
+// Vercel calls the dedicated dev project's default deployment "production".
+// Never opt the main site's production deployment in.
 const r2Preview =
-	process.env.VERCEL_ENV === "preview" &&
+	(process.env.VERCEL_ENV === "preview" ||
+		(process.env.VERCEL_ENV === "production" && process.env.VERCEL_PROJECT_NAME === "tht-development")) &&
 	process.env.VERCEL_GIT_COMMIT_REF === "development" &&
 	process.env.NEXT_PUBLIC_CATALOG_SOURCE === "r2";
 if (r2Preview) {

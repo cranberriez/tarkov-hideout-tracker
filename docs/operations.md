@@ -64,9 +64,11 @@ catalog data and bootstrapped offers/prices for every served mode.
 ## Catalog delivery
 
 On Vercel, scope `NEXT_PUBLIC_CATALOG_SOURCE=r2` and
-`NEXT_PUBLIC_CATALOG_ORIGIN=https://data.tarkovhideout.com` to Preview on the
-`development` branch before deploying. [Next config](../next.config.ts) checks
-`VERCEL_ENV` and `VERCEL_GIT_COMMIT_REF` at build time. Keep Vercel system variables
+`NEXT_PUBLIC_CATALOG_ORIGIN=https://data.tarkovhideout.com` to the dedicated
+`tht-development` project's Production environment for `dev.tarkovhideout.com`.
+Leave the main site's Production settings alone. [Next config](../next.config.ts)
+requires the `development` branch and either a Preview deployment or the dedicated
+development project for Production builds. Keep Vercel system variables
 enabled and allow `https://dev.tarkovhideout.com` in R2 GET/HEAD CORS. Rebuild with
 source `api` to roll back. Keep database settings for the remaining API routes.
 
