@@ -363,11 +363,13 @@ development. See [local setup](operations.md#local-setup) for generation and the
 override. [The development endpoint](../src/app/api/dev/catalog/route.ts) reads the
 newest completed standalone or worker export. [The browser adapter](../src/lib/catalog/local.ts)
 shares one download per mode across search, hideout, station recipes, items, quests,
-prices, bulk market data, [status](../src/lib/query/status.ts) and
+games, prices, bulk market data, [status](../src/lib/query/status.ts) and
 [conversion dialogs](../src/lib/query/conversions.ts). These pages skip database
 prefetch in local mode. Failed loads stay visible for retry. Reload to select a newer
 release. Item history and per-item analysis are unavailable locally. Other routes
-can still use the database.
+can still use the database. Local mode skips database cache warming. On indexable
+hosts the [sitemap](../src/app/sitemap.ts) reads the validated default-mode snapshot
+directly so missing files fail the request instead of publishing an incomplete list.
 
 ### Server read caching
 

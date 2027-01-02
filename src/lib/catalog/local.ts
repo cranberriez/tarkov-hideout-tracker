@@ -1,3 +1,4 @@
+import { validateSnapshot } from "./validate";
 import { stationGraph } from "./station-graph";
 import { catalogUrl } from "./preview";
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
@@ -25,23 +26,7 @@ function lookup<T extends { id: string }>(rows: T[]) {
 
 export function indexSnapshot(snapshot: Snapshot, mode: TarkovJsonGameMode) {
 	const { market, updatedAt, items, quests, stations, crafts, barters, traders, version } = snapshot;
-	if (
-		snapshot.format !== 1 ||
-		!version ||
-		snapshot.mode !== mode ||
-		market?.mode !== mode ||
-		market.version !== version
-	)
-		throw new Error("Catalog version or mode mismatch");
-	if (
-		![items, stations, traders, quests, crafts, barters].every(
-			(rows) => Array.isArray(rows) && rows.length && new Set(rows.map((row) => row.id)).size === rows.length,
-		) ||
-		!market.offers ||
-		!market.prices ||
-		items.some((i) => !Object.hasOwn(market.prices, i.id))
-	)
-		throw new Error("Incomplete catalog");
+	validateSnapshot(snapshot, mode);
 	const summaries = lookup(items);
 	const domain = (updatedAt: number) => ({ available: true, updatedAt, diagnostics: null, error: null });
 	const byItem = lookup(items.map((item) => ({ ...item, buyFromTrader: market.offers[item.id] ?? [] })));
@@ -91,6 +76,7 @@ export function indexSnapshot(snapshot: Snapshot, mode: TarkovJsonGameMode) {
 	return {
 		mode,
 		repo,
+		snapshot,
 		item: (id: string) => {
 			const found = summaries([id]);
 			return Object.hasOwn(found, id) ? found[id] : null;

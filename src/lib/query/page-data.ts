@@ -202,8 +202,10 @@ export function marketPageQueryOptions(mode: TarkovJsonGameMode) {
 export function higherLowerQueryOptions(mode: TarkovJsonGameMode) {
 	return queryOptions({
 		queryKey: gameDataKey(mode, "higher-lower"),
-		queryFn: ({ signal }) =>
-			fetchJson<HigherLowerPageData>(`/api/page-data/games/higher-lower?mode=${mode}`, { signal }),
+		queryFn: async ({ signal, client }) =>
+			localPreview
+				? (await import("../catalog/games")).higherLower((await previewCatalog(client, mode)).snapshot)
+				: fetchJson<HigherLowerPageData>(`/api/page-data/games/higher-lower?mode=${mode}`, { signal }),
 		staleTime: PAGE_DATA_STALE_TIME,
 		meta: { retentionGroup: "page-data", inactiveQueryLimit: 12 },
 	});
@@ -212,8 +214,10 @@ export function higherLowerQueryOptions(mode: TarkovJsonGameMode) {
 export function traderAlibiQueryOptions(mode: TarkovJsonGameMode) {
 	return queryOptions({
 		queryKey: gameDataKey(mode, "trader-alibi"),
-		queryFn: ({ signal }) =>
-			fetchJson<TraderAlibiPageData>(`/api/page-data/games/trader-alibi?mode=${mode}`, { signal }),
+		queryFn: async ({ signal, client }) =>
+			localPreview
+				? (await import("../catalog/games")).traderAlibi((await previewCatalog(client, mode)).snapshot)
+				: fetchJson<TraderAlibiPageData>(`/api/page-data/games/trader-alibi?mode=${mode}`, { signal }),
 		staleTime: PAGE_DATA_STALE_TIME,
 		meta: { retentionGroup: "page-data", inactiveQueryLimit: 12 },
 	});

@@ -11,7 +11,7 @@ import { TraderAlibiGame } from "./TraderAlibiGame";
 
 const TITLE = "Trader Alibi";
 
-/** Clues come from the game endpoint; item names and images from the shared search manifest. */
+/** The shared search manifest supplies names and images for the clue IDs. */
 function TraderAlibiData({ mode }: { mode: TarkovJsonGameMode }) {
 	const { data } = useSuspenseQuery(traderAlibiQueryOptions(mode));
 	const catalog = useSearchManifest(mode, true);

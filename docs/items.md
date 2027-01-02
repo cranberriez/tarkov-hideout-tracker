@@ -183,7 +183,9 @@ block rendering supplied identity information.
 ## Games
 
 Game routes (`/games/*`) hide the footer and refuse the navbar search. The hub lists each game
-with its saved best score.
+with its saved best score. In local mode [game projections](../src/lib/catalog/games.ts)
+share the active snapshot with search. Higher or Lower uses the recorded rouble
+equivalent of euro offers in trader-only seasons.
 
 - [Higher or Lower](<../src/app/(data)/[mode]/games/higher-lower/page.tsx>) guesses item value
   from one suspended page-data read.
@@ -191,7 +193,7 @@ with its saved best score.
   active profile still needs (the item demand model minus owned inventory) among same-category
   decoys. After setup each visit asks whether to use that progress; it reads no new endpoint.
 - [Trader Alibi](<../src/app/(data)/[mode]/games/trader-alibi/page.tsx>) uses
-  [clue data](../src/server/db/trader-alibi.ts) for the core traders and manifest item names.
+  [clue data](../src/lib/games/trader-alibi-clues.ts) for the core traders and manifest item names.
 
 ## Validation
 

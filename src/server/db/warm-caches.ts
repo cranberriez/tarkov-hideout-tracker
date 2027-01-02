@@ -1,3 +1,4 @@
+import { localPreview } from "../../lib/catalog/preview";
 import type { TarkovDataMode } from "@/types/common";
 import { priceRowsMemoKey, readModelMemoPrefix } from "./cache-tags";
 import { getCachedTraderOffers } from "./catalog-cache";
@@ -51,6 +52,7 @@ function evictModeMemos(mode: TarkovDataMode): void {
 type WarmRead = [name: string, read: () => Promise<unknown>];
 
 function defaultReads(mode: TarkovDataMode): WarmRead[] {
+	if (localPreview) return [];
 	return [
 		// Hard-expired by a catalog revalidate (never served stale), so this one refills before it returns.
 		["catalog-version", () => getCatalogVersion(mode)],

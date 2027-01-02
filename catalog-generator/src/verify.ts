@@ -1,3 +1,7 @@
+import { higherLower, traderAlibi } from "../../src/lib/catalog/games";
+import { buildCluePools } from "../../src/features/games/trader-alibi/trader-alibi-model";
+import { getSitemapPaths, sitemapPaths } from "../../src/server/queries/getSitemapPaths";
+import { decodeSearchManifest } from "../../src/lib/search/manifest";
 import { getCompletedItemsConversionData } from "../../src/lib/catalog/getCompletedItemsConversionData";
 import { getLegacyProfileConversionData } from "../../src/lib/catalog/getLegacyProfileConversionData";
 import { validateDataStatusPayload } from "../../src/lib/query/status";
@@ -9,7 +13,7 @@ import assert from "node:assert/strict";
 import { releases } from "./releases";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { TARKOV_JSON_GAME_MODES } from "../../src/lib/game-mode";
+import { DEFAULT_TARKOV_JSON_GAME_MODE, TARKOV_JSON_GAME_MODES } from "../../src/lib/game-mode";
 import { indexSnapshot } from "../../src/lib/catalog/local";
 import { assemble, type Snapshot } from "./model";
 import { report, summary } from "./report";
@@ -26,6 +30,15 @@ export async function verify(root: string) {
 		assert.equal(format, 1);
 		assert.deepEqual(assemble(catalog, market).missing, missing);
 		const local = indexSnapshot({ ...catalog, market, missing, format }, mode);
+		const game = higherLower(local.snapshot);
+		assert.ok(new Set(game.items.map((i) => i.value)).size > 1, mode + " needs distinct playable prices");
+		assert.ok(
+			buildCluePools(traderAlibi(local.snapshot), decodeSearchManifest(local.search, mode).items).size > 1,
+			mode + " needs multiple traders",
+		);
+		if (mode === DEFAULT_TARKOV_JSON_GAME_MODE) {
+			assert.deepEqual(sitemapPaths(local.snapshot), await getSitemapPaths(local.repo));
+		} else assert.throws(() => sitemapPaths(local.snapshot), /sitemap mode/);
 		assert.ok((await local.requirements()).stations.length);
 		assert.equal(validateDataStatusPayload(local.status, mode).releaseId, catalog.version);
 		assert.equal((await getLegacyProfileConversionData(mode, local.repo)).stations.length, catalog.stations.length);
